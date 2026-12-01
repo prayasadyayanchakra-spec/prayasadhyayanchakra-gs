@@ -2,6 +2,7 @@
 const schoolSheets = {
   bokakhat: {
     name: "Bokakhat Jatiya Bidyalaya",
+    admissionLogo: "../../assets/images/SCHOOLS/s1l.png",
     iframe: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pubhtml?gid=0&single=true",
     csv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pub?gid=0&single=true&output=csv",
     paymentHistoryCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pub?gid=1023911052&single=true&output=csv",
@@ -14,6 +15,7 @@ const schoolSheets = {
   },
   brahmaputra: {
     name: "Brahmaputra Jatiya Bidyalaya",
+    admissionLogo: "../../assets/images/SCHOOLS/s2l.png",
     iframe: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pubhtml?gid=0&single=true",
     csv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pub?gid=0&single=true&output=csv",
     paymentHistoryCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pub?gid=445482828&single=true&output=csv",
@@ -271,10 +273,20 @@ function updateAdmissionFormLink(schoolKey = '', className = '', amount = '') {
   if (!link) return;
 
   const config = admissionFormConfigs[schoolKey];
-  const baseUrl = config?.url || link.dataset.baseUrl || link.href;
+  const selectedClass = String(className || '').trim();
+
+  if (!config || !selectedClass) {
+    link.removeAttribute('href');
+    link.setAttribute('data-selection-required', 'true');
+    link.setAttribute('role', 'button');
+    link.setAttribute('tabindex', '0');
+    link.setAttribute('aria-label', 'Select a school and class to continue to the admission form');
+    return;
+  }
+
+  const baseUrl = config.url || link.dataset.baseUrl;
   const url = new URL(baseUrl, window.location.href);
   const numericAmount = normalizeFormAmount(amount);
-  const selectedClass = String(className || '').trim();
 
   if (config && numericAmount) url.searchParams.set(config.amountField, numericAmount);
   else if (config) url.searchParams.delete(config.amountField);
@@ -283,6 +295,11 @@ function updateAdmissionFormLink(schoolKey = '', className = '', amount = '') {
   else if (config) url.searchParams.delete(config.classField);
 
   link.href = url.toString();
+  link.removeAttribute('aria-disabled');
+  link.removeAttribute('data-selection-required');
+  link.removeAttribute('role');
+  link.removeAttribute('tabindex');
+  link.removeAttribute('aria-label');
 }
 
 function getPaymentFormFeeType(feeType) {
@@ -604,7 +621,7 @@ function updateAmountDisplay() {
   // Reset display
   amountDisplay.textContent = 'Amount: ';
   if (admissionAmountDisplay) admissionAmountDisplay.textContent = 'Select class for amount';
-  updateAdmissionFormLink(selectedSchool, '', '');
+  updateAdmissionFormLink(selectedSchool, selectedClass, '');
   payButton.disabled = true;
 
   // Check if all selections are made
@@ -702,12 +719,46 @@ function syncSchoolSelection(selectedSchool) {
     select.value = selectedSchool;
     select.dispatchEvent(new Event('change', { bubbles: true }));
   });
+
+  document.querySelectorAll('[data-school-choice]').forEach((button) => {
+    button.classList.toggle('is-selected', button.dataset.schoolChoice === selectedSchool);
+  });
+}
+
+function initializeAdmissionSchoolIcons() {
+  const notificationSelect = document.getElementById('notification-school-select');
+
+  document.querySelectorAll('[data-school-choice]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const selectedSchool = button.dataset.schoolChoice;
+      if (!selectedSchool) return;
+
+      if (notificationSelect) {
+        notificationSelect.value = selectedSchool;
+        notificationSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      } else {
+        syncSchoolSelection(selectedSchool);
+      }
+    });
+  });
 }
 
 function applySchoolTheme(selectedSchool) {
   const theme = selectedSchool && schoolSheets[selectedSchool] ? selectedSchool : '';
   document.body.dataset.schoolTheme = theme;
   document.documentElement.dataset.schoolTheme = theme;
+
+  const admissionHero = document.querySelector('.admission-hero');
+  const admissionLogo = theme ? schoolSheets[theme].admissionLogo : '';
+
+  if (admissionHero && admissionLogo) {
+    admissionHero.style.setProperty(
+      '--admission-school-logo',
+      `url("${new URL(admissionLogo, document.baseURI).href}")`
+    );
+  } else if (admissionHero) {
+    admissionHero.style.removeProperty('--admission-school-logo');
+  }
 }
 
 // Initialize notifications
@@ -787,6 +838,39 @@ function initializeFeePayment() {
 
   setPreviousPaymentPanelVisible(false);
 
+  const admissionButton = document.querySelector('.admission-hero-button');
+  const notificationSchoolSelect = document.getElementById('notification-school-select');
+
+  if (admissionButton && notificationSchoolSelect) {
+    const focusAdmissionSelection = () => {
+      const target = schoolSelect.value && !classSelect.disabled
+        ? classSelect
+        : notificationSchoolSelect;
+
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!target.disabled) target.focus({ preventScroll: true });
+    };
+
+    admissionButton.addEventListener('click', (event) => {
+      if (!admissionButton.hasAttribute('data-selection-required')) return;
+
+      event.preventDefault();
+      focusAdmissionSelection();
+    });
+
+    admissionButton.addEventListener('keydown', (event) => {
+      if (
+        !admissionButton.hasAttribute('data-selection-required') ||
+        (event.key !== 'Enter' && event.key !== ' ')
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      focusAdmissionSelection();
+    });
+  }
+
   // School selection handler
   schoolSelect.addEventListener('change', async (event) => {
     const selectedSchool = event.target.value;
@@ -810,6 +894,10 @@ function initializeFeePayment() {
     // Fetch and parse CSV data
     const csvUrl = schoolSheets[selectedSchool].csv;
     const data = await fetchSchoolData(csvUrl);
+
+    if (schoolSelect.value !== selectedSchool) {
+      return;
+    }
 
     if (!data) {
       alert('Error: Failed to fetch school data. Please try again.');
@@ -837,16 +925,15 @@ function initializeFeePayment() {
     });
 
     classSelect.disabled = false;
-    feeTypeSelect.disabled = false;
-    classSelect.value = classes[0];
-    feeTypeSelect.value = 'yearly';
-    updateAmountDisplay();
+    feeTypeSelect.value = '';
+    feeTypeSelect.disabled = true;
   });
 
   // Class selection handler
   classSelect.addEventListener('change', () => {
     // Admission payments always use the selected class's yearly fee.
-    feeTypeSelect.value = 'yearly';
+    feeTypeSelect.value = classSelect.value ? 'yearly' : '';
+    feeTypeSelect.disabled = !classSelect.value;
     updateAmountDisplay();
     resetPreviousPaymentResults();
   });
@@ -1944,6 +2031,7 @@ function initializeSlideshow() {
 document.addEventListener('DOMContentLoaded', () => {
   initializeNavToggle();
   initializeSchoolPreview();
+  initializeAdmissionSchoolIcons();
   initializeNotifications();
   initializeRankers();
   initializeFeePayment();

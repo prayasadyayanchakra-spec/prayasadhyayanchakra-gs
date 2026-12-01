@@ -21,7 +21,8 @@
         { title: "Student Details", description: "View and filter student records for every school.", url: "#admin-student-details-section", samePage: true },
         { title: "Publication Ledger", description: "Open the publications area.", url: "publications/publications.html" },
         { title: "Publication Party Balances", description: "View Book Rally publication balances.", url: "book-rally/bookrally.html?admin=superadmin#publication-party-balances" },
-        { title: "Amar Pathar Party Balance", description: "View Amar Pathar party balances.", url: "amar-pathar/amarpathar.html?admin=superadmin#amar-party-balances" }
+        { title: "Amar Pathar Party Balance", description: "View Amar Pathar party balances.", url: "amar-pathar/amarpathar.html?admin=superadmin#amar-party-balances" },
+        { title: "Bank Statement Upload", description: "Upload bank statement PDFs and save transactions to the Google Sheet.", url: "#admin-statement-upload-section", samePage: true }
       ]
     },
     bokakhatadmin: {

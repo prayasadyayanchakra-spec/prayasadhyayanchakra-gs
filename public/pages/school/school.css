@@ -1295,7 +1295,37 @@ section p {
     .school-page .admission-hero h2 { font-size: clamp(1.7rem, 7.2vw, 2.15rem) !important; line-height: 1.05 !important; letter-spacing: -.045em; }
     .school-page .admission-hero p:not(.admission-eyebrow) { font-size: .84rem !important; line-height: 1.35 !important; }
     .school-page .admission-hero-button { width: 76px !important; min-height: 30px; align-self: center; padding: 5px 6px; font-size: .62rem; }
+    .school-page .admission-hero .admission-hero-button {
+        width: auto !important;
+        min-width: 140px !important;
+        max-width: 100%;
+        min-height: 44px !important;
+        padding: 8px 14px !important;
+        font-size: .72rem !important;
+        line-height: 1.2 !important;
+        white-space: nowrap;
+    }
     .school-page .admission-amount-display { align-self: center; font-size: .7rem !important; }
+    .admission-school-icons {
+        width: 100%;
+        flex-wrap: nowrap;
+        justify-content: center;
+        gap: 6px;
+    }
+    .admission-school-icon {
+        min-width: 0;
+        flex: 1 1 0;
+        flex-direction: column;
+        gap: 4px;
+        padding: 7px 4px;
+        border-radius: 12px;
+        text-align: center;
+        font-size: .58rem;
+    }
+    .admission-school-icon img {
+        width: 34px;
+        height: 34px;
+    }
     .mobile-featured-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 3.1cqi, 12px); width: 100%; margin-top: 3px; }
     .mobile-featured-cards a { display: flex; min-height: 82px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-radius: 12px; background: #fff; color: #b62755 !important; text-decoration: none; }
     .mobile-featured-cards span { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 10px; background: #eef8ff; color: #318ef5; font-size: 22px; }
@@ -3128,18 +3158,18 @@ iframe {
 .slideshow-wrapper {
     position: relative;
     width: 100%;
-    max-width: 600px;
+    max-width: 720px;
     margin: 0 auto 1.5rem;
     background: linear-gradient(135deg, #f5f5f5 0%, #eeeeee 100%);
     border-radius: 8px;
     overflow: hidden;
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 16 / 9;
 }
 
 .slideshow-image {
     width: 100%;
     height: 100%;
-    object-fit: contain;
+    object-fit: cover;
     background: #000000;
     display: block;
 }
@@ -4023,22 +4053,82 @@ iframe {
     box-shadow: 0 24px 60px rgba(76,5,25,.2) !important;
     color: #fff !important;
     overflow: hidden;
+    position: relative;
+    isolation: isolate;
+}
+.school-page .admission-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background-image: var(--admission-school-logo, none);
+    background-position: right 6% center;
+    background-repeat: no-repeat;
+    background-size: min(42%, 360px) auto;
+    opacity: .18;
+    pointer-events: none;
 }
 .school-page .admission-hero::after {
     content: "";
     position: absolute;
+    z-index: 0;
     width: 360px;
     height: 360px;
     right: -130px;
     bottom: -180px;
     border: 48px solid rgba(255,255,255,.08);
     border-radius: 50%;
+    pointer-events: none;
 }
+.school-page .admission-hero > * { position: relative; z-index: 1; }
 .school-page .admission-hero-copy { max-width: 720px; }
 .school-page .admission-eyebrow { margin: 0; color: #ffe4e6 !important; font-size: .72rem; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
 .school-page .admission-hero h2 { max-width: 720px; margin: 0 !important; color: #fff !important; font-size: clamp(2.2rem, 5vw, 4.75rem) !important; line-height: 1.02 !important; letter-spacing: -.06em; }
+body.school-page[data-school-theme] .admission-hero h2 { color: #fff !important; }
 .school-page .admission-hero p:not(.admission-eyebrow) { max-width: 620px; margin: 0; color: #fff !important; font-size: 1rem; }
+.admission-school-icons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-top: .15rem;
+}
+.admission-school-icon {
+    display: inline-flex;
+    min-width: 132px;
+    align-items: center;
+    gap: .55rem;
+    padding: .5rem .65rem;
+    border: 1px solid rgba(255, 255, 255, .38);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .96);
+    color: var(--portal-deep, #4c0519) !important;
+    box-shadow: 0 8px 18px rgba(76, 5, 25, .14);
+    cursor: pointer;
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 800;
+}
+.admission-school-icon img {
+    width: 38px;
+    height: 38px;
+    object-fit: contain;
+    border-radius: 50%;
+    background: #fff;
+}
+.admission-school-icon:hover,
+.admission-school-icon:focus-visible,
+.admission-school-icon.is-selected {
+    border-color: #fff;
+    background: #fff;
+    box-shadow: 0 10px 24px rgba(76, 5, 25, .25);
+    transform: translateY(-2px);
+}
+.admission-school-icon:focus-visible {
+    outline: 3px solid #fde68a;
+    outline-offset: 3px;
+}
 .school-page .admission-button { display: inline-flex; align-items: center; margin-top: .45rem; border: 0 !important; background: #fff !important; color: var(--portal-deep) !important; box-shadow: 0 10px 22px rgba(0,0,0,.16); }
+.school-page .admission-button[data-selection-required="true"] { opacity: .58; cursor: pointer; box-shadow: none !important; transform: none !important; }
 .school-page .admission-amount-display { margin-top: .35rem; color: #fff !important; font-size: .8rem; font-weight: 700; }
 
 .school-page .notification,
@@ -4070,7 +4160,8 @@ iframe {
 
 .school-page .slideshow-container,
 .school-page .slideshow-wrapper { border-radius: .9rem !important; }
-.school-page .slideshow-image { aspect-ratio: 16 / 10; object-fit: cover; }
+.school-page .slideshow-wrapper { aspect-ratio: 16 / 9 !important; }
+.school-page .slideshow-image { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; }
 .school-page .slideshow-nav { width: 2.35rem; height: 2.35rem; border-radius: .7rem !important; background: rgba(76,5,25,.82) !important; }
 
 .school-page #schools,

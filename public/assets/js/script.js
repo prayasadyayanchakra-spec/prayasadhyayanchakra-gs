@@ -121,7 +121,10 @@
 
 (function () {
       document.querySelectorAll(".copy-show-more").forEach((button) => {
-        const copy = button.previousElementSibling;
+        const controlledCopyId = button.getAttribute("aria-controls");
+        const copy = controlledCopyId
+          ? document.getElementById(controlledCopyId)
+          : button.previousElementSibling;
         if (!copy || !copy.classList.contains("expandable-copy")) return;
 
         button.addEventListener("click", () => {
@@ -191,4 +194,31 @@
 
       setActiveSlide(0);
       startRotation();
+    })();
+
+(function () {
+      const schoolSection = document.getElementById("schools");
+      if (
+        !schoolSection ||
+        !("IntersectionObserver" in window) ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        return;
+      }
+
+      const cards = Array.from(schoolSection.querySelectorAll(".school-card"));
+      if (!cards.length) return;
+
+      cards.forEach((card) => card.classList.add("school-card-reveal-pending"));
+
+      const revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+
+          entry.target.classList.remove("school-card-reveal-pending");
+          observer.unobserve(entry.target);
+        });
+      }, { threshold: 0.12 });
+
+      cards.forEach((card) => revealObserver.observe(card));
     })();

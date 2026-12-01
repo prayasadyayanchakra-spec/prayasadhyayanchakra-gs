@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PRAYAS Admin</title>
-  <link rel="stylesheet" href="../assets/css/advanced-theme.css">
+  <link rel="stylesheet" href="../assets/css/advanced-theme.css?v=statement-upload-1">
 </head>
 <body class="admin-page">
   <nav class="navbar">
@@ -38,6 +38,7 @@
         <a href="publications/publications.html"><span>▥</span>Publication Ledger</a>
         <a href="book-rally/bookrally.html?admin=superadmin#publication-party-balances"><span>◈</span>Publication Party Balances</a>
         <a href="amar-pathar/amarpathar.html?admin=superadmin#amar-party-balances"><span>◆</span>Amar Pathar Party Balance</a>
+        <a href="#admin-statement-upload-section" data-superadmin-statement-link hidden><span>▧</span>Statement Upload</a>
       </nav>
       <div class="admin-sidebar-footer">
         <a href="../index.html">← Public website</a>
@@ -128,6 +129,47 @@
         </table>
       </div>
     </section>
+    <section id="admin-statement-upload-section" class="admin-statement-upload-section" aria-hidden="true" hidden>
+      <div class="admin-statement-header">
+        <div>
+          <p class="eyebrow">Super Admin</p>
+          <h2>Bank Statement Upload</h2>
+          <p>Upload a text-based bank statement PDF. Review extracted transactions before saving them to the Google Sheet.</p>
+        </div>
+      </div>
+      <form id="admin-statement-form" class="admin-statement-form">
+        <div class="admin-statement-fields">
+          <div class="admin-statement-field">
+            <label for="admin-statement-account">Statement Account / Institution</label>
+            <input id="admin-statement-account" name="account" type="text" value="Bokakhat Jatiya Bidyalay" required maxlength="120">
+          </div>
+          <div class="admin-statement-field">
+            <label for="admin-statement-file">Bank statement PDF</label>
+            <input id="admin-statement-file" name="statement" type="file" accept="application/pdf,.pdf" required>
+            <small>Text-based PDFs up to 15 MB are supported.</small>
+          </div>
+        </div>
+        <div class="admin-statement-actions">
+          <button id="admin-statement-save" class="admin-statement-button" type="submit" disabled>Save to Google Sheet</button>
+          <button id="admin-statement-clear" class="admin-statement-button secondary" type="button">Clear</button>
+        </div>
+      </form>
+      <p id="admin-statement-status" class="admin-statement-status" aria-live="polite">Login as Super Admin to upload a bank statement.</p>
+      <p><a id="admin-statement-master-link" href="#" target="_blank" rel="noopener" hidden>Open master transaction spreadsheet</a></p>
+      <div id="admin-statement-preview" class="admin-statement-preview" hidden>
+        <div class="admin-statement-preview-heading">
+          <h3>Transaction Preview</h3>
+          <span id="admin-statement-count">0 transactions</span>
+        </div>
+        <div class="admin-statement-table-wrap">
+          <table class="admin-statement-table">
+            <thead><tr><th>Transaction Date</th><th>Value Date</th><th>Description</th><th>Reference / UTR</th><th>Debit</th><th>Credit</th><th>Balance</th><th>Payee Name</th><th>IFSC</th><th>Masked Account Number</th><th>UPI ID</th><th>Mode</th><th>Branch</th></tr></thead>
+            <tbody id="admin-statement-results"></tbody>
+          </table>
+        </div>
+        <p class="admin-statement-preview-note">Showing the first 25 transactions. All extracted transactions will be saved.</p>
+      </div>
+    </section>
     </main>
   </div>
 
@@ -158,6 +200,9 @@
   <script src="../assets/js/authority-login.js"></script>
   <script src="../assets/js/admin-student-details.js"></script>
   <script src="../assets/js/admin-analytics.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="../assets/js/bank-statement-pdf.js?v=statement-pdf-parser-5"></script>
+  <script src="../assets/js/admin-statement-upload.js?v=statement-upload-7"></script>
   <script src="../assets/js/main-nav.js"></script>
 </body>
 </html>

@@ -3455,6 +3455,12 @@ body { color: var(--modern-ink); background: #fffafb; }
   .navbar.is-menu-open .nav-links, .main-site-nav.is-menu-open .main-site-nav__links { display: flex !important; }
 }
 
+#schools .school-card.school-card-reveal-pending {
+  animation: none;
+  opacity: 0;
+  transform: translateY(18px);
+}
+
 /* Final overrides for the requested Journey and Schools presentation. */
 #journey .timeline-item::before { content: none !important; display: none !important; }
 #schools .school-card .tilted-media { border-radius: 24px !important; }
@@ -6858,10 +6864,48 @@ body.school-page .fee-payment #pay-button:disabled {
   margin: 0;
 }
 
+.admin-statement-upload-section {
+  margin-top: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid rgba(164, 0, 0, 0.16);
+  border-radius: var(--modern-radius, 24px);
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(70, 0, 0, 0.08);
+}
+
+.admin-statement-upload-section[hidden] { display: none; }
+.admin-statement-header h2 { margin: 0.25rem 0 0.5rem; color: #8f0000; }
+.admin-statement-header p:not(.eyebrow) { margin: 0; color: #555; line-height: 1.6; }
+.admin-statement-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.admin-statement-field { display: grid; gap: 0.45rem; min-width: 0; }
+.admin-statement-field label { font-weight: 700; }
+.admin-statement-field input { width: 100%; min-height: 2.75rem; padding: 0.65rem 0.75rem; border: 1px solid #d5d5d5; border-radius: 0.65rem; font: inherit; }
+.admin-statement-field small { color: #666; }
+.admin-statement-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-top: 1rem; }
+.admin-statement-button { min-height: 2.75rem; padding: 0.7rem 1rem; border: 0; border-radius: 0.65rem; background: #a40000; color: #fff; cursor: pointer; font: inherit; font-weight: 800; }
+.admin-statement-button.secondary { border: 1px solid #d5d5d5; background: #fff; color: #333; }
+.admin-statement-button:disabled { cursor: not-allowed; opacity: 0.55; }
+.admin-statement-status { margin: 1rem 0 0; color: #555; line-height: 1.5; }
+.admin-statement-status.success { color: #146c35; }
+.admin-statement-status.error { color: #a40000; }
+.admin-statement-preview { margin-top: 1.5rem; }
+.admin-statement-preview[hidden] { display: none; }
+.admin-statement-preview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+.admin-statement-preview-heading h3 { margin: 0; }
+.admin-statement-preview-heading span,.admin-statement-preview-note { color: #666; font-size: 0.9rem; }
+.admin-statement-table-wrap { max-height: 28rem; overflow: auto; border: 1px solid #e3e3e3; border-radius: 0.65rem; }
+.admin-statement-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.admin-statement-table th,.admin-statement-table td { padding: 0.65rem; border-bottom: 1px solid #e8e8e8; text-align: left; vertical-align: top; }
+.admin-statement-table th { position: sticky; top: 0; background: #fff6f6; color: #6f0000; white-space: nowrap; }
+.admin-statement-preview-note { margin: 0.65rem 0 0; }
+
 @media (max-width: 640px) {
   .admin-page-main {
     width: min(100% - 1rem, 1120px);
   }
+
+  .admin-statement-fields { grid-template-columns: 1fr; }
+  .admin-statement-preview-heading { align-items: flex-start; flex-direction: column; }
 
   .admin-page .footer-bottom-container {
     align-items: flex-start;

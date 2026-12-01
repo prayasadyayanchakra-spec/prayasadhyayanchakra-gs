@@ -12,7 +12,7 @@
     <link rel="manifest" href="school.webmanifest">
     <link rel="apple-touch-icon" href="../../assets/images/Prayas/logo.jpg">
     <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
-    <link rel="stylesheet" href="school.css?v=20261128-mobile-redesign">
+    <link rel="stylesheet" href="school.css?v=20261129-admission-selection-guide">
 </head>
 <body class="school-page">
     <header>
@@ -70,8 +70,22 @@
                 <p class="admission-eyebrow">Admissions open</p>
                 <h2 id="admission-title">Begin your child’s learning journey with PRAYAS</h2>
                 <p>Our schools provide caring, community-focused education with strong academic guidance, cultural learning, and opportunities for every student to grow.</p>
+                <div class="admission-school-icons" aria-label="Choose a PRAYAS school">
+                    <button type="button" class="admission-school-icon" data-school-choice="bokakhat" aria-label="Bokakhat Jatiya Bidyalaya">
+                        <img src="../../assets/images/SCHOOLS/s1l.png" alt="">
+                        <span>Bokakhat</span>
+                    </button>
+                    <button type="button" class="admission-school-icon" data-school-choice="brahmaputra" aria-label="Brahmaputra Jatiya Bidyalaya">
+                        <img src="../../assets/images/SCHOOLS/s2l.png" alt="">
+                        <span>Brahmaputra</span>
+                    </button>
+                    <button type="button" class="admission-school-icon" data-school-choice="mohuramukh" aria-label="Mohuramukh Jatiya Bidyalaya">
+                        <img src="../../assets/images/SCHOOLS/s3l.jpg" alt="">
+                        <span>Mohuramukh</span>
+                    </button>
+                </div>
             </div>
-            <a class="admission-button admission-hero-button" href="https://docs.google.com/forms/d/e/1FAIpQLSd5OvFQ-Ko49PBHMI0Sf-m0Sv8ZVJ01fKBeVw2T116blA3Rpg/viewform?usp=publish-editor" data-base-url="https://docs.google.com/forms/d/e/1FAIpQLSd5OvFQ-Ko49PBHMI0Sf-m0Sv8ZVJ01fKBeVw2T116blA3Rpg/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer">ADMISSION FORM</a>
+            <a class="admission-button admission-hero-button" data-base-url="https://docs.google.com/forms/d/e/1FAIpQLSd5OvFQ-Ko49PBHMI0Sf-m0Sv8ZVJ01fKBeVw2T116blA3Rpg/viewform?usp=publish-editor" data-selection-required="true" role="button" tabindex="0" aria-label="Select a school and class to continue to the admission form" target="_blank" rel="noopener noreferrer">ADMISSION FORM</a>
             <span id="admission-amount-display" class="admission-amount-display" aria-live="polite">Select class for amount</span>
             <div class="mobile-featured-cards" aria-label="Featured portal shortcuts">
                 <a href="#schools"><span>▦</span><strong>Schools</strong></a>
@@ -313,7 +327,7 @@
         </div>
     </footer>
 
-  <script src="school.js?v=20261125-payment-verification-v7"></script>
+  <script src="school.js?v=20261129-admission-selection-guide"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
   <script src="school-pwa.js"></script>
