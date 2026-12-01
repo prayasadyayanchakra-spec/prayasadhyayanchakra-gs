@@ -8,6 +8,10 @@ Open the project folder in VS Code and use a static server such as Live Server. 
 
 Data is provided by Google Sheets, using published CSV endpoints for read-only pages and Google Apps Script web apps for features that write or manage data. The site has no Supabase dependency or server-side application runtime.
 
+## Deploy to Vercel
+
+The Vercel output directory is [public/](./public/), configured in [vercel.json](./vercel.json). The deployed homepage is [public/index.html](./public/index.html); keep it synchronized with the source [index.html](./index.html) when updating the homepage.
+
 The main site files are:
 
 - [index.html](./index.html)
