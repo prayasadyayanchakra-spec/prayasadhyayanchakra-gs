@@ -1,7 +1,4 @@
 (function () {
-  const PASSWORD = "13131313";
-  const CONFIDENTIAL_PASSWORD = "13131313";
-  const CONFIDENTIAL_PAGE = "confidential.html";
   const SCHOOL_ADMIN_SESSION_KEY = "prayasSchoolAdminSessionV1";
   const SCHOOL_ADMIN_SESSION_MS = 8 * 60 * 60 * 1000;
   const ADMIN_ACCOUNTS = {
@@ -98,69 +95,16 @@
 
   function initAuthorityLogin() {
     const loginLink = document.getElementById("authorityLoginLink");
-    const modal = document.getElementById("authorityModal");
-    const passwordInput = document.getElementById("authorityPassword");
-    const submitButton = document.getElementById("authoritySubmit");
-    const cancelButton = document.getElementById("authorityCancel");
-    const message = document.getElementById("authorityMessage");
     const section = document.getElementById("userAuthoritySection");
 
-    if (!loginLink || !modal || !passwordInput || !submitButton || !cancelButton || !message || !section) {
+    if (!loginLink || !section) {
       return;
     }
 
-    function openModal(event) {
+    loginLink.addEventListener("click", (event) => {
       event.preventDefault();
-      if (!window.location.pathname.toLowerCase().endsWith("/admin.html")) {
-        window.location.href = "admin.html";
-        return;
-      }
-      modal.classList.add("is-open");
-      passwordInput.value = "";
-      message.textContent = "";
-      passwordInput.focus();
-    }
-
-    function closeModal() {
-      modal.classList.remove("is-open");
-      passwordInput.value = "";
-      message.textContent = "";
-      loginLink.focus();
-    }
-
-    function unlockSection() {
       section.classList.add("is-visible");
-      closeModal();
       section.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-
-    function submitPassword() {
-      if (passwordInput.value === PASSWORD) {
-        unlockSection();
-        return;
-      }
-
-      message.textContent = "Incorrect password. Please try again.";
-      passwordInput.select();
-    }
-
-    loginLink.addEventListener("click", openModal);
-    cancelButton.addEventListener("click", closeModal);
-    submitButton.addEventListener("click", submitPassword);
-
-    passwordInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") submitPassword();
-      if (event.key === "Escape") closeModal();
-    });
-
-    modal.addEventListener("click", (event) => {
-      if (event.target === modal) closeModal();
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && modal.classList.contains("is-open")) {
-        closeModal();
-      }
     });
   }
 
@@ -287,69 +231,9 @@
     }
   }
 
-  function initConfidentialLogin() {
-    const loginLink = document.getElementById("confidentialLoginLink");
-    const modal = document.getElementById("confidentialModal");
-    const passwordInput = document.getElementById("confidentialPassword");
-    const submitButton = document.getElementById("confidentialSubmit");
-    const cancelButton = document.getElementById("confidentialCancel");
-    const message = document.getElementById("confidentialMessage");
-
-    if (!loginLink || !modal || !passwordInput || !submitButton || !cancelButton || !message) {
-      return;
-    }
-
-    function openModal(event) {
-      event.preventDefault();
-      modal.classList.add("is-open");
-      passwordInput.value = "";
-      message.textContent = "";
-      passwordInput.focus();
-    }
-
-    function closeModal() {
-      modal.classList.remove("is-open");
-      passwordInput.value = "";
-      message.textContent = "";
-      loginLink.focus();
-    }
-
-    function submitLogin() {
-      const enteredPassword = passwordInput.value;
-
-      if (enteredPassword === CONFIDENTIAL_PASSWORD) {
-        window.location.href = CONFIDENTIAL_PAGE;
-        return;
-      }
-
-      message.textContent = "Incorrect password. Please try again.";
-      passwordInput.select();
-    }
-
-    loginLink.addEventListener("click", openModal);
-    cancelButton.addEventListener("click", closeModal);
-    submitButton.addEventListener("click", submitLogin);
-
-    passwordInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") submitLogin();
-      if (event.key === "Escape") closeModal();
-    });
-
-    modal.addEventListener("click", (event) => {
-      if (event.target === modal) closeModal();
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && modal.classList.contains("is-open")) {
-        closeModal();
-      }
-    });
-  }
-
   function init() {
     initAdminLogin();
     initAuthorityLogin();
-    initConfidentialLogin();
     initPasswordToggles();
   }
 

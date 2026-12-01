@@ -1,5 +1,5 @@
 (function () {
-  const ENDPOINT = "https://script.google.com/macros/s/AKfycbwfT8fJizfZls9UfZgpbCQVfGY2HY2sdSnkVWs6BdCOG5Tdmu1pNn_-A-nLpfIVm6zsVA/exec";
+  const ENDPOINT = "https://script.google.com/macros/s/AKfycbxMhO1ZIMiDlHwrQ_8qo2L2enUrmDa7LZbsoBu5N1o-IccLbe6xxKKLPOYfF7A3NoAatQ/exec";
   const REQUIRED_VERSION = "statement-admissions-v5";
   let versionCheck = null;
 
