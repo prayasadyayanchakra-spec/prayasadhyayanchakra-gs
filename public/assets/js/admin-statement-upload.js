@@ -1,9 +1,16 @@
 (function () {
-  const ADMIN_SESSION_KEY = "prayasSchoolAdminSessionV1";
-  const STATEMENT_SAVE_ENDPOINT = "https://script.google.com/macros/s/AKfycbw8bVQ1ajE4P64jG2xETENMb-Fb9fn91crOxFrMpdX-nRpxcgKPw61jIEMnnkXMCOqc/exec";
   const MAX_FILE_SIZE = 15 * 1024 * 1024;
-  const HEADERS = ["Transaction Date", "Value Date", "Description", "Reference / UTR", "Debit", "Credit", "Balance", "Account Holder Name", "IFSC", "Masked Account Number", "UPI ID", "Mode", "Branch"];
-  let currentAdmin = null;
+  const HEADERS = [
+    "Transaction Date", "Value Date", "Description", "Reference / UTR",
+    "Debit", "Credit", "Balance", "Account Holder Name", "IFSC",
+    "Masked Account Number", "UPI ID", "Mode", "Branch"
+  ];
+  const SCHOOL_NAMES = {
+    bokakhat: "Bokakhat Jatiya Bidyalaya",
+    brahmaputra: "Brahmaputra Jatiya Bidyalaya",
+    mohuramukh: "Mohuramukh Jatiya Bidyalaya"
+  };
+  let currentSession = null;
   let pendingUpload = null;
 
   function $(id) {
@@ -16,34 +23,14 @@
     return element.innerHTML;
   }
 
-  function readAdminSession() {
-    try {
-      const session = JSON.parse(localStorage.getItem(ADMIN_SESSION_KEY) || "null");
-      if (!session || !session.expiresAt || String(session.userId).toUpperCase() !== "SUPERADMIN" || session.role !== "superadmin" || Number(session.expiresAt) < Date.now()) return null;
-      return session;
-    } catch (error) {
-      return null;
-    }
-  }
-
   function setStatus(message, state) {
     const status = $("admin-statement-status");
     status.textContent = message;
     status.className = "admin-statement-status" + (state ? " " + state : "");
   }
 
-  function clearPreview() {
-    pendingUpload = null;
-    $("admin-statement-preview").hidden = true;
-    $("admin-statement-results").innerHTML = "";
-    $("admin-statement-save").disabled = true;
-    $("admin-statement-save").hidden = false;
-    $("admin-statement-master-link").hidden = true;
-    $("admin-statement-master-link").removeAttribute("href");
-  }
-
-  function renderPreview(transactions) {
-    $("admin-statement-results").innerHTML = transactions.slice(0, 25).map((transaction) => `
+  function setPreviewRows(rows) {
+    $("admin-statement-results").innerHTML = rows.slice(0, 25).map((transaction) => `
       <tr>
         <td>${escapeHTML(transaction.transactionDate)}</td>
         <td>${escapeHTML(transaction.valueDate)}</td>
@@ -60,8 +47,18 @@
         <td>${escapeHTML(transaction.branch)}</td>
       </tr>
     `).join("");
-    $("admin-statement-count").textContent = transactions.length + (transactions.length === 1 ? " transaction" : " transactions");
+    $("admin-statement-count").textContent = rows.length + (rows.length === 1 ? " transaction" : " transactions");
     $("admin-statement-preview").hidden = false;
+  }
+
+  function clearPreview() {
+    pendingUpload = null;
+    $("admin-statement-preview").hidden = true;
+    $("admin-statement-results").replaceChildren();
+    $("admin-statement-save").disabled = true;
+    $("admin-statement-save").hidden = false;
+    $("admin-statement-master-link").hidden = true;
+    $("admin-statement-master-link").removeAttribute("href");
   }
 
   function csvEscape(value) {
@@ -87,136 +84,309 @@
     ])).map((row) => row.map(csvEscape).join(",")).join("\r\n");
   }
 
+  function parseCsv(text) {
+    const rows = [];
+    let row = [];
+    let field = "";
+    let quoted = false;
+    for (let index = 0; index < text.length; index += 1) {
+      const character = text[index];
+      const next = text[index + 1];
+      if (character === '"') {
+        if (quoted && next === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          quoted = !quoted;
+        }
+      } else if (character === "," && !quoted) {
+        row.push(field.trim());
+        field = "";
+      } else if ((character === "\n" || character === "\r") && !quoted) {
+        if (character === "\r" && next === "\n") index += 1;
+        row.push(field.trim());
+        if (row.some(Boolean)) rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += character;
+      }
+    }
+    row.push(field.trim());
+    if (row.some(Boolean)) rows.push(row);
+    return rows;
+  }
+
+  function compact(value) {
+    return String(value || "").replace(/^\uFEFF/, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  }
+
+  function findColumn(headers, aliases) {
+    const normalized = headers.map(compact);
+    for (const alias of aliases) {
+      const index = normalized.indexOf(alias);
+      if (index >= 0) return index;
+    }
+    return normalized.findIndex((header) => aliases.some((alias) => header.indexOf(alias) >= 0));
+  }
+
+  function rowsToTransactions(rows) {
+    if (rows.length < 2) throw new Error("The statement contains no transaction rows.");
+    const headers = rows[0];
+    const indexes = {
+      transactionDate: findColumn(headers, ["TRANSACTIONDATE", "POSTINGDATE", "POSTDATE", "DATE", "TXNDATE"]),
+      valueDate: findColumn(headers, ["VALUEDATE", "VALUEDT"]),
+      description: findColumn(headers, ["DESCRIPTION", "NARRATION", "PARTICULARS", "DETAILS"]),
+      reference: findColumn(headers, ["UTRREFERENCENUMBER", "REFERENCENUMBER", "REFERENCENO", "UTR", "RRN", "TRANSACTIONID", "CHEQUENUMBER"]),
+      debit: findColumn(headers, ["DEBITAMOUNT", "WITHDRAWAL", "DEBIT"]),
+      credit: findColumn(headers, ["CREDITAMOUNT", "DEPOSIT", "CREDIT"]),
+      amount: findColumn(headers, ["TRANSACTIONAMOUNT", "AMOUNT"]),
+      balance: findColumn(headers, ["CLOSINGBALANCE", "RUNNINGBALANCE", "BALANCE"]),
+      payeeName: findColumn(headers, ["ACCOUNTHOLDERNAME", "PAYEENAME", "ACCOUNTNAME", "NAME"]),
+      ifsc: findColumn(headers, ["IFSCCODE", "IFSC"]),
+      maskedAccountNumber: findColumn(headers, ["MASKEDACCOUNTNUMBER", "ACCOUNTNUMBER"]),
+      upiId: findColumn(headers, ["UPIID", "VPA"]),
+      mode: findColumn(headers, ["TRANSACTIONMODE", "PAYMENTMODE", "MODE"]),
+      branch: findColumn(headers, ["BRANCH"])
+    };
+    const value = (row, key) => indexes[key] >= 0 ? row[indexes[key]] || "" : "";
+    const typeIndex = findColumn(headers, ["TRANSACTIONTYPE", "DRCR", "DEBITCREDIT", "TYPE"]);
+    return rows.slice(1).filter((row) => row.some(Boolean)).map((row) => {
+      let debit = value(row, "debit");
+      let credit = value(row, "credit");
+      if (!debit && !credit && value(row, "amount")) {
+        const type = typeIndex >= 0 ? String(row[typeIndex] || "").toLowerCase() : "";
+        if (type.indexOf("debit") >= 0 || type === "dr" || type === "withdrawal") debit = value(row, "amount");
+        else credit = value(row, "amount");
+      }
+      return {
+        transactionDate: value(row, "transactionDate"),
+        valueDate: value(row, "valueDate"),
+        description: value(row, "description"),
+        reference: value(row, "reference"),
+        debit: debit,
+        credit: credit,
+        balance: value(row, "balance"),
+        payeeName: value(row, "payeeName"),
+        ifsc: value(row, "ifsc"),
+        maskedAccountNumber: value(row, "maskedAccountNumber"),
+        upiId: value(row, "upiId"),
+        mode: value(row, "mode"),
+        branch: value(row, "branch")
+      };
+    });
+  }
+
+  function uploadId() {
+    if (!window.crypto || !window.crypto.getRandomValues) throw new Error("Secure random IDs are unavailable in this browser.");
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function extractStatement(file) {
+    const extension = file.name.split(".").pop().toLowerCase();
+    if (extension === "pdf") {
+      if (!window.PrayasBankStatementPdf) throw new Error("The PDF reader could not be loaded.");
+      const transactions = await window.PrayasBankStatementPdf.parsePdf(file);
+      return { csv: transactionsToCsv(transactions), transactions: transactions };
+    }
+    if (extension === "csv") {
+      const csv = await file.text();
+      return { csv: csv, transactions: rowsToTransactions(parseCsv(csv)) };
+    }
+    if (extension === "xls" || extension === "xlsx") {
+      if (!window.XLSX) throw new Error("The Excel reader could not be loaded. Refresh the page and try again.");
+      const workbook = window.XLSX.read(await file.arrayBuffer(), { type: "array", cellDates: false });
+      const firstSheet = workbook.SheetNames[0];
+      if (!firstSheet) throw new Error("The workbook has no worksheets.");
+      const csv = window.XLSX.utils.sheet_to_csv(workbook.Sheets[firstSheet], { blankrows: false });
+      return { csv: csv, transactions: rowsToTransactions(parseCsv(csv)) };
+    }
+    throw new Error("Choose a PDF, CSV, XLS, or XLSX bank statement.");
+  }
+
   async function readStatement(file) {
     clearPreview();
     if (!file) return;
-    if (file.type !== "application/pdf" && !/\.pdf$/i.test(file.name)) {
-      setStatus("Choose a bank statement PDF.", "error");
-      return;
-    }
     if (file.size > MAX_FILE_SIZE) {
-      setStatus("The PDF must be 15 MB or smaller.", "error");
+      setStatus("The statement file must be 15 MB or smaller.", "error");
       return;
     }
-
     const button = $("admin-statement-save");
     button.disabled = true;
     setStatus("Reading statement and extracting transactions...");
     try {
-      const transactions = await window.PrayasBankStatementPdf.parsePdf(file);
+      const parsed = await extractStatement(file);
+      if (!parsed.transactions.length) throw new Error("No transactions were extracted from the statement.");
       pendingUpload = {
-        statement: transactionsToCsv(transactions),
+        statementId: uploadId(),
+        statementCsv: parsed.csv,
         fileName: file.name,
-        rowCount: transactions.length
+        rowCount: parsed.transactions.length
       };
-      renderPreview(transactions);
+      setPreviewRows(parsed.transactions);
       button.disabled = false;
-      setStatus("Found " + transactions.length + " transactions. Review the preview before saving.", "success");
+      setStatus("Found " + parsed.transactions.length + " rows. Review the preview before importing.", "success");
     } catch (error) {
       setStatus(error.message || "Unable to read the bank statement.", "error");
     }
   }
 
+  function renderHistory(uploads) {
+    const body = $("statement-upload-history");
+    body.replaceChildren();
+    if (!uploads.length) {
+      const row = body.insertRow();
+      const cell = row.insertCell();
+      cell.colSpan = 11;
+      cell.textContent = "No statement uploads recorded.";
+      return;
+    }
+    uploads.forEach((upload) => {
+      const row = body.insertRow();
+      [
+        upload["Upload Date"], upload.School, upload["Bank Name"], upload["File Name"],
+        upload["Total Transactions"], upload.Imported, upload.Duplicates, upload.Failed,
+        upload["Processing Status"], upload.Errors
+      ].forEach((value) => { row.insertCell().textContent = value || "—"; });
+      const actionCell = row.insertCell();
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "applied-secondary";
+      button.textContent = "Review errors";
+      button.disabled = Number(upload.Failed) === 0;
+      button.addEventListener("click", () => loadStatementErrors(upload["Statement ID"], upload["File Name"]));
+      actionCell.appendChild(button);
+    });
+  }
+
+  async function loadStatementErrors(statementId, fileName) {
+    const container = $("statement-upload-errors");
+    container.replaceChildren();
+    const heading = document.createElement("h4");
+    heading.textContent = "Extraction errors · " + fileName;
+    container.appendChild(heading);
+    try {
+      const response = await window.PACNativeForms.request("listStatementErrors", {
+        token: currentSession.token,
+        statementId: statementId
+      });
+      const list = document.createElement("ul");
+      (response.errors || []).forEach((error) => {
+        const item = document.createElement("li");
+        item.textContent = "Row " + error.rowNumber + ": " + error.message;
+        list.appendChild(item);
+      });
+      if (!list.children.length) {
+        const item = document.createElement("li");
+        item.textContent = "No extraction errors were recorded.";
+        list.appendChild(item);
+      }
+      container.appendChild(list);
+    } catch (error) {
+      const message = document.createElement("p");
+      message.textContent = error.message || "Unable to load statement errors.";
+      container.appendChild(message);
+    }
+  }
+
+  async function loadHistory() {
+    if (!currentSession) return;
+    try {
+      const response = await window.PACNativeForms.request("listStatementUploads", { token: currentSession.token });
+      renderHistory(response.uploads || []);
+    } catch (error) {
+      setStatus(error.message || "Unable to load statement history.", "error");
+    }
+  }
+
   async function saveStatement(event) {
     event.preventDefault();
-    if (!currentAdmin || !pendingUpload) {
-      setStatus("Choose a PDF and review its transactions before saving.", "error");
+    if (!currentSession || !pendingUpload) {
+      setStatus("Sign in, choose a statement, and review its transactions before importing.", "error");
       return;
     }
-    const account = $("admin-statement-account").value.trim();
-    if (!account) {
-      $("admin-statement-account").focus();
-      setStatus("Enter the account or institution name.", "error");
+    const school = $("admin-statement-school").value;
+    const bankName = $("admin-statement-bank").value.trim();
+    if (!school || !bankName) {
+      setStatus("Choose a school and enter the bank or institution name.", "error");
       return;
     }
-
     const button = $("admin-statement-save");
     button.disabled = true;
-    button.textContent = "Saving...";
-    setStatus("Saving transactions and checking for duplicates...");
+    button.textContent = "Importing...";
+    setStatus("Deduplicating statement rows and saving new transactions...");
     try {
-      const healthResponse = await fetch(STATEMENT_SAVE_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "healthCheck" })
+      const result = await window.PACNativeForms.request("uploadBankStatement", {
+        token: currentSession.token,
+        school: school,
+        bankName: bankName,
+        fileName: pendingUpload.fileName,
+        statementId: pendingUpload.statementId,
+        statementCsv: pendingUpload.statementCsv
       });
-      if (!healthResponse.ok) {
-        const status = healthResponse.status;
-        throw new Error(status === 401
-          ? "The Apps Script web app returned HTTP 401 Unauthorized. Its deployment access settings do not allow this page to call it."
-          : "Unable to check the Google Apps Script deployment (HTTP " + status + ").");
-      }
-      const health = await healthResponse.json();
-      if (!health.ok || health.version !== "statement-payee-details-v3") {
-        throw new Error("Update and redeploy the statement Apps Script before uploading. The current deployment does not create the master file or export credits.");
-      }
-      const response = await fetch(STATEMENT_SAVE_ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          statement: pendingUpload.statement,
-          fileName: pendingUpload.fileName,
-          rowCount: pendingUpload.rowCount,
-          school: account,
-          admin: currentAdmin.userId
-        })
-      });
-      if (!response.ok) throw new Error("The Google Sheet rejected the upload (HTTP " + response.status + ").");
-      const result = await response.json();
-      if (result.masterSpreadsheetUrl) {
-        $("admin-statement-master-link").href = result.masterSpreadsheetUrl;
+      if (result.spreadsheetUrl) {
+        $("admin-statement-master-link").href = result.spreadsheetUrl;
         $("admin-statement-master-link").hidden = false;
       }
-      if (!result.ok) throw new Error(result.error || "The Google Sheet rejected the upload.");
-      if (![result.added, result.duplicatesMoved, result.invalidRowsSkipped, result.exportedCredits].every((value) => Number.isFinite(Number(value))) || !result.masterSpreadsheetUrl) {
-        throw new Error("The statement Apps Script returned incomplete save results. Check the Google Sheets before retrying.");
-      }
-      setStatus("Saved " + result.added + " new transactions to the master sheet; moved " + result.duplicatesMoved + " duplicates to its Duplicates tab and exported " + result.exportedCredits + " credit rows.", "success");
+      const errors = (result.errors || []).map((item) => "Row " + item.rowNumber + ": " + item.message).join(" ");
+      setStatus(
+        `Import ${result.status.toLowerCase()}: ${result.total} total, ${result.imported} imported, ${result.duplicates} duplicates, ${result.failed} failed.${errors ? " " + errors : ""}`,
+        result.failed ? "error" : "success"
+      );
       pendingUpload = null;
       $("admin-statement-file").value = "";
       $("admin-statement-save").hidden = true;
+      await loadHistory();
     } catch (error) {
-      setStatus(error.message || "Unable to save transactions to the Google Sheet.", "error");
+      setStatus(error.message || "Unable to import the statement.", "error");
     } finally {
-      button.textContent = "Save to Google Sheet";
+      button.textContent = "Import transactions";
       if (!$("admin-statement-save").hidden) button.disabled = !pendingUpload;
     }
   }
 
   function resetForm() {
     $("admin-statement-form").reset();
-    $("admin-statement-account").value = "Bokakhat Jatiya Bidyalay";
-    $("admin-statement-save").hidden = false;
     clearPreview();
-    setStatus(currentAdmin ? "Choose a text-based bank statement PDF to begin." : "Login as Super Admin to upload a bank statement.");
+    if (currentSession && currentSession.user.role !== "superadmin") {
+      $("admin-statement-school").value = currentSession.user.school;
+    }
+    setStatus(currentSession ? "Choose a PDF, Excel, or CSV statement to begin." : "Sign in with a secure school admin account to upload a bank statement.");
   }
 
-  function showSection(admin) {
+  function showSection(session) {
     const section = $("admin-statement-upload-section");
     if (!section) return;
-    currentAdmin = admin && admin.role === "superadmin" ? admin : null;
-    section.hidden = !currentAdmin;
-    section.setAttribute("aria-hidden", String(!currentAdmin));
-    document.querySelectorAll("[data-superadmin-statement-link]").forEach((link) => {
-      link.hidden = !currentAdmin;
-    });
-    if (!currentAdmin) {
-      resetForm();
+    currentSession = session && session.token && session.user ? session : null;
+    section.hidden = !currentSession;
+    section.setAttribute("aria-hidden", String(!currentSession));
+    if (currentSession) {
+      const schoolSelect = $("admin-statement-school");
+      if (currentSession.user.role === "superadmin") {
+        schoolSelect.disabled = false;
+      } else {
+        schoolSelect.value = currentSession.user.school;
+        schoolSelect.disabled = true;
+      }
+      setStatus("Choose a statement for " + (currentSession.user.school ? SCHOOL_NAMES[currentSession.user.school] : "the selected school") + ".");
+      loadHistory();
     } else {
-      setStatus("Choose a text-based bank statement PDF to begin.");
+      resetForm();
+      renderHistory([]);
+      $("statement-upload-errors").replaceChildren();
     }
   }
 
   function init() {
-    const section = $("admin-statement-upload-section");
     const form = $("admin-statement-form");
-    if (!section || !form) return;
-
-    showSection(readAdminSession());
+    if (!form) return;
+    showSection(null);
     $("admin-statement-file").addEventListener("change", (event) => readStatement(event.target.files[0]));
     $("admin-statement-clear").addEventListener("click", resetForm);
     form.addEventListener("submit", saveStatement);
-    document.addEventListener("prayas:admin-login", (event) => showSection(event.detail));
+    document.addEventListener("prayas:secure-admin-session", (event) => showSection(event.detail));
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

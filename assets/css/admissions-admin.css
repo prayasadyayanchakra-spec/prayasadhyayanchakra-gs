@@ -1,0 +1,73 @@
+.applied-students-section { margin: 24px 0; padding: clamp(18px, 3vw, 30px); border: 1px solid #e1e6ed; border-radius: 16px; background: #fff; box-shadow: 0 8px 26px #1522380b; }
+.applied-students-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+.applied-students-header h2 { margin: 0; font-size: 1.65rem; }
+.applied-students-header p:last-child { color: #647084; }
+.applied-status { padding: 11px 14px; border-radius: 8px; color: #475467; background: #f2f4f7; }
+.applied-status.is-error { color: #8d1725; background: #fff0f1; }
+.applied-status.is-success { color: #17613c; background: #eaf8f0; }
+.applied-auth-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 700px; padding: 18px; border: 1px solid #e4e7ec; border-radius: 12px; }
+.applied-auth-form[hidden], #applied-students-tools[hidden], #admissions-logout[hidden] { display: none; }
+.school-admin-form { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 18px 0; padding: 15px; border: 1px solid #e4e7ec; border-radius: 10px; }
+.school-admin-form[hidden] { display: none; }
+.school-admin-form h3 { margin: 0; grid-column: 1 / -1; }
+.school-admin-form input, .school-admin-form select { min-height: 40px; padding: 8px; border: 1px solid #cfd5df; border-radius: 7px; }
+.school-admin-form button { align-self: end; }
+.applied-auth-form h3, .applied-auth-form p { grid-column: 1 / -1; margin: 0; }
+.applied-auth-form label, .applied-filters label { display: grid; gap: 7px; color: #344054; font-weight: 650; }
+.applied-auth-form input, .applied-filters input, .applied-filters select { min-height: 42px; padding: 9px 11px; border: 1px solid #cfd5df; border-radius: 7px; }
+.applied-primary, .applied-secondary { min-height: 40px; padding: 9px 14px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 700; }
+.applied-primary { color: #fff; background: #b42332; }
+.applied-secondary { color: #334155; background: #e9edf3; }
+.applied-primary:hover { background: #951c29; }
+.applied-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; padding: 16px 0; }
+.applied-filter-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; grid-column: 1 / -1; }
+.applied-count { color: #667085; font-size: .9rem; }
+.applied-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid #e4e7ec; border-radius: 10px; }
+.applied-table { width: 100%; border-collapse: collapse; min-width: 880px; }
+.applied-table th, .applied-table td { padding: 11px 12px; border-bottom: 1px solid #e9edf2; text-align: left; vertical-align: top; }
+.applied-table th { color: #475467; background: #f7f8fa; font-size: .82rem; }
+.applied-table td { font-size: .87rem; }
+.applied-view-button { padding: 7px 10px; border: 0; border-radius: 6px; background: #fff0f1; color: #8d1725; font-weight: 700; cursor: pointer; }
+.application-detail-dialog { width: min(760px, calc(100% - 24px)); max-height: 88vh; overflow: auto; padding: 22px; border: 0; border-radius: 14px; box-shadow: 0 20px 70px #10182850; }
+.application-detail-dialog::backdrop { background: #10182880; }
+.application-detail-header { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+.application-detail-header h3 { margin: 0; }
+.application-detail-header button { width: 36px; height: 36px; border: 0; border-radius: 50%; font-size: 1.4rem; cursor: pointer; }
+.application-detail-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
+.application-detail-list div { padding: 10px; border-radius: 7px; background: #f7f8fa; overflow-wrap: anywhere; }
+.application-detail-list dt { color: #667085; font-size: .78rem; }
+.application-detail-list dd { margin: 5px 0 0; font-weight: 650; }
+.application-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.application-actions select { min-height: 38px; padding: 7px; border: 1px solid #cfd5df; border-radius: 7px; }
+.application-history { padding-top: 14px; border-top: 1px solid #e4e7ec; }
+.application-history li { margin: 8px 0; color: #475467; font-size: .86rem; }
+@media (max-width: 760px) {
+  .applied-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .school-admin-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .applied-students-header { align-items: center; }
+  .applied-auth-form, .applied-filters, .application-detail-list, .school-admin-form { grid-template-columns: 1fr; }
+  .school-admin-form h3 { grid-column: auto; }
+  .applied-filter-actions { grid-column: auto; }
+}
+
+.fee-payments-table { min-width: 1150px; }
+.fee-payments-table td:last-child { min-width: 190px; }
+.fee-payments-table td:last-child button { margin: 0 5px 5px 0; }
+.admin-statement-field select {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .65rem .75rem;
+  border: 1px solid #d5d5d5;
+  border-radius: .65rem;
+  background: #fff;
+  font: inherit;
+}
+.admin-table-scroll { margin-top: 26px; overflow-x: auto; }
+.admin-table-scroll h3 { color: #344054; }
+.admin-statement-table { min-width: 1280px; }
+
+@media (max-width: 640px) {
+  .fee-payments-table td:last-child { min-width: 160px; }
+}

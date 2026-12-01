@@ -7,12 +7,6 @@ const AmarPatharManager = {
   SHEET_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRk9uGPXJ5Sk1xwwncu-fINcadotK6k00ZIb-LgqP3v-UwQeTrMz3zTMgTX6I4AC-CGsLazpMXOAfr0/pub?gid=0&single=true&output=csv',
   BALANCE_SHEET_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRk9uGPXJ5Sk1xwwncu-fINcadotK6k00ZIb-LgqP3v-UwQeTrMz3zTMgTX6I4AC-CGsLazpMXOAfr0/pub?gid=1878695735&single=true&output=csv',
 
-  // Google Form URL
-  ORDER_FORM_URL: 'https://docs.google.com/forms/d/e/1FAIpQLSeP4ukVkUE-WdQXNwB5SZYfKXqJKlkqYQisrhJGGo9kvrHibg/viewform?usp=publish-editor',
-
-  // Form field entry ID for ITEM ID (replace with actual field ID from form)
-  ITEM_ID_FIELD: 'entry.ITEM_ID_FIELD',
-
   // Placeholder image
   PLACEHOLDER_IMAGE: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180"%3E%3Crect width="240" height="180" fill="%23ecf0f1"/%3E%3Ctext x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="14" fill="%2395a5a6"%3EImage Not Available%3C/text%3E%3C/svg%3E',
 
@@ -168,7 +162,11 @@ const AmarPatharManager = {
     const imageUrl = this.sanitizeImageURL(item['ITEM IMAGE']);
     const hasImage = imageUrl.length > 0;
 
-    const orderLink = `${this.ORDER_FORM_URL}&${this.ITEM_ID_FIELD}=${encodeURIComponent(itemId)}`;
+    const orderUrl = new URL('../native-request.html', window.location.href);
+    orderUrl.searchParams.set('source', 'amar-pathar');
+    orderUrl.searchParams.set('itemId', itemId);
+    orderUrl.searchParams.set('itemName', itemName);
+    const orderLink = orderUrl.toString();
 
     const card = document.createElement('div');
     card.className = 'item-card';
@@ -208,7 +206,7 @@ const AmarPatharManager = {
 
         <div class="item-rate">${this.escapeHTML(itemRate)}</div>
 
-        <a href="${this.escapeHTML(orderLink)}" target="_blank" class="item-btn-order">Order Now</a>
+        <a href="${this.escapeHTML(orderLink)}" class="item-btn-order">Order Now</a>
       </div>
     `;
 

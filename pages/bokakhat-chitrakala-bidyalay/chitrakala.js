@@ -11,23 +11,7 @@
 
 const CONFIG = {
   // Live Chitrakala fee sheet. If you change the sheet, publish it as CSV and replace this URL.
-  sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTQvEWGbxPuu0kLUlqMhJTxUca_XTEaGO_vtnADLBvbLrBvIzdJ9yzL2URnnWgl0j3mwPRfPD4PHAZQ/pub?gid=0&single=true&output=csv",
-
-  // These two forms are intentionally separate: admission is completed first.
-  admissionUrl: "https://docs.google.com/forms/d/e/1FAIpQLSf5cdDGxAfDa-Ckm2qxquZoAYCBMPjt8TaKYVPGWeUYhrTfpg/viewform?usp=publish-editor",
-  paymentUrl: "https://docs.google.com/forms/d/e/1FAIpQLSdVSKJ6d3q2nDeG4Sxg6-UDI0BNyrkQv1niGUve-uSJdOC1Jg/viewform?usp=header",
-
-  // Verified from the live admission form.
-  admissionPrefillFields: {
-    className: "entry.2063082142",
-    amount: "entry.529785405"
-  },
-
-  // Verified from the live payment form.
-  paymentPrefillFields: {
-    feeType: "entry.1593273299",
-    amount: "entry.1773989711"
-  }
+  sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTQvEWGbxPuu0kLUlqMhJTxUca_XTEaGO_vtnADLBvbLrBvIzdJ9yzL2URnnWgl0j3mwPRfPD4PHAZQ/pub?gid=0&single=true&output=csv"
 };
 
 const state = {
@@ -306,25 +290,12 @@ function hideAmountAndPayment() {
 
 function handleAdmissionClick() {
   if (!hasSelection()) return;
-
-  if (!CONFIG.admissionUrl) {
-    setStatus("Admission form is not configured.", "error");
-    return;
-  }
-
-  window.open(buildAdmissionUrl(), "_blank", "noopener,noreferrer");
-  setStatus("Admission form opened with the selected class and amount.", "success");
+  openNativeFeeRequest("admission");
 }
 
 function handlePaymentClick() {
   if (!hasSelection()) return;
-
-  if (!CONFIG.paymentUrl || CONFIG.paymentUrl.includes("PASTE_YOUR")) {
-    setStatus("Payment link is not configured.", "error");
-    return;
-  }
-
-  window.open(buildPaymentUrl(), "_blank", "noopener,noreferrer");
+  openNativeFeeRequest(getPaymentFeeTypeValue());
 }
 
 function hasSelection() {
@@ -335,28 +306,17 @@ function hasSelection() {
   return true;
 }
 
-function buildAdmissionUrl() {
-  const url = new URL(CONFIG.admissionUrl);
-  const fields = CONFIG.admissionPrefillFields;
-
-  url.searchParams.set(fields.className, state.selectedClass);
-  url.searchParams.set(fields.amount, formatAmount(state.selectedAmount));
-  return url.toString();
-}
-
-function buildPaymentUrl() {
-  const url = new URL(CONFIG.paymentUrl);
-  const fields = CONFIG.paymentPrefillFields;
-
-  if (fields.feeType) url.searchParams.set(fields.feeType, getPaymentFeeTypeValue());
-  if (fields.amount) url.searchParams.set(fields.amount, formatAmount(state.selectedAmount));
-
-  return url.toString();
+function openNativeFeeRequest(feeType) {
+  const url = new URL("../native-request.html", window.location.href);
+  url.searchParams.set("source", "chitrakala");
+  url.searchParams.set("class", state.selectedClass);
+  url.searchParams.set("feeType", feeType);
+  window.location.assign(url.toString());
 }
 
 function getPaymentFeeTypeValue() {
   const label = getFeeTypeLabel(state.selectedFeeType).toLowerCase();
-  return label.includes("admission") ? "ADMISSION FEE" : "MONTHLY FEE";
+  return label.includes("admission") ? "admission" : "monthly";
 }
 
 function resetSelections() {

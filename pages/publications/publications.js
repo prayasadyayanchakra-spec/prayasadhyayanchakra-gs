@@ -2,12 +2,6 @@ const PublicationsManager = {
   PRAYAS_SHEET_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vSP5Cyh3QoHbqeH0I-uxa-WX28ZYSVdM856E7Tklro9O06TtcpkMm7cYnpQ33WRVrk1v2wHmT8poEpf/pub?gid=0&single=true&output=csv",
   OTHER_SHEET_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTOpX5DQjJ-36KXfXmo0YkYam4IPoTqzj8y0jGHTOdO2rgXk5oRylT9qyY_GCExGXrvsJLU7JKa3hCA/pub?gid=0&single=true&output=csv",
 
-  PRAYAS_FORM_URL: "https://docs.google.com/forms/d/e/1FAIpQLScbPgpcbPTDBRI15SGIEy36v3xjLCHoTCXpmvoYb2ds_S8u8A/viewform?usp=header",
-  OTHER_FORM_URL: "https://docs.google.com/forms/d/e/1FAIpQLSectChHT9Ea2peAtrGjsFbpE233CXkbIPZS-I1q465Bh698rw/viewform?usp=header",
-
-  PRAYAS_BOOK_ID_FIELD: "entry.810093497",
-  OTHER_BOOK_ID_FIELD: "entry.OTHER_BOOK_ID_FIELD",
-
   BOOKS_PER_PAGE: 2,
   prayasCurrentPage: 0,
   otherCurrentPage: 0,
@@ -107,9 +101,11 @@ const PublicationsManager = {
     const pdfUrl = this.normalizeGoogleDriveUrl(book["PDF Link"] || "", "pdf");
     const hasImage = imageUrl !== "";
     const hasPDF = pdfUrl !== "";
-    const formURL = isOtherPublication ? this.OTHER_FORM_URL : this.PRAYAS_FORM_URL;
-    const bookIdField = isOtherPublication ? this.OTHER_BOOK_ID_FIELD : this.PRAYAS_BOOK_ID_FIELD;
-    const orderLink = `${formURL}&${bookIdField}=${encodeURIComponent(book["Book ID"] || "")}`;
+    const orderUrl = new URL("../native-request.html", window.location.href);
+    orderUrl.searchParams.set("source", isOtherPublication ? "publications-other" : "publications-prayas");
+    orderUrl.searchParams.set("itemId", book["Book ID"] || "");
+    orderUrl.searchParams.set("itemName", book["Book Name"] || "Publication");
+    const orderLink = orderUrl.toString();
 
     const card = document.createElement("article");
     card.className = "pub-book-card";
@@ -124,7 +120,7 @@ const PublicationsManager = {
 
     const orderButton = isOutOfStock
       ? `<button class="pub-btn pub-btn-disabled" type="button" disabled>Out of Stock</button>`
-      : `<a href="${this.escapeHTML(orderLink)}" target="_blank" rel="noopener" class="pub-btn pub-btn-order">Order Now</a>`;
+      : `<a href="${this.escapeHTML(orderLink)}" class="pub-btn pub-btn-order">Order Now</a>`;
 
     card.innerHTML = `
       <div class="pub-book-image-container">${imageHTML}</div>

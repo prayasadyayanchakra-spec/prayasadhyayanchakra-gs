@@ -1,7 +1,5 @@
 const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSvXyxA7qptLf4u2DbwQIkl58EkZNMz5bvUP5E1Y9zjfAly0xh5F_MApaLZfpy3LUsMq0SJQ2OxgxFg/pub?gid=0&single=true&output=csv";
 const SHEET_PROXY_URL = `https://api.allorigins.win/raw?url=${encodeURIComponent(SHEET_CSV_URL)}`;
-const PAYMENT_URL = "https://docs.google.com/forms/d/e/1FAIpQLSc8MHN_Pldg2NKVdrKNSjCByeUctjd7pTorGG5lIc1hLWlrQw/viewform?usp=publish-editor";
-
 const LOCAL_SHEET_SNAPSHOT = `CLASS,MONTHLY FEE
 PP-1,Rs. 50.00
 PP-2,Rs. 50.00
@@ -157,7 +155,11 @@ function handlePaymentClick() {
     return;
   }
 
-  window.open(PAYMENT_URL, "_blank", "noopener,noreferrer");
+  const paymentUrl = new URL("../native-request.html", window.location.href);
+  paymentUrl.searchParams.set("source", "kabya");
+  paymentUrl.searchParams.set("class", state.selectedClass);
+  paymentUrl.searchParams.set("feeType", "monthly");
+  window.location.assign(paymentUrl.toString());
 }
 
 function setStatus(message, type) {

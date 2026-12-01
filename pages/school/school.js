@@ -1,63 +1,4 @@
-// School data with sheet URLs
-const schoolSheets = {
-  bokakhat: {
-    name: "Bokakhat Jatiya Bidyalaya",
-    admissionLogo: "../../assets/images/SCHOOLS/s1l.png",
-    iframe: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pubhtml?gid=0&single=true",
-    csv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pub?gid=0&single=true&output=csv",
-    paymentHistoryCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pub?gid=1023911052&single=true&output=csv",
-    paymentForm: "https://docs.google.com/forms/d/e/1FAIpQLSdgu-ufGQ3jgq5I7TIt_EyXFg5zE6TIB_k-BOTvU6ExYX3ERw/viewform?usp=header",
-    paymentPrefillFields: {
-      className: "entry.1156960516",
-      amount: "entry.528271031",
-      feeType: "entry.1695545344"
-    }
-  },
-  brahmaputra: {
-    name: "Brahmaputra Jatiya Bidyalaya",
-    admissionLogo: "../../assets/images/SCHOOLS/s2l.png",
-    iframe: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pubhtml?gid=0&single=true",
-    csv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pub?gid=0&single=true&output=csv",
-    paymentHistoryCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pub?gid=445482828&single=true&output=csv",
-    paymentForm: "https://docs.google.com/forms/d/e/1FAIpQLSf4_TAq-aFbUKZrb7AawrvQVGdTdtSjjsQUHqu8cmjtG-BVwg/viewform?usp=header",
-    paymentPrefillFields: {
-      className: "entry.867719843",
-      amount: "entry.1110843131",
-      feeType: "entry.259870326"
-    }
-  },
-  mohuramukh: {
-    name: "Mohuramukh Jatiya Bidyalaya",
-    iframe: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0porGZNVIhGUQQgzSOmXvii8_hRA-PsWXJ5SiuL7i427xAK3qFglB9oZjpp12HgQlA1zOF2hwWCT2/pubhtml?gid=562373769&single=true",
-    csv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0porGZNVIhGUQQgzSOmXvii8_hRA-PsWXJ5SiuL7i427xAK3qFglB9oZjpp12HgQlA1zOF2hwWCT2/pub?gid=562373769&single=true&output=csv",
-    paymentHistoryCsv: "https://docs.google.com/spreadsheets/d/e/2PACX-1vS0porGZNVIhGUQQgzSOmXvii8_hRA-PsWXJ5SiuL7i427xAK3qFglB9oZjpp12HgQlA1zOF2hwWCT2/pub?gid=137449016&single=true&output=csv",
-    paymentForm: "https://docs.google.com/forms/d/e/1FAIpQLSeo7pKTGKffakhVcygqMaG6pCfCgklUgrE3UBJNLTPSWcvk4Q/viewform?usp=header",
-    paymentPrefillFields: {
-      className: "entry.1822578087",
-      amount: "entry.214341383",
-      feeType: "entry.1879276933"
-    }
-  }
-};
-schoolSheets.braghmaputra = schoolSheets.brahmaputra;
-
-const admissionFormConfigs = {
-  bokakhat: {
-    url: 'https://docs.google.com/forms/d/e/1FAIpQLSd5OvFQ-Ko49PBHMI0Sf-m0Sv8ZVJ01fKBeVw2T116blA3Rpg/viewform?usp=publish-editor',
-    amountField: 'entry.1610573587',
-    classField: 'entry.1681081229'
-  },
-  brahmaputra: {
-    url: 'https://docs.google.com/forms/d/e/1FAIpQLSfkSy8bTOnTPVn5nWb8SecMnnKT6KUTRHuJu6RpetEKw8oe1A/viewform?usp=publish-editor',
-    amountField: 'entry.1103743798',
-    classField: 'entry.800595942'
-  },
-  mohuramukh: {
-    url: 'https://docs.google.com/forms/d/e/1FAIpQLSfbzPOPHp3GlqcPHaxjkY_YRo9IH0ZPDSyjl29oEOnPwDYakg/viewform?usp=dialog',
-    amountField: 'entry.1753164270',
-    classField: 'entry.1109086507'
-  }
-};
+const schoolSheets = window.PAC_SCHOOL_DATA;
 
 // Notification sheets
 const notificationSheets = {
@@ -255,27 +196,13 @@ function formatFeeAmount(amount) {
   return /^(Rs\.?|INR|₹)/i.test(value) ? value : `Rs. ${value}`;
 }
 
-function normalizeGoogleFormEntryKey(entryId) {
-  const value = String(entryId || '').trim();
-  if (!value) return '';
-  return value.startsWith('entry.') ? value : `entry.${value}`;
-}
-
-function normalizeFormAmount(amount) {
-  return String(amount ?? '')
-    .replace(/,/g, '')
-    .replace(/[^0-9.-]/g, '')
-    .trim();
-}
-
-function updateAdmissionFormLink(schoolKey = '', className = '', amount = '') {
+function updateAdmissionFormLink(schoolKey = '', className = '') {
   const link = document.querySelector('.admission-hero-button');
   if (!link) return;
 
-  const config = admissionFormConfigs[schoolKey];
   const selectedClass = String(className || '').trim();
 
-  if (!config || !selectedClass) {
+  if (!schoolSheets[schoolKey] || !selectedClass) {
     link.removeAttribute('href');
     link.setAttribute('data-selection-required', 'true');
     link.setAttribute('role', 'button');
@@ -284,49 +211,17 @@ function updateAdmissionFormLink(schoolKey = '', className = '', amount = '') {
     return;
   }
 
-  const baseUrl = config.url || link.dataset.baseUrl;
-  const url = new URL(baseUrl, window.location.href);
-  const numericAmount = normalizeFormAmount(amount);
-
-  if (config && numericAmount) url.searchParams.set(config.amountField, numericAmount);
-  else if (config) url.searchParams.delete(config.amountField);
-
-  if (config && selectedClass) url.searchParams.set(config.classField, selectedClass);
-  else if (config) url.searchParams.delete(config.classField);
-
+  const url = new URL('admission.html', window.location.href);
+  url.searchParams.set('school', schoolKey);
+  url.searchParams.set('class', selectedClass);
   link.href = url.toString();
+  link.removeAttribute('target');
+  link.removeAttribute('rel');
   link.removeAttribute('aria-disabled');
   link.removeAttribute('data-selection-required');
   link.removeAttribute('role');
   link.removeAttribute('tabindex');
   link.removeAttribute('aria-label');
-}
-
-function getPaymentFormFeeType(feeType) {
-  const formFeeTypes = {
-    monthly: 'MONTHLY FEE',
-    yearly: 'ADMISSION FEE'
-  };
-  return formFeeTypes[feeType] || String(feeType || '').trim();
-}
-
-function buildPaymentFormUrl(source, details) {
-  const url = new URL(source.paymentForm, window.location.href);
-  const fields = source.paymentPrefillFields || {};
-
-  const setField = (fieldName, value) => {
-    const key = normalizeGoogleFormEntryKey(fields[fieldName]);
-    const text = String(value ?? '').trim();
-    if (key && text) {
-      url.searchParams.set(key, text);
-    }
-  };
-
-  setField('className', details.className);
-  setField('amount', normalizeFormAmount(details.amount));
-  setField('feeType', details.feeType);
-
-  return url.toString();
 }
 
 // Extract classes from CSV data
@@ -621,7 +516,7 @@ function updateAmountDisplay() {
   // Reset display
   amountDisplay.textContent = 'Amount: ';
   if (admissionAmountDisplay) admissionAmountDisplay.textContent = 'Select class for amount';
-  updateAdmissionFormLink(selectedSchool, selectedClass, '');
+  updateAdmissionFormLink(selectedSchool, selectedClass);
   payButton.disabled = true;
 
   // Check if all selections are made
@@ -643,12 +538,12 @@ function updateAmountDisplay() {
     if (admissionAmountDisplay) {
       admissionAmountDisplay.textContent = `Admission fee: ${formatFeeAmount(amount)}`;
     }
-    updateAdmissionFormLink(selectedSchool, selectedClass, amount);
+    updateAdmissionFormLink(selectedSchool, selectedClass);
     payButton.disabled = false;
   } else {
     amountDisplay.textContent = 'Amount: Not Available';
     if (admissionAmountDisplay) admissionAmountDisplay.textContent = 'Admission fee: Not available';
-    updateAdmissionFormLink(selectedSchool, selectedClass, '');
+    updateAdmissionFormLink(selectedSchool, selectedClass);
   }
 }
 
@@ -887,7 +782,7 @@ function initializeFeePayment() {
     document.getElementById('amount-display').textContent = 'Amount: ';
     const admissionAmountDisplay = document.getElementById('admission-amount-display');
     if (admissionAmountDisplay) admissionAmountDisplay.textContent = 'Select class for amount';
-    updateAdmissionFormLink('', '', '');
+    updateAdmissionFormLink('', '');
     payButton.disabled = true;
     clearPreviousPaymentInputs();
 
@@ -972,14 +867,9 @@ function initializeFeePayment() {
     const selectedFeeType = feeTypeSelect.value;
     const source = schoolSheets[selectedSchool];
 
-    // Validate school selection and payment form
+    // Validate school selection before opening the native fee request form.
     if (!selectedSchool || !source) {
       alert('Error: Please select a valid school.');
-      return;
-    }
-
-    if (!source.paymentForm) {
-      alert('Error: Payment form not available for this school.');
       return;
     }
 
@@ -994,14 +884,11 @@ function initializeFeePayment() {
       return;
     }
 
-    const paymentUrl = buildPaymentFormUrl(source, {
-      className: selectedClass,
-      amount,
-      feeType: getPaymentFormFeeType(selectedFeeType)
-    });
-
-    // Redirect to payment form in new tab
-    window.open(paymentUrl, '_blank');
+    const requestUrl = new URL('../native-request.html', window.location.href);
+    requestUrl.searchParams.set('source', `school-${selectedSchool}`);
+    requestUrl.searchParams.set('class', selectedClass);
+    requestUrl.searchParams.set('feeType', selectedFeeType);
+    window.location.assign(requestUrl.toString());
   });
 }
 
@@ -1137,12 +1024,9 @@ function initializePortalEntryGate() {
 // BOOK STORE FUNCTIONALITY
 // ============================================
 
-// Google Form Configuration
-// Replace ENTRY_ID with the actual entry ID for Book ID field in Google Form
+// Book catalogue data source.
 const BOOK_STORE_CONFIG = {
-  BOOK_DATA_CSV: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRT97MXB1cS-uyr4w96fdWIwoYC44SR2qlSZ1Abyph9F-GXYzxzwoUGWBGplBHvjkksmJoE_PcPqZhE/pub?gid=0&single=true&output=csv',
-  ORDER_FORM_URL: 'https://docs.google.com/forms/d/e/1FAIpQLSfCwDIB120Xv0oUYELzURMo6vayWyPWEd7TqdrEOkDOhbf1rA/viewform',
-  BOOK_ID_ENTRY_ID: 'entry.831204892' // Entry ID for Book ID field
+  BOOK_DATA_CSV: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRT97MXB1cS-uyr4w96fdWIwoYC44SR2qlSZ1Abyph9F-GXYzxzwoUGWBGplBHvjkksmJoE_PcPqZhE/pub?gid=0&single=true&output=csv'
 };
 
 // Bookstore state
@@ -1304,20 +1188,28 @@ function createBookCard(book) {
       </div>
       <div class="bookstore-card-id"><strong>ID:</strong> ${escapeHtml(book.bookId)}</div>
       <div class="bookstore-card-buttons">
-        <button class="bookstore-order-btn" onclick="openOrderForm('${book.bookId}')">Order</button>
+        <button class="bookstore-order-btn" type="button">Order</button>
         ${viewBtn}
       </div>
     </div>
   `;
 
+  card.querySelector('.bookstore-order-btn').addEventListener('click', () => openOrderForm(book.bookId));
   return card;
 }
 
-// Open order form with auto-filled Book ID
+// Open the native order form with the selected book details.
 function openOrderForm(bookId) {
-  // Construct URL with prefilled Book ID
-  const formUrl = `${BOOK_STORE_CONFIG.ORDER_FORM_URL}?${BOOK_STORE_CONFIG.BOOK_ID_ENTRY_ID}=${encodeURIComponent(bookId)}`;
-  window.open(formUrl, '_blank');
+  const book = bookStoreState.allBooks.find((item) => item.bookId === bookId);
+  if (!book) {
+    alert('This book is no longer available. Refresh the catalogue and try again.');
+    return;
+  }
+  const requestUrl = new URL('../native-request.html', window.location.href);
+  requestUrl.searchParams.set('source', 'school-bookstore');
+  requestUrl.searchParams.set('itemId', book.bookId);
+  requestUrl.searchParams.set('itemName', book.name);
+  window.location.assign(requestUrl.toString());
 }
 
 // Handle search

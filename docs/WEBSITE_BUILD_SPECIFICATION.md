@@ -333,14 +333,13 @@ Each school can define:
 - Published Google Sheet iframe URL
 - Published CSV URL
 - Payment-history CSV URL
-- Google Form payment URL
-- Google Form prefill keys for class, amount, and fee type
+- Native admission and fee-request URLs with school, class, and fee type parameters
 
-The portal reads fee rows, extracts classes, displays monthly/yearly fee values, builds prefilled payment-form URLs, reads previous payment history, and displays ranker data.
+The portal reads fee rows, extracts classes, displays monthly/yearly fee values, sends fee requests to the native website form, reads previous payment history, and displays ranker data.
 
 ### Fee payment behavior
 
-The user selects a school, class, fee type, and amount/details. The app builds a Google Forms URL with prefilled query parameters. Fee amounts should be read from the configured CSV rather than hard-coded in the interface.
+The user selects a school, class, and fee type. The native website form reloads the configured fee structure and displays the authoritative amount. Payment intent creation and request submission are handled by the existing Apps Script backend; UPI requests remain pending verification until an authorised administrator confirms the UTR.
 
 ### Rankers behavior
 
@@ -517,19 +516,13 @@ The footer should remain visually dense but readable, with no exposed scrollbar 
 
 ## 15. Data and security implementation notes
 
-The current app consumes published Google Sheets CSV/HTML and Google Forms URLs. A rebuild should isolate data-source configuration in one module, for example:
+The current app consumes published Google Sheets CSV/HTML and uses native forms backed by Google Apps Script for writes. Keep public data-source configuration separate from secret Apps Script properties. For example:
 
 ```js
 const schoolSources = {
   bokakhat: {
     feeCsvUrl: "...",
-    paymentHistoryCsvUrl: "...",
-    paymentFormUrl: "...",
-    paymentFields: {
-      className: "entry....",
-      amount: "entry....",
-      feeType: "entry...."
-    }
+    paymentHistoryCsvUrl: "..."
   }
 };
 ```

@@ -13,82 +13,115 @@ var DESTINATION_SPREADSHEET_ID = '1yQbDh-M9JiAcyAa9edc4MlJqYg94QUx9y7JohAtRows';
 var DESTINATION_SHEET_NAME = 'Statement Credits';
 var DESTINATION_HEADERS = ['Account Holder Name', 'Reference / UTR', 'Date', 'Credit Amount'];
 var DESTINATION_KEY_NOTE_PREFIX = 'PRAYAS_STATEMENT_TRANSACTION_KEY:';
-var SCRIPT_VERSION = 'statement-payee-details-v3';
+var SCRIPT_VERSION = 'statement-admissions-v5';
 var TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key', 'IFSC', 'Masked Account Number', 'UPI ID', 'Mode', 'Branch'];
 var LEGACY_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
 var PREVIOUS_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
+var TRANSACTIONS_SHEET_NAME = 'TRANSACTIONS';
+var TRANSACTIONS_HEADERS = [
+  'Transaction Date', 'Value Date', 'Description / Narration', 'UTR / Reference Number',
+  'Debit Amount', 'Credit Amount', 'Transaction Type', 'Closing Balance', 'School',
+  'Bank Name', 'Source Statement ID', 'Source File', 'Uploaded At', 'Uploaded By',
+  'Transaction Key'
+];
+var STATEMENT_UPLOAD_HEADERS = [
+  'Statement ID', 'Upload Date', 'School', 'Bank Name', 'File Name', 'Uploaded By',
+  'Total Transactions', 'Imported', 'Duplicates', 'Failed', 'Processing Status', 'Errors'
+];
+var STATEMENT_ERROR_HEADERS = ['Statement ID', 'Row Number', 'Source Row', 'Error'];
+var ADMISSIONS_SPREADSHEET_PROPERTY = 'PRAYAS_ADMISSIONS_SPREADSHEET_ID';
+var ADMISSIONS_UPI_PROPERTY = 'PRAYAS_ADMISSIONS_UPI_IDS';
+var ADMISSIONS_ADMINS_PROPERTY = 'PRAYAS_ADMISSIONS_ADMIN_USERS';
+var ADMISSIONS_BOOTSTRAP_PROPERTY = 'PRAYAS_ADMISSIONS_BOOTSTRAP_TOKEN';
+var ADMISSIONS_SESSION_TTL_SECONDS = 21600;
+var ADMISSIONS_HEADERS = [
+  'Application ID', 'Application Date', 'School Name', 'Student Full Name',
+  "Father's Name", "Mother's Name", 'Date of Birth', 'Gender',
+  'Aadhaar Number (Masked)', 'Caste', 'Admission Class', 'Phone Number',
+  'Email', 'Address', 'Admission Fee', 'Payment Method', 'UTR Reference Number',
+  'Payment Status', 'Application Status', 'Verification Date', 'Verified By',
+  'Payment Reference', 'Idempotency Key', 'Transaction Matching Status',
+  'Student ID', 'Roll Number'
+];
+var ADMISSIONS_AUDIT_HEADERS = ['Application ID', 'Timestamp', 'Admin User', 'Action', 'Field', 'Previous Value', 'New Value'];
+var VERIFIED_STUDENT_HEADERS = [
+  'Student ID', 'Roll Number', 'School Key', 'School Name', 'Student Full Name',
+  "Father's Name", "Mother's Name", 'Date of Birth', 'Gender',
+  'Aadhaar Number (Masked)', 'Caste', 'Class', 'Phone Number', 'Email',
+  'Address', 'Admission Date', 'Application ID', 'Approved At', 'Approved By'
+];
+var FEE_PAYMENT_HEADERS = [
+  'Payment ID', 'Submission ID', 'Submitted At', 'Student ID', 'Roll Number',
+  'School Key', 'School Name', 'Class', 'Fee Period', 'Fee Type', 'Amount',
+  'Payment Method', 'Payment Reference', 'UTR Reference Number', 'Payment Status',
+  'Transaction Matching Status', 'Verification Date', 'Verified By', 'Receipt ID'
+];
+var VERIFIED_PAYMENT_HEADERS = [
+  'Payment ID', 'Receipt ID', 'Student ID', 'Roll Number', 'School Key',
+  'School Name', 'Class', 'Fee Period', 'Fee Type', 'Amount', 'Payment Method',
+  'UTR Reference Number', 'Paid Date', 'Verified By', 'Application ID'
+];
+var PAYMENT_AUDIT_HEADERS = [
+  'Payment ID', 'Timestamp', 'Admin User', 'Action', 'Field', 'Previous Value', 'New Value'
+];
+var STUDENT_ROSTER_SOURCES = {
+  bokakhat: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pub?gid=913320722&single=true&output=csv',
+  brahmaputra: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pub?gid=1463196399&single=true&output=csv',
+  mohuramukh: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0porGZNVIhGUQQgzSOmXvii8_hRA-PsWXJ5SiuL7i427xAK3qFglB9oZjpp12HgQlA1zOF2hwWCT2/pub?gid=0&single=true&output=csv'
+};
+var WEBSITE_REQUEST_HEADERS = [
+  'Request ID', 'Submission Date', 'Request Type', 'Source', 'Item ID',
+  'Item Name', 'Quantity', 'Class', 'Fee Type', 'Name', 'Phone Number',
+  'Email', 'Address', 'Amount', 'Payment Method', 'Payment Reference',
+  'UTR Reference Number', 'Payment Status', 'Request Status', 'Idempotency Key'
+];
+var SCHOOL_FEE_SOURCES = {
+  bokakhat: {
+    name: 'Bokakhat Jatiya Bidyalaya',
+    upiKey: 'bokakhat',
+    csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS_sE3_xu9yygPS3kMtL8jxfoMxNBrgE9Jva8uPf3AJsvgR1nY1wd_GGVF-1dG4A7oQiJzr3J1VSfV2/pub?gid=0&single=true&output=csv'
+  },
+  brahmaputra: {
+    name: 'Brahmaputra Jatiya Bidyalaya',
+    upiKey: 'brahmaputra',
+    csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRnsSrQcl2zaBoUJmEMCt-nfXb9cOySewd8NJVOrx3T2LZmcXLIVjNeawXx60wjqMw6xH5pBwfGeMFE/pub?gid=0&single=true&output=csv'
+  },
+  mohuramukh: {
+    name: 'Mohuramukh Jatiya Bidyalaya',
+    upiKey: 'mohuramukh',
+    csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS0porGZNVIhGUQQgzSOmXvii8_hRA-PsWXJ5SiuL7i427xAK3qFglB9oZjpp12HgQlA1zOF2hwWCT2/pub?gid=562373769&single=true&output=csv'
+  }
+};
+var NATIVE_FEE_SOURCES = {
+  chitrakala: {
+    name: 'Bokakhat Chitrakala Bidyalay',
+    upiKey: 'bokakhat',
+    csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTQvEWGbxPuu0kLUlqMhJTxUca_XTEaGO_vtnADLBvbLrBvIzdJ9yzL2URnnWgl0j3mwPRfPD4PHAZQ/pub?gid=0&single=true&output=csv'
+  },
+  kabya: {
+    name: 'Kabya Kanan',
+    upiKey: 'bokakhat',
+    csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSvXyxA7qptLf4u2DbwQIkl58EkZNMz5bvUP5E1Y9zjfAly0xh5F_MApaLZfpy3LUsMq0SJQ2OxgxFg/pub?gid=0&single=true&output=csv'
+  },
+  sangeet: {
+    name: 'Sangeet Kala Academy',
+    upiKey: 'bokakhat',
+    csv: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSZNUjZAYo6L2LvkaesPOppT2X_X2gs_R6PcOIVHXq6b4-NDJD3GH64bDp6i5fO7wblttWOLLf3uZqN/pub?gid=0&single=true&output=csv'
+  }
+};
+var NATIVE_ORDER_SOURCES = [
+  'school-bookstore', 'book-rally', 'amar-pathar',
+  'publications-prayas', 'publications-other'
+];
 
 function doPost(event) {
-  var masterSpreadsheet = null;
   try {
     var payload = JSON.parse((event && event.postData && event.postData.contents) || '{}');
     if (payload.action === 'healthCheck') return jsonResponse({ ok: true, version: SCRIPT_VERSION });
-    if (!payload.statement) return jsonResponse({ ok: false, error: 'Statement content is required.' });
-
-    var csvRows = parseCsv(String(payload.statement));
-    if (csvRows.length < 2) return jsonResponse({ ok: false, error: 'The uploaded statement has no transaction rows.' });
-
-    masterSpreadsheet = getMasterSpreadsheet();
-    var columns = mapColumns(csvRows[0]);
-    var creditSheet = getOrCreateTransactionSheet(masterSpreadsheet, CREDIT_SHEET_NAME);
-    var debitSheet = getOrCreateTransactionSheet(masterSpreadsheet, DEBIT_SHEET_NAME);
-    var duplicateSheet = getOrCreateTransactionSheet(masterSpreadsheet, DUPLICATE_SHEET_NAME);
-    var keySet = {};
-    readExistingKeys(creditSheet).concat(readExistingKeys(debitSheet), readExistingKeys(duplicateSheet)).forEach(function (key) { keySet[key] = true; });
-    var existingTransactions = indexTransactionsByFingerprint([creditSheet, debitSheet, duplicateSheet]);
-
-    var uploadedAt = new Date();
-    var addedCredit = [], addedDebit = [], duplicateRows = [], duplicateCount = 0, invalidCount = 0;
-    csvRows.slice(1).forEach(function (sourceRow) {
-      if (!sourceRow.some(function (cellValue) { return String(cellValue || '').trim(); })) return;
-      var transaction = normalizeTransaction(sourceRow, columns, payload, uploadedAt);
-      if (!transaction) { invalidCount += 1; return; }
-      var existingFingerprint = transaction.fingerprint;
-      var existingMatch = existingTransactions[existingFingerprint];
-      if (!existingMatch) {
-        existingFingerprint = transaction.fingerprintWithoutValueDate;
-        existingMatch = existingTransactions[existingFingerprint];
-      }
-      if (existingMatch) {
-        enrichExistingTransaction(existingMatch.sheet, existingMatch.rowNumber, transaction);
-        delete existingTransactions[existingFingerprint];
-        keySet[transaction.key] = true;
-        keySet[transaction.legacyKey] = true;
-        duplicateCount += 1;
-        duplicateRows.push(transaction.values);
-        return;
-      }
-      if (keySet[transaction.key] || keySet[transaction.legacyKey]) {
-        duplicateCount += 1;
-        duplicateRows.push(transaction.values);
-        return;
-      }
-      keySet[transaction.key] = true;
-      keySet[transaction.legacyKey] = true;
-      if (transaction.type === 'credit') addedCredit.push(transaction.values);
-      else addedDebit.push(transaction.values);
-    });
-
-    appendRows(creditSheet, addedCredit);
-    appendRows(debitSheet, addedDebit);
-    appendRows(duplicateSheet, duplicateRows);
-    var exportedCredits = syncCreditTransactions(creditSheet);
-    return jsonResponse({
-      ok: true,
-      added: addedCredit.length + addedDebit.length,
-      addedCredit: addedCredit.length,
-      addedDebit: addedDebit.length,
-      duplicatesMoved: duplicateCount,
-      duplicatesSkipped: 0,
-      invalidRowsSkipped: invalidCount,
-      exportedCredits: exportedCredits,
-      masterSpreadsheetUrl: masterSpreadsheet.getUrl(),
-      message: 'Statement processed successfully.'
-    });
+    if (!payload.action) throw new Error('Use an authenticated admin action to upload bank statements.');
+    return jsonResponse(handleNativeAction_(payload));
   } catch (error) {
-    var message = String(error && error.message || error);
-    if (masterSpreadsheet) message += ' Master spreadsheet: ' + masterSpreadsheet.getUrl();
-    return jsonResponse({ ok: false, error: message, masterSpreadsheetUrl: masterSpreadsheet ? masterSpreadsheet.getUrl() : '' });
+    return jsonResponse({ ok: false, error: String(error && error.message || error) });
   }
 }
 
@@ -357,6 +390,300 @@ function mapColumns(headers) {
   };
 }
 
+function transactionHeaderIndexes_(headers) {
+  var normalized = headers.map(normalizeHeader);
+  return {
+    transactionDate: findColumn(normalized, ['TRANSACTIONDATE', 'DATE', 'TXNDATE', 'POSTINGDATE']),
+    valueDate: findColumn(normalized, ['VALUEDATE', 'VALUEDT']),
+    description: findColumn(normalized, ['DESCRIPTION', 'DESCRIPTIONNARRATION', 'NARRATION', 'PARTICULARS', 'DETAILS']),
+    reference: findColumn(normalized, ['UTRREFERENCENUMBER', 'REFERENCENOUTR', 'UTR', 'UTRNUMBER', 'REFERENCENUMBER', 'REFERENCENO', 'TRANSACTIONID', 'TRANSACTIONREFERENCE', 'CHEQUENUMBER']),
+    debit: findColumn(normalized, ['DEBITAMOUNT', 'DEBIT', 'WITHDRAWAL', 'WITHDRAWALAMOUNT']),
+    credit: findColumn(normalized, ['CREDITAMOUNT', 'CREDIT', 'DEPOSIT', 'DEPOSITAMOUNT']),
+    amount: findColumn(normalized, ['TRANSACTIONAMOUNT', 'AMOUNT']),
+    type: findColumn(normalized, ['TRANSACTIONTYPE', 'TYPE', 'DRCR', 'DEBITCREDIT']),
+    balance: findColumn(normalized, ['CLOSINGBALANCE', 'BALANCE', 'RUNNINGBALANCE']),
+    school: findColumn(normalized, ['SCHOOL', 'SCHOOLNAME']),
+    bankName: findColumn(normalized, ['BANKNAME', 'BANK', 'INSTITUTION']),
+    statementId: findColumn(normalized, ['SOURCESTATEMENTID', 'STATEMENTID', 'UPLOADID']),
+    fileName: findColumn(normalized, ['SOURCEFILE', 'FILENAME', 'STATEMENTFILE']),
+    uploadedAt: findColumn(normalized, ['UPLOADEDAT', 'UPLOADDATE']),
+    uploadedBy: findColumn(normalized, ['UPLOADEDBY', 'ADMIN', 'ADMINUSER']),
+    transactionKey: findColumn(normalized, ['TRANSACTIONKEY', 'DUPLICATEKEY', 'FINGERPRINT'])
+  };
+}
+
+function getTransactionsSheet_() {
+  var spreadsheet = getAdmissionSpreadsheet_();
+  var sheet = spreadsheet.getSheetByName(TRANSACTIONS_SHEET_NAME);
+  if (!sheet) sheet = spreadsheet.insertSheet(TRANSACTIONS_SHEET_NAME);
+  if (sheet.getLastRow() === 0 && sheet.getLastColumn() === 0) {
+    sheet.getRange(1, 1, 1, TRANSACTIONS_HEADERS.length).setValues([TRANSACTIONS_HEADERS]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, TRANSACTIONS_HEADERS.length).setFontWeight('bold');
+  }
+  if (sheet.getLastColumn() < 1) throw new Error('The TRANSACTIONS tab needs a header row.');
+
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+  if (!headers.some(function (header) { return String(header || '').trim(); })) {
+    throw new Error('The TRANSACTIONS tab needs a header row.');
+  }
+  var indexes = transactionHeaderIndexes_(headers);
+  var requiredColumns = [
+    ['transactionDate', 'Transaction Date'], ['valueDate', 'Value Date'],
+    ['description', 'Description / Narration'], ['reference', 'UTR / Reference Number'],
+    ['debit', 'Debit Amount'], ['credit', 'Credit Amount'],
+    ['type', 'Transaction Type'], ['balance', 'Closing Balance'],
+    ['school', 'School'], ['bankName', 'Bank Name'],
+    ['statementId', 'Source Statement ID'], ['fileName', 'Source File'],
+    ['uploadedAt', 'Uploaded At'], ['uploadedBy', 'Uploaded By'],
+    ['transactionKey', 'Transaction Key']
+  ];
+  requiredColumns.forEach(function (item) {
+    if (indexes[item[0]] >= 0) return;
+    var column = sheet.getLastColumn() + 1;
+    sheet.getRange(1, column).setValue(item[1]);
+    headers.push(item[1]);
+    indexes = transactionHeaderIndexes_(headers);
+  });
+  return { sheet: sheet, headers: headers, indexes: indexes };
+}
+
+function transactionAmountFromRow_(row, indexes) {
+  var credit = indexes.credit >= 0 ? numberValue(row[indexes.credit]) : 0;
+  if (!credit && indexes.amount >= 0) {
+    var type = indexes.type >= 0 ? String(row[indexes.type] || '').toLowerCase() : '';
+    if (type.indexOf('credit') >= 0 || type === 'cr' || type === 'deposit') credit = numberValue(row[indexes.amount]);
+  }
+  return credit;
+}
+
+function transactionTypeFromRow_(row, indexes) {
+  var type = indexes.type >= 0 ? String(row[indexes.type] || '').toLowerCase() : '';
+  if (type.indexOf('debit') >= 0 || type === 'dr' || type === 'withdrawal') return 'debit';
+  if (type.indexOf('credit') >= 0 || type === 'cr' || type === 'deposit') return 'credit';
+  if (indexes.credit >= 0 && numberValue(row[indexes.credit]) > 0) return 'credit';
+  if (indexes.debit >= 0 && numberValue(row[indexes.debit]) > 0) return 'debit';
+  return '';
+}
+
+function normalizeTransactionDate_(value) {
+  var text = String(value || '').trim();
+  if (/^\d{5}(?:\.\d+)?$/.test(text) && Number(text) >= 20000 && Number(text) <= 80000) {
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(text) * 86400000)).toISOString().slice(0, 10);
+  }
+  var match = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (match) return match[1] + '-' + ('0' + match[2]).slice(-2) + '-' + ('0' + match[3]).slice(-2);
+
+  match = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
+  if (match) {
+    var year = Number(match[3]);
+    if (year < 100) year += year < 50 ? 2000 : 1900;
+    return year + '-' + ('0' + match[2]).slice(-2) + '-' + ('0' + match[1]).slice(-2);
+  }
+
+  match = text.match(/^(\d{1,2})[-\s]([A-Za-z]{3,})[-\s](\d{2,4})/);
+  if (match) {
+    var months = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+    var month = months[match[2].slice(0, 3).toLowerCase()];
+    var monthYear = Number(match[3]);
+    if (month) {
+      if (monthYear < 100) monthYear += monthYear < 50 ? 2000 : 1900;
+      return monthYear + '-' + ('0' + month).slice(-2) + '-' + ('0' + Number(match[1])).slice(-2);
+    }
+  }
+  return normalizeKey(text);
+}
+
+function transactionImportKey_(reference, date, description, amount, type) {
+  var ref = normalizeUtrValue_(reference);
+  var pieces = ref
+    ? [ref, Number(amount).toFixed(2), normalizeTransactionDate_(date), type]
+    : [normalizeTransactionDate_(date), normalizeKey(description), Number(amount).toFixed(2), type];
+  return pieces.map(normalizeKey).join('|');
+}
+
+function transactionRowForSheet_(transaction, columns, context) {
+  var row = new Array(columns.headers.length);
+  for (var index = 0; index < row.length; index += 1) row[index] = '';
+  var values = {
+    transactionDate: transaction.values[0],
+    valueDate: transaction.valueDate,
+    description: transaction.values[2],
+    reference: transaction.reference,
+    debit: transaction.values[4],
+    credit: transaction.values[5],
+    type: transaction.type.toUpperCase(),
+    balance: transaction.values[6],
+    school: context.schoolName,
+    bankName: context.bankName,
+    statementId: context.statementId,
+    fileName: context.fileName,
+    uploadedAt: context.uploadedAt,
+    uploadedBy: context.adminUser,
+    transactionKey: transaction.importKey
+  };
+  Object.keys(values).forEach(function (key) {
+    var column = columns.indexes[key];
+    if (column >= 0) row[column] = key === 'description' || key === 'reference' || key === 'school' ||
+      key === 'bankName' || key === 'fileName' || key === 'uploadedBy'
+      ? safeSheetText_(values[key])
+      : values[key];
+  });
+  return row;
+}
+
+function uploadBankStatement_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var schoolKey = String(payload.school || '').trim().toLowerCase();
+  var school = SCHOOL_FEE_SOURCES[schoolKey];
+  if (!school) throw new Error('Choose a valid school for this statement.');
+  if (admin.role !== 'superadmin' && admin.school !== schoolKey) {
+    throw new Error('You can only upload statements for your authorised school.');
+  }
+  var bankName = requiredText_(payload.bankName, 'Bank name', 120);
+  var fileName = requiredText_(payload.fileName, 'Statement file name', 180);
+  if (!/\.(?:pdf|csv|xls|xlsx)$/i.test(fileName)) throw new Error('Upload a PDF, CSV, XLS, or XLSX bank statement.');
+  var statementId = requiredText_(payload.statementId, 'Statement upload ID', 80);
+  if (!/^[A-Za-z0-9-]{20,80}$/.test(statementId)) throw new Error('The statement upload could not be identified. Choose the file again.');
+  var csvText = String(payload.statementCsv || '');
+  if (!csvText || csvText.length > 7000000) throw new Error('The extracted statement is empty or exceeds the 7 MB processing limit.');
+  var csvRows = parseCsv(csvText);
+  if (csvRows.length < 2) throw new Error('The uploaded statement has no transaction rows.');
+  var columns = mapColumns(csvRows[0]);
+  if (columns.transactionDate < 0 || (columns.debit < 0 && columns.credit < 0 && columns.amount < 0)) {
+    throw new Error('Include a transaction date and debit/credit or amount column in the statement.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var history = getStatementUploadSheet_();
+    var previousRow = findCellRow_(history, 1, statementId);
+    if (previousRow) {
+      var previous = history.getRange(previousRow, 1, 1, STATEMENT_UPLOAD_HEADERS.length).getDisplayValues()[0];
+      return {
+        ok: true, duplicateUpload: true, statementId: statementId,
+        total: Number(previous[6]) || 0, imported: Number(previous[7]) || 0,
+        duplicates: Number(previous[8]) || 0, failed: Number(previous[9]) || 0,
+        status: previous[10], spreadsheetUrl: getAdmissionSpreadsheet_().getUrl()
+      };
+    }
+
+    var transactions = getTransactionsSheet_();
+    var statementErrors = getStatementErrorSheet_();
+    var existingKeys = {};
+    if (transactions.sheet.getLastRow() > 1) {
+      var existingRows = transactions.sheet.getRange(2, 1, transactions.sheet.getLastRow() - 1, transactions.headers.length).getDisplayValues();
+      existingRows.forEach(function (row) {
+        var amount = transactionAmountFromRow_(row, transactions.indexes);
+        var type = transactionTypeFromRow_(row, transactions.indexes);
+        var reference = transactions.indexes.reference >= 0 ? row[transactions.indexes.reference] : '';
+        var date = transactions.indexes.transactionDate >= 0 ? row[transactions.indexes.transactionDate] : '';
+        var description = transactions.indexes.description >= 0 ? row[transactions.indexes.description] : '';
+        if (amount > 0 && type) existingKeys[transactionImportKey_(reference, date, description, amount, type)] = true;
+      });
+    }
+
+    var uploadedAt = getTimestamp();
+    var normalizedPayload = { school: school.name, fileName: fileName, admin: admin.username };
+    var importedRows = [];
+    var errors = [];
+    var duplicateCount = 0;
+    var dataRows = csvRows.slice(1);
+    if (dataRows.length > 20000) throw new Error('A statement can contain at most 20,000 transaction rows.');
+    dataRows.forEach(function (sourceRow, index) {
+      if (!sourceRow.some(function (value) { return String(value || '').trim(); })) return;
+      var transaction = normalizeTransaction(sourceRow, columns, normalizedPayload, new Date());
+      if (!transaction) {
+        errors.push([statementId, index + 2, '', 'Transaction date or debit/credit amount is missing.']);
+        return;
+      }
+      var amount = transaction.type === 'credit' ? Number(transaction.values[5]) : Number(transaction.values[4]);
+      var importKey = transactionImportKey_(transaction.reference, transaction.values[0], transaction.values[2], amount, transaction.type);
+      if (existingKeys[importKey]) {
+        duplicateCount += 1;
+        return;
+      }
+      existingKeys[importKey] = true;
+      transaction.importKey = importKey;
+      importedRows.push(transactionRowForSheet_(transaction, transactions, {
+        schoolName: school.name,
+        bankName: bankName,
+        statementId: statementId,
+        fileName: fileName,
+        uploadedAt: uploadedAt,
+        adminUser: admin.username
+      }));
+    });
+
+    if (importedRows.length) {
+      transactions.sheet.getRange(transactions.sheet.getLastRow() + 1, 1, importedRows.length, transactions.headers.length)
+        .setValues(importedRows);
+    }
+    if (errors.length) {
+      statementErrors.getRange(statementErrors.getLastRow() + 1, 1, errors.length, STATEMENT_ERROR_HEADERS.length).setValues(errors);
+    }
+    var totalRows = dataRows.filter(function (row) { return row.some(function (value) { return String(value || '').trim(); }); }).length;
+    var status = errors.length ? 'COMPLETED WITH ERRORS' : 'COMPLETED';
+    history.appendRow([
+      safeSheetText_(statementId), uploadedAt, safeSheetText_(school.name), safeSheetText_(bankName),
+      safeSheetText_(fileName), safeSheetText_(admin.username), totalRows, importedRows.length,
+      duplicateCount, errors.length, status, errors.slice(0, 10).map(function (row) { return 'Row ' + row[1] + ': ' + row[3]; }).join(' | ')
+    ]);
+    return {
+      ok: true, duplicateUpload: false, statementId: statementId, total: totalRows,
+      imported: importedRows.length, duplicates: duplicateCount, failed: errors.length,
+      errors: errors.slice(0, 50).map(function (row) { return { rowNumber: row[1], message: row[3] }; }),
+      status: status, spreadsheetUrl: getAdmissionSpreadsheet_().getUrl()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function listStatementUploads_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var sheet = getStatementUploadSheet_();
+  var records = sheet.getLastRow() > 1
+    ? sheet.getRange(2, 1, sheet.getLastRow() - 1, STATEMENT_UPLOAD_HEADERS.length).getDisplayValues()
+    : [];
+  if (admin.role !== 'superadmin') {
+    var school = SCHOOL_FEE_SOURCES[admin.school];
+    if (!school) throw new Error('Admin school access is not configured.');
+    records = records.filter(function (row) { return row[2] === school.name; });
+  }
+  return {
+    ok: true,
+    uploads: records.slice(-100).reverse().map(function (row) {
+      var record = {};
+      STATEMENT_UPLOAD_HEADERS.forEach(function (header, index) { record[header] = row[index] || ''; });
+      return record;
+    })
+  };
+}
+
+function listStatementErrors_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var statementId = requiredText_(payload.statementId, 'Statement ID', 80);
+  var uploads = getStatementUploadSheet_();
+  var uploadRow = findCellRow_(uploads, 1, statementId);
+  if (!uploadRow) throw new Error('Statement upload not found.');
+  var upload = uploads.getRange(uploadRow, 1, 1, STATEMENT_UPLOAD_HEADERS.length).getDisplayValues()[0];
+  if (admin.role !== 'superadmin') {
+    var school = SCHOOL_FEE_SOURCES[admin.school];
+    if (!school || upload[2] !== school.name) throw new Error('You can only view statement errors for your authorised school.');
+  }
+  var sheet = getStatementErrorSheet_();
+  var errors = sheet.getLastRow() > 1
+    ? sheet.getRange(2, 1, sheet.getLastRow() - 1, STATEMENT_ERROR_HEADERS.length).getDisplayValues()
+      .filter(function (row) { return row[0] === statementId; })
+    : [];
+  return {
+    ok: true,
+    errors: errors.map(function (row) { return { rowNumber: row[1], message: row[3] }; })
+  };
+}
+
 function normalizeHeader(value) { return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 
 function findColumn(headers, aliases) {
@@ -401,6 +728,1525 @@ function parseCsv(text) {
   row.push(value);
   if (row.some(function (cellValue) { return String(cellValue).trim(); })) rows.push(row);
   return rows;
+}
+
+function handleNativeAction_(payload) {
+  switch (payload.action) {
+    case 'admissionOptions':
+      return admissionOptions_(payload.school);
+    case 'nativeFeeOptions':
+      return nativeFeeOptions_(payload.source);
+    case 'createPaymentIntent':
+      return createNativePaymentIntent_(payload);
+    case 'submitAdmission':
+      return submitAdmissionApplication_(payload);
+    case 'submitWebsiteRequest':
+      return submitWebsiteRequest_(payload);
+    case 'studentFeeDashboard':
+      return studentFeeDashboard_(payload);
+    case 'createStudentFeePaymentIntent':
+      return createStudentFeePaymentIntent_(payload);
+    case 'submitStudentFeePayment':
+      return submitStudentFeePayment_(payload);
+    case 'uploadBankStatement':
+      return uploadBankStatement_(payload);
+    case 'adminState':
+      return admissionAdminState_();
+    case 'adminBootstrap':
+      return bootstrapAdmissionAdmin_(payload);
+    case 'adminLogin':
+      return loginAdmissionAdmin_(payload);
+    case 'adminLogout':
+      return logoutAdmissionAdmin_(payload);
+    case 'createSchoolAdmin':
+      return createSchoolAdmin_(payload);
+    case 'listApplications':
+      return listAdmissionApplications_(payload);
+    case 'listStatementUploads':
+      return listStatementUploads_(payload);
+    case 'listStatementErrors':
+      return listStatementErrors_(payload);
+    case 'listFeePayments':
+      return listFeePayments_(payload);
+    case 'applicationHistory':
+      return admissionApplicationHistory_(payload);
+    case 'feePaymentHistory':
+      return feePaymentHistory_(payload);
+    case 'updateApplication':
+      return updateAdmissionApplication_(payload);
+    case 'updateFeePayment':
+      return updateFeePayment_(payload);
+    default:
+      throw new Error('Unsupported request.');
+  }
+}
+
+function getAdmissionSpreadsheet_() {
+  var id = PropertiesService.getScriptProperties().getProperty(ADMISSIONS_SPREADSHEET_PROPERTY);
+  if (!id || !/^[A-Za-z0-9_-]{20,}$/.test(id)) {
+    throw new Error('Admissions storage is not configured in Apps Script properties.');
+  }
+  return SpreadsheetApp.openById(id);
+}
+
+function getOrCreateConfiguredSheet_(name, headers) {
+  var sheet = getAdmissionSpreadsheet_().getSheetByName(name);
+  if (!sheet) sheet = getAdmissionSpreadsheet_().insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+    return sheet;
+  }
+  var actual = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+  if (headers.some(function (header, index) { return String(actual[index] || '').trim() !== header; })) {
+    throw new Error('The ' + name + ' tab exists with unexpected columns. Rename it or correct its header row before submitting.');
+  }
+  return sheet;
+}
+
+function getAdmissionSheet_() {
+  var legacyHeaderCount = 23;
+  var sheet = getOrCreateConfiguredSheet_('APPLIED STUDENTS', ADMISSIONS_HEADERS.slice(0, legacyHeaderCount));
+  for (var index = legacyHeaderCount; index < ADMISSIONS_HEADERS.length; index += 1) {
+    var column = index + 1;
+    var current = String(sheet.getRange(1, column).getDisplayValue() || '').trim();
+    if (!current) sheet.getRange(1, column).setValue(ADMISSIONS_HEADERS[index]);
+    else if (current !== ADMISSIONS_HEADERS[index]) {
+      throw new Error('The APPLIED STUDENTS tab has unexpected columns after its existing headers.');
+    }
+  }
+  return sheet;
+}
+
+function getAdmissionAuditSheet_() {
+  return getOrCreateConfiguredSheet_('ADMISSION AUDIT', ADMISSIONS_AUDIT_HEADERS);
+}
+
+function getWebsiteRequestsSheet_() {
+  return getOrCreateConfiguredSheet_('WEBSITE REQUESTS', WEBSITE_REQUEST_HEADERS);
+}
+
+function getVerifiedStudentSheet_() {
+  return getOrCreateConfiguredSheet_('VERIFIED STUDENTS', VERIFIED_STUDENT_HEADERS);
+}
+
+function getFeePaymentSheet_() {
+  return getOrCreateConfiguredSheet_('FEE PAYMENTS', FEE_PAYMENT_HEADERS);
+}
+
+function getVerifiedPaymentSheet_() {
+  return getOrCreateConfiguredSheet_('VERIFIED PAYMENTS', VERIFIED_PAYMENT_HEADERS);
+}
+
+function getPaymentAuditSheet_() {
+  return getOrCreateConfiguredSheet_('PAYMENT AUDIT', PAYMENT_AUDIT_HEADERS);
+}
+
+function getStatementUploadSheet_() {
+  return getOrCreateConfiguredSheet_('STATEMENT UPLOADS', STATEMENT_UPLOAD_HEADERS);
+}
+
+function getStatementErrorSheet_() {
+  return getOrCreateConfiguredSheet_('STATEMENT IMPORT ERRORS', STATEMENT_ERROR_HEADERS);
+}
+
+function safeSheetText_(value) {
+  var text = String(value == null ? '' : value).trim();
+  return /^[=+\-@]/.test(text) ? "'" + text : text;
+}
+
+function admissionHeaderKey_(value) {
+  return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function getFeeSource_(sourceKey) {
+  var key = String(sourceKey || '').trim().toLowerCase();
+  if (key.indexOf('school-') === 0) key = key.slice(7);
+  var school = SCHOOL_FEE_SOURCES[key];
+  if (school) return { key: key, source: school };
+  var other = NATIVE_FEE_SOURCES[key];
+  if (other) return { key: key, source: other };
+  throw new Error('Choose a valid school or fee programme.');
+}
+
+function fetchFeeRows_(source) {
+  var response = UrlFetchApp.fetch(source.csv, { muteHttpExceptions: true });
+  if (response.getResponseCode() !== 200) throw new Error(source.name + ' fee structure could not be loaded.');
+  var rows = Utilities.parseCsv(response.getContentText());
+  if (rows.length < 2) throw new Error(source.name + ' fee structure has no class data.');
+  return rows;
+}
+
+function feeColumnIndexes_(headers) {
+  var indexes = {};
+  headers.forEach(function (header, index) { indexes[admissionHeaderKey_(header)] = index; });
+  var classIndex = indexes.CLASS;
+  if (classIndex == null) classIndex = 0;
+  var monthlyIndex = indexes.MONTHLYFEE;
+  var yearlyIndex = indexes.YEARLYFEE;
+  var admissionIndex = indexes.ADMISSIONFEE;
+  if (yearlyIndex == null) yearlyIndex = indexes.ANNUALFEE;
+  if (admissionIndex == null) admissionIndex = yearlyIndex;
+  if (yearlyIndex == null) yearlyIndex = admissionIndex;
+  if (monthlyIndex == null && headers.length > 1) monthlyIndex = 1;
+  if (yearlyIndex == null && headers.length > 2) yearlyIndex = 2;
+  if (admissionIndex == null) admissionIndex = yearlyIndex;
+  return { classIndex: classIndex, monthlyIndex: monthlyIndex, yearlyIndex: yearlyIndex, admissionIndex: admissionIndex };
+}
+
+function feeNumber_(value) {
+  var cleaned = String(value || '').replace(/[^0-9.-]/g, '');
+  if (!cleaned || cleaned === '-' || cleaned === '.') return null;
+  var amount = Number(cleaned);
+  return isFinite(amount) && amount >= 0 ? Math.round(amount * 100) / 100 : null;
+}
+
+function feeOptionsForSource_(source) {
+  var rows = fetchFeeRows_(source);
+  var indexes = feeColumnIndexes_(rows[0]);
+  var seen = {};
+  var options = [];
+  rows.slice(1).forEach(function (row) {
+    var className = String(row[indexes.classIndex] || '').trim();
+    if (!className || seen[className.toLowerCase()]) return;
+    seen[className.toLowerCase()] = true;
+    options.push({
+      className: className,
+      monthlyFee: indexes.monthlyIndex == null ? null : feeNumber_(row[indexes.monthlyIndex]),
+      yearlyFee: indexes.yearlyIndex == null ? null : feeNumber_(row[indexes.yearlyIndex]),
+      admissionFee: indexes.admissionIndex == null ? null : feeNumber_(row[indexes.admissionIndex])
+    });
+  });
+  if (!options.length) throw new Error(source.name + ' fee structure has no available classes.');
+  return options;
+}
+
+function admissionOptions_(schoolKey) {
+  var sourceInfo = getFeeSource_(schoolKey);
+  if (!SCHOOL_FEE_SOURCES[sourceInfo.key]) throw new Error('Choose one of the three PRAYAS schools.');
+  var options = feeOptionsForSource_(sourceInfo.source).filter(function (option) {
+    return option.admissionFee != null && option.admissionFee > 0;
+  });
+  if (!options.length) throw new Error(sourceInfo.source.name + ' has no admission fees configured.');
+  return {
+    ok: true,
+    school: sourceInfo.key,
+    schoolName: sourceInfo.source.name,
+    classes: options
+  };
+}
+
+function nativeFeeOptions_(sourceKey) {
+  var sourceInfo = getFeeSource_(sourceKey);
+  return {
+    ok: true,
+    source: sourceInfo.key,
+    sourceName: sourceInfo.source.name,
+    classes: feeOptionsForSource_(sourceInfo.source)
+  };
+}
+
+function quoteNativeFee_(sourceKey, className, feeType) {
+  var sourceInfo = getFeeSource_(sourceKey);
+  var selectedClass = String(className || '').trim();
+  var selectedFeeType = String(feeType || '').trim().toLowerCase();
+  if (['monthly', 'yearly', 'admission'].indexOf(selectedFeeType) < 0) {
+    throw new Error('Choose a valid fee type.');
+  }
+  var options = feeOptionsForSource_(sourceInfo.source);
+  var option = options.find(function (item) { return item.className.toLowerCase() === selectedClass.toLowerCase(); });
+  if (!option) throw new Error('The selected class is not available for this school or programme.');
+  var amount = selectedFeeType === 'monthly'
+    ? option.monthlyFee
+    : selectedFeeType === 'admission'
+      ? option.admissionFee
+      : option.yearlyFee;
+  if (amount == null || amount <= 0) throw new Error('A valid fee is not configured for this class.');
+  return { sourceKey: sourceInfo.key, source: sourceInfo.source, className: option.className, feeType: selectedFeeType, amount: amount };
+}
+
+function readUpiIds_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(ADMISSIONS_UPI_PROPERTY);
+  if (!raw) throw new Error('UPI payment accounts are not configured in Apps Script properties.');
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new Error('UPI payment configuration is invalid.');
+  }
+}
+
+function createNativePaymentIntent_(payload) {
+  var method = String(payload.paymentMethod || '').trim();
+  if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(method) < 0) {
+    throw new Error('Choose Google Pay, PhonePe, or Paytm for a UPI payment.');
+  }
+  var quote = quoteNativeFee_(payload.source, payload.className, payload.feeType);
+  var ids = readUpiIds_();
+  var upiId = String(ids[quote.source.upiKey] || '').trim();
+  if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
+    throw new Error('The UPI ID for ' + quote.source.name + ' is not configured correctly.');
+  }
+  var paymentReference = 'PAC-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+  CacheService.getScriptCache().put('native-payment-intent:' + paymentReference, JSON.stringify({
+    source: quote.sourceKey,
+    className: quote.className,
+    feeType: quote.feeType,
+    amount: quote.amount,
+    paymentMethod: method
+  }), ADMISSIONS_SESSION_TTL_SECONDS);
+  return {
+    ok: true,
+    source: quote.sourceKey,
+    sourceName: quote.source.name,
+    className: quote.className,
+    feeType: quote.feeType,
+    amount: quote.amount,
+    paymentMethod: method,
+    upiId: upiId,
+    paymentReference: paymentReference
+  };
+}
+
+function validateNativePaymentIntent_(paymentReference, quote, paymentMethod) {
+  var raw = CacheService.getScriptCache().get('native-payment-intent:' + paymentReference);
+  if (!raw) throw new Error('The payment request has expired. Create a new payment request before submitting.');
+  var intent = JSON.parse(raw);
+  if (
+    intent.source !== quote.sourceKey ||
+    intent.className !== quote.className ||
+    intent.feeType !== quote.feeType ||
+    Number(intent.amount) !== Number(quote.amount) ||
+    intent.paymentMethod !== paymentMethod
+  ) {
+    throw new Error('The payment request does not match the selected school, class, fee, or payment method.');
+  }
+}
+
+function requiredText_(value, label, maxLength) {
+  var text = String(value == null ? '' : value).trim();
+  if (!text) throw new Error(label + ' is required.');
+  if (text.length > maxLength) throw new Error(label + ' is too long.');
+  return text;
+}
+
+function optionalText_(value, label, maxLength) {
+  var text = String(value == null ? '' : value).trim();
+  if (text.length > maxLength) throw new Error(label + ' is too long.');
+  return text;
+}
+
+function normalizeUtrValue_(value) {
+  return String(value || '').toUpperCase().replace(/[\s-]/g, '');
+}
+
+function validateUtr_(value) {
+  var utr = requiredText_(value, 'UTR / UPI transaction reference', 30);
+  if (!/^[A-Za-z0-9-]{8,30}$/.test(utr)) {
+    throw new Error('Enter a valid UTR / UPI transaction reference (8–30 letters or digits).');
+  }
+  return utr;
+}
+
+function ensureUniqueUtr_(utr, excludeApplicationRow) {
+  var key = normalizeUtrValue_(utr);
+  if (!key) return;
+  var applicationSheet = getAdmissionSheet_();
+  var applicationLast = applicationSheet.getLastRow();
+  if (applicationLast > 1) {
+    var applicationUtrs = applicationSheet.getRange(2, 17, applicationLast - 1, 1).getDisplayValues();
+    for (var i = 0; i < applicationUtrs.length; i += 1) {
+      if (i + 2 !== excludeApplicationRow && normalizeUtrValue_(applicationUtrs[i][0]) === key) {
+        throw new Error('This UTR has already been submitted.');
+      }
+    }
+  }
+  var requestSheet = getWebsiteRequestsSheet_();
+  var requestLast = requestSheet.getLastRow();
+  if (requestLast > 1) {
+    var requestUtrs = requestSheet.getRange(2, 17, requestLast - 1, 1).getDisplayValues();
+    if (requestUtrs.some(function (row) { return normalizeUtrValue_(row[0]) === key; })) {
+      throw new Error('This UTR has already been submitted.');
+    }
+  }
+  var verifiedPayments = getVerifiedPaymentSheet_();
+  if (verifiedPayments.getLastRow() > 1) {
+    var verifiedUtrs = verifiedPayments.getRange(2, 12, verifiedPayments.getLastRow() - 1, 1).getDisplayValues();
+    if (verifiedUtrs.some(function (row) { return normalizeUtrValue_(row[0]) === key; })) {
+      throw new Error('This UTR has already been verified.');
+    }
+  }
+  var feeSheet = getFeePaymentSheet_();
+  if (feeSheet.getLastRow() > 1) {
+    var feeUtrs = feeSheet.getRange(2, 14, feeSheet.getLastRow() - 1, 1).getDisplayValues();
+    if (feeUtrs.some(function (row) { return normalizeUtrValue_(row[0]) === key; })) {
+      throw new Error('This UTR has already been submitted.');
+    }
+  }
+}
+
+function findCellRow_(sheet, column, value) {
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  var rows = sheet.getRange(2, column, lastRow - 1, 1).getDisplayValues();
+  for (var i = 0; i < rows.length; i += 1) {
+    if (String(rows[i][0]) === String(value)) return i + 2;
+  }
+  return 0;
+}
+
+function getTimestamp() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+}
+
+function newApplicationId_() {
+  var date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyyMMdd');
+  return 'ADM-' + date + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 10).toUpperCase();
+}
+
+function newRequestId_() {
+  return 'REQ-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+}
+
+function appendAdmissionAudit_(applicationId, adminUser, action, field, previousValue, newValue) {
+  getAdmissionAuditSheet_().appendRow([
+    safeSheetText_(applicationId),
+    getTimestamp(),
+    safeSheetText_(adminUser || 'PUBLIC'),
+    safeSheetText_(action),
+    safeSheetText_(field || ''),
+    safeSheetText_(previousValue || ''),
+    safeSheetText_(newValue || '')
+  ]);
+}
+
+function getTransactionMatchContext_() {
+  var transactionSheet = getTransactionsSheet_();
+  var byUtr = {};
+  if (transactionSheet.sheet.getLastRow() > 1) {
+    var transactionRows = transactionSheet.sheet.getRange(2, 1, transactionSheet.sheet.getLastRow() - 1, transactionSheet.headers.length).getDisplayValues();
+    transactionRows.forEach(function (row) {
+      var utr = transactionSheet.indexes.reference >= 0 ? normalizeUtrValue_(row[transactionSheet.indexes.reference]) : '';
+      var amount = transactionAmountFromRow_(row, transactionSheet.indexes);
+      if (!utr) return;
+      if (!byUtr[utr]) byUtr[utr] = [];
+      byUtr[utr].push({
+        amount: Math.round(amount * 100),
+        type: transactionTypeFromRow_(row, transactionSheet.indexes),
+        school: transactionSheet.indexes.school >= 0 ? String(row[transactionSheet.indexes.school] || '') : ''
+      });
+    });
+  }
+
+  var claimed = {};
+  function claim(utr, owner) {
+    var key = normalizeUtrValue_(utr);
+    if (!key) return;
+    if (!claimed[key]) claimed[key] = [];
+    claimed[key].push(String(owner || ''));
+  }
+  var applicationSheet = getAdmissionSheet_();
+  if (applicationSheet.getLastRow() > 1) {
+    applicationSheet.getRange(2, 1, applicationSheet.getLastRow() - 1, ADMISSIONS_HEADERS.length).getDisplayValues().forEach(function (row) {
+      if (row[17] === 'VERIFIED / PAID' || row[18] === 'APPROVED') claim(row[16], row[0]);
+    });
+  }
+  var verifiedSheet = getVerifiedPaymentSheet_();
+  if (verifiedSheet.getLastRow() > 1) {
+    verifiedSheet.getRange(2, 1, verifiedSheet.getLastRow() - 1, VERIFIED_PAYMENT_HEADERS.length).getDisplayValues().forEach(function (row) {
+      claim(row[11], row[14] || row[0]);
+    });
+  }
+  return { byUtr: byUtr, claimed: claimed };
+}
+
+function transactionSchoolMatches_(transactionSchool, schoolKey) {
+  if (!transactionSchool || !schoolKey) return true;
+  var source = SCHOOL_FEE_SOURCES[schoolKey];
+  if (!source) return false;
+  var actual = normalizeKey(transactionSchool);
+  return actual.indexOf(normalizeKey(schoolKey)) >= 0 || actual.indexOf(normalizeKey(source.name)) >= 0;
+}
+
+function transactionMatchStatus_(utr, amount, context, ownerId, schoolKey) {
+  var key = normalizeUtrValue_(utr);
+  if (!key) return 'PENDING VERIFICATION';
+  var matches = context.byUtr[key] || [];
+  if (!matches.length) return 'PENDING VERIFICATION';
+  var amountInPaise = Math.round(Number(amount) * 100);
+  var schoolMatches = matches.filter(function (match) { return transactionSchoolMatches_(match.school, schoolKey); });
+  if (!schoolMatches.length) return 'NOT MATCHED';
+  var exact = schoolMatches.filter(function (match) { return match.type === 'credit' && match.amount === amountInPaise; });
+  if (!exact.length) return 'NOT MATCHED';
+  if (exact.length > 1) return 'DUPLICATE TRANSACTION';
+  var usedBy = context.claimed[key] || [];
+  if (usedBy.some(function (owner) { return owner && owner !== String(ownerId || ''); })) {
+    return 'DUPLICATE TRANSACTION';
+  }
+  return 'MATCHED';
+}
+
+function classKey_(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function numericRollValue_(value) {
+  var match = String(value || '').trim().match(/^\d+/);
+  return match ? Number(match[0]) : 0;
+}
+
+function nextClassRollNumber_(schoolKey, className) {
+  var highest = 0;
+  var verified = getVerifiedStudentSheet_();
+  if (verified.getLastRow() > 1) {
+    verified.getRange(2, 1, verified.getLastRow() - 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues().forEach(function (row) {
+      if (row[2] === schoolKey && classKey_(row[11]) === classKey_(className)) {
+        highest = Math.max(highest, numericRollValue_(row[1]));
+      }
+    });
+  }
+
+  var rosterUrl = STUDENT_ROSTER_SOURCES[schoolKey];
+  if (!rosterUrl) throw new Error('The student roster is not configured for this school.');
+  var response = UrlFetchApp.fetch(rosterUrl, { muteHttpExceptions: true });
+  if (response.getResponseCode() !== 200) throw new Error('The existing student roster could not be loaded; approval was not completed.');
+  var rows = Utilities.parseCsv(response.getContentText());
+  if (rows.length < 1) throw new Error('The existing student roster is empty or unavailable; approval was not completed.');
+  var headers = rows[0].map(normalizeHeader);
+  var classIndex = findColumn(headers, ['CLASS', 'CLASSNAME']);
+  var rollIndex = findColumn(headers, ['ROLLNUMBER', 'ROLLNO', 'ROLL']);
+  if (classIndex < 0 || rollIndex < 0) {
+    throw new Error('The existing student roster must include Class and Roll Number columns before approving students.');
+  }
+  rows.slice(1).forEach(function (row) {
+    if (classKey_(row[classIndex]) === classKey_(className)) {
+      highest = Math.max(highest, numericRollValue_(row[rollIndex]));
+    }
+  });
+  return String(highest + 1);
+}
+
+function newStudentId_(schoolKey) {
+  var prefix = schoolKey === 'brahmaputra' ? 'BRA' : schoolKey === 'mohuramukh' ? 'MOH' : 'BOK';
+  var id = '';
+  var sheet = getVerifiedStudentSheet_();
+  do {
+    id = 'PAC-' + prefix + '-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy') + '-' +
+      Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase();
+  } while (findCellRow_(sheet, 1, id));
+  return id;
+}
+
+function schoolYearLabel_(date) {
+  var year = Number(Utilities.formatDate(date, Session.getScriptTimeZone(), 'yyyy'));
+  var month = Number(Utilities.formatDate(date, Session.getScriptTimeZone(), 'M'));
+  var startYear = month >= 12 ? year : year - 1;
+  return startYear + '-' + (startYear + 1);
+}
+
+function recordAdmissionPayment_(row, studentId, rollNumber, admin) {
+  var sheet = getVerifiedPaymentSheet_();
+  var applicationId = String(row[0] || '');
+  var paymentId = 'ADM-PAY-' + applicationId;
+  if (findCellRow_(sheet, 1, paymentId)) return;
+  var schoolKey = Object.keys(SCHOOL_FEE_SOURCES).find(function (key) {
+    return SCHOOL_FEE_SOURCES[key].name === String(row[2] || '');
+  });
+  var receiptId = 'RCP-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+  sheet.appendRow([
+    paymentId, receiptId, studentId, rollNumber, schoolKey || '',
+    row[2], row[10], schoolYearLabel_(new Date()), 'admission', Number(row[14]) || 0,
+    row[15], row[16], getTimestamp(), admin.username, applicationId
+  ]);
+}
+
+function submitAdmissionApplication_(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = getAdmissionSheet_();
+    getAdmissionAuditSheet_();
+    var submissionId = requiredText_(payload.submissionId, 'Submission ID', 80);
+    if (!/^[A-Za-z0-9-]{20,80}$/.test(submissionId)) throw new Error('The submission could not be identified. Reload the form and try again.');
+    var existingRow = findCellRow_(sheet, 23, submissionId);
+    if (existingRow) {
+      return {
+        ok: true,
+        duplicate: true,
+        applicationId: String(sheet.getRange(existingRow, 1).getDisplayValue()),
+        paymentStatus: String(sheet.getRange(existingRow, 18).getDisplayValue()),
+        applicationStatus: String(sheet.getRange(existingRow, 19).getDisplayValue())
+      };
+    }
+
+    var schoolKey = String(payload.school || '').trim().toLowerCase();
+    var school = SCHOOL_FEE_SOURCES[schoolKey];
+    if (!school) throw new Error('Choose a valid PRAYAS school.');
+    var fullName = requiredText_(payload.fullName, 'Full name', 120);
+    var fatherName = requiredText_(payload.fatherName, "Father's name", 120);
+    var motherName = requiredText_(payload.motherName, "Mother's name", 120);
+    var dob = requiredText_(payload.dateOfBirth, 'Date of birth', 10);
+    var dobDate = new Date(dob + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob) || isNaN(dobDate.getTime()) || dobDate.toISOString().slice(0, 10) !== dob || dob > Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd')) {
+      throw new Error('Enter a valid date of birth that is not in the future.');
+    }
+    var gender = requiredText_(payload.gender, 'Gender', 40);
+    if (['Male', 'Female', 'Other', 'Prefer not to say'].indexOf(gender) < 0) throw new Error('Choose a valid gender.');
+    var aadhaar = requiredText_(payload.aadhaar, 'Aadhaar number', 12);
+    if (!/^\d{12}$/.test(aadhaar)) throw new Error('Enter a valid 12-digit Aadhaar number.');
+    var caste = requiredText_(payload.caste, 'Caste', 40);
+    if (['General', 'SC', 'ST', 'OBC', 'MOBC', 'Other'].indexOf(caste) < 0) throw new Error('Choose a valid caste category.');
+    var className = requiredText_(payload.className, 'Admission class', 80);
+    var phone = requiredText_(payload.phone, 'Phone number', 16).replace(/[\s()-]/g, '');
+    if (!/^(?:\+91)?[6-9]\d{9}$/.test(phone)) throw new Error('Enter a valid Indian phone number.');
+    var email = optionalText_(payload.email, 'Email', 254).toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
+    var address = requiredText_(payload.address, 'Address', 500);
+    var quote = quoteNativeFee_(schoolKey, className, 'admission');
+    var paymentMethod = requiredText_(payload.paymentMethod, 'Payment method', 30);
+    var paymentReference = '';
+    var utr = '';
+    var paymentStatus;
+    if (paymentMethod === 'Cash') {
+      paymentStatus = 'CASH – PENDING COLLECTION';
+    } else {
+      if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(paymentMethod) < 0) throw new Error('Choose a valid payment method.');
+      paymentReference = requiredText_(payload.paymentReference, 'Payment reference', 40);
+      if (!/^PAC-[A-F0-9]{32}$/.test(paymentReference)) throw new Error('Start a new payment request before submitting.');
+      validateNativePaymentIntent_(paymentReference, quote, paymentMethod);
+      utr = validateUtr_(payload.utr);
+      ensureUniqueUtr_(utr, 0);
+      paymentStatus = 'PENDING VERIFICATION';
+    }
+
+    var applicationId = newApplicationId_();
+    var submittedAt = getTimestamp();
+    var values = [
+      applicationId, submittedAt, safeSheetText_(school.name), safeSheetText_(fullName),
+      safeSheetText_(fatherName), safeSheetText_(motherName), dob, safeSheetText_(gender),
+      'XXXX-XXXX-' + aadhaar.slice(-4), safeSheetText_(caste), safeSheetText_(quote.className),
+      safeSheetText_(phone), safeSheetText_(email), safeSheetText_(address), quote.amount,
+      safeSheetText_(paymentMethod), safeSheetText_(utr), paymentStatus, 'SUBMITTED', '', '',
+      safeSheetText_(paymentReference), safeSheetText_(submissionId), 'PENDING VERIFICATION', '', ''
+    ];
+    sheet.appendRow(values);
+    appendAdmissionAudit_(applicationId, 'PUBLIC', 'APPLICATION_SUBMITTED', 'Application Status', '', 'SUBMITTED');
+    return {
+      ok: true,
+      duplicate: false,
+      applicationId: applicationId,
+      submittedAt: submittedAt,
+      schoolName: school.name,
+      studentName: fullName,
+      className: quote.className,
+      amount: quote.amount,
+      paymentStatus: paymentStatus,
+      applicationStatus: 'SUBMITTED'
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function submitWebsiteRequest_(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = getWebsiteRequestsSheet_();
+    var submissionId = requiredText_(payload.submissionId, 'Submission ID', 80);
+    if (!/^[A-Za-z0-9-]{20,80}$/.test(submissionId)) throw new Error('Reload the form and try again.');
+    var existingRow = findCellRow_(sheet, 20, submissionId);
+    if (existingRow) {
+      return { ok: true, duplicate: true, requestId: String(sheet.getRange(existingRow, 1).getDisplayValue()) };
+    }
+    var type = String(payload.requestType || '').trim().toLowerCase();
+    if (type !== 'order' && type !== 'fee') throw new Error('Choose a valid request type.');
+    var fullName = requiredText_(payload.fullName, 'Name', 120);
+    var phone = requiredText_(payload.phone, 'Phone number', 16).replace(/[\s()-]/g, '');
+    if (!/^(?:\+91)?[6-9]\d{9}$/.test(phone)) throw new Error('Enter a valid Indian phone number.');
+    var email = optionalText_(payload.email, 'Email', 254).toLowerCase();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
+    var address = optionalText_(payload.address, 'Address', 500);
+    var source = String(payload.source || '').trim().toLowerCase();
+    var itemId = optionalText_(payload.itemId, 'Item ID', 100);
+    var itemName = optionalText_(payload.itemName, 'Item name', 160);
+    var className = '';
+    var feeType = '';
+    var amount = '';
+    var paymentMethod = '';
+    var paymentReference = '';
+    var utr = '';
+    var paymentStatus = 'NOT APPLICABLE';
+    var quantity = Number(payload.quantity || 1);
+    if (!isFinite(quantity) || quantity < 1 || quantity > 50 || Math.floor(quantity) !== quantity) {
+      throw new Error('Quantity must be between 1 and 50.');
+    }
+    if (type === 'order') {
+      if (NATIVE_ORDER_SOURCES.indexOf(source) < 0 || !itemId || !itemName) {
+        throw new Error('The selected item is invalid. Return to the catalogue and select it again.');
+      }
+      if (!address) throw new Error('Delivery address is required.');
+    } else {
+      className = requiredText_(payload.className, 'Class', 80);
+      feeType = requiredText_(payload.feeType, 'Fee type', 20).toLowerCase();
+      var quote = quoteNativeFee_(source, className, feeType);
+      amount = quote.amount;
+      source = quote.sourceKey;
+      className = quote.className;
+      paymentMethod = requiredText_(payload.paymentMethod, 'Payment method', 30);
+      if (paymentMethod === 'Cash') {
+        paymentStatus = 'CASH – PENDING COLLECTION';
+      } else {
+        if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(paymentMethod) < 0) throw new Error('Choose a valid payment method.');
+        paymentReference = requiredText_(payload.paymentReference, 'Payment reference', 40);
+        if (!/^PAC-[A-F0-9]{32}$/.test(paymentReference)) throw new Error('Start a new payment request before submitting.');
+        validateNativePaymentIntent_(paymentReference, quote, paymentMethod);
+        utr = validateUtr_(payload.utr);
+        ensureUniqueUtr_(utr, 0);
+        paymentStatus = 'PENDING VERIFICATION';
+      }
+    }
+    var requestId = newRequestId_();
+    sheet.appendRow([
+      requestId, getTimestamp(), type.toUpperCase(), safeSheetText_(source),
+      safeSheetText_(itemId), safeSheetText_(itemName), quantity,
+      safeSheetText_(className), safeSheetText_(feeType), safeSheetText_(fullName),
+      safeSheetText_(phone), safeSheetText_(email), safeSheetText_(address), amount,
+      safeSheetText_(paymentMethod), safeSheetText_(paymentReference), safeSheetText_(utr),
+      safeSheetText_(paymentStatus), 'SUBMITTED', safeSheetText_(submissionId)
+    ]);
+    return { ok: true, duplicate: false, requestId: requestId, paymentStatus: paymentStatus };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function findVerifiedStudentByRoll_(rollNumber, schoolKey) {
+  var roll = String(rollNumber || '').trim().toUpperCase();
+  var requestedSchool = String(schoolKey || '').trim().toLowerCase();
+  if (!roll) throw new Error('Enter your roll number.');
+  if (requestedSchool && !SCHOOL_FEE_SOURCES[requestedSchool]) throw new Error('Choose a valid school.');
+  var sheet = getVerifiedStudentSheet_();
+  var rows = sheet.getLastRow() > 1
+    ? sheet.getRange(2, 1, sheet.getLastRow() - 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues()
+    : [];
+  var matches = rows.filter(function (row) {
+    return String(row[1] || '').trim().toUpperCase() === roll &&
+      (!requestedSchool || row[2] === requestedSchool);
+  }).map(function (row) {
+    return {
+      studentId: row[0],
+      rollNumber: row[1],
+      schoolKey: row[2],
+      schoolName: row[3],
+      fullName: row[4],
+      className: row[11],
+      admissionDate: row[15]
+    };
+  });
+  if (matches.length > 1) {
+    return { ambiguousSchools: matches.map(function (student) { return { schoolKey: student.schoolKey, schoolName: student.schoolName }; }) };
+  }
+  return { student: matches[0] || null };
+}
+
+function currentSchoolYearStart_() {
+  var year = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
+  var month = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
+  return month >= 12 ? year : year - 1;
+}
+
+function yearMonth_(value) {
+  var match = String(value || '').match(/^(\d{4})-(\d{2})/);
+  if (!match) return null;
+  var year = Number(match[1]);
+  var month = Number(match[2]);
+  return month >= 1 && month <= 12 ? { year: year, month: month } : null;
+}
+
+function monthPeriod_(year, month) {
+  return year + '-' + ('0' + month).slice(-2);
+}
+
+function studentAdmissionYearStart_(student) {
+  var admitted = yearMonth_(student.admissionDate);
+  if (!admitted) return currentSchoolYearStart_();
+  return admitted.month >= 12 ? admitted.year : admitted.year - 1;
+}
+
+function studentPeriodExists_(student, feeType, period) {
+  var verified = getVerifiedPaymentSheet_();
+  if (verified.getLastRow() > 1) {
+    var paidRows = verified.getRange(2, 1, verified.getLastRow() - 1, VERIFIED_PAYMENT_HEADERS.length).getDisplayValues();
+    var hasPaid = paidRows.some(function (row) {
+      if (row[2] !== student.studentId || row[7] !== period) return false;
+      return feeType === 'yearly'
+        ? row[8] === 'yearly' || row[8] === 'admission'
+        : row[8] === feeType;
+    });
+    if (hasPaid) return true;
+  }
+  var pending = getFeePaymentSheet_();
+  if (pending.getLastRow() > 1) {
+    var pendingRows = pending.getRange(2, 1, pending.getLastRow() - 1, FEE_PAYMENT_HEADERS.length).getDisplayValues();
+    return pendingRows.some(function (row) {
+      if (row[3] !== student.studentId || row[8] !== period) return false;
+      if (feeType === 'yearly' && row[9] !== 'yearly') return false;
+      if (feeType === 'monthly' && row[9] !== 'monthly') return false;
+      return ['REJECTED', 'REFUNDED'].indexOf(row[14]) < 0;
+    });
+  }
+  return false;
+}
+
+function validateStudentFeePeriod_(student, feeType, period) {
+  var nowYear = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
+  var nowMonth = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
+  var currentStart = currentSchoolYearStart_();
+  var firstYear = studentAdmissionYearStart_(student);
+  if (feeType === 'monthly') {
+    var month = yearMonth_(period);
+    if (!month || month.year < 2000 || month.year > nowYear + 1) throw new Error('Choose a valid monthly fee period.');
+    var periodNumber = month.year * 12 + month.month;
+    var admission = yearMonth_(student.admissionDate) || { year: firstYear, month: 12 };
+    var admissionNumber = admission.year * 12 + admission.month;
+    var endNumber = (currentStart + 1) * 12 + 11;
+    if (periodNumber < admissionNumber || periodNumber > endNumber) {
+      throw new Error('That monthly fee period is outside the student’s current fee cycle.');
+    }
+    if (periodNumber > nowYear * 12 + nowMonth && month.year > currentStart + 1) {
+      throw new Error('That monthly fee period is too far in the future.');
+    }
+    return;
+  }
+  if (feeType === 'yearly') {
+    var match = String(period || '').match(/^(\d{4})-(\d{4})$/);
+    if (!match || Number(match[2]) !== Number(match[1]) + 1) throw new Error('Choose a valid yearly fee period.');
+    var startYear = Number(match[1]);
+    if (startYear < firstYear || startYear > currentStart) throw new Error('That yearly fee period is not currently payable.');
+    return;
+  }
+  throw new Error('Choose a monthly or yearly fee period.');
+}
+
+function feeDashboardForStudent_(student) {
+  var feeOptions = feeOptionsForSource_(SCHOOL_FEE_SOURCES[student.schoolKey]);
+  var classFee = feeOptions.find(function (option) { return classKey_(option.className) === classKey_(student.className); });
+  if (!classFee) throw new Error('The student’s class is not configured in the school fee structure.');
+  var currentStart = currentSchoolYearStart_();
+  var nowYear = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
+  var nowMonth = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
+  var currentMonthNumber = nowYear * 12 + nowMonth;
+  var endYear = currentStart + 1;
+  var admission = yearMonth_(student.admissionDate) || { year: currentStart, month: 12 };
+  var firstPeriod = admission.year * 12 + admission.month;
+  var lastPeriod = endYear * 12 + 11;
+  var verifiedRows = getVerifiedPaymentSheet_().getLastRow() > 1
+    ? getVerifiedPaymentSheet_().getRange(2, 1, getVerifiedPaymentSheet_().getLastRow() - 1, VERIFIED_PAYMENT_HEADERS.length).getDisplayValues()
+    : [];
+  var paymentRows = getFeePaymentSheet_().getLastRow() > 1
+    ? getFeePaymentSheet_().getRange(2, 1, getFeePaymentSheet_().getLastRow() - 1, FEE_PAYMENT_HEADERS.length).getDisplayValues()
+    : [];
+  var paid = {};
+  verifiedRows.forEach(function (row) {
+    if (row[2] === student.studentId) paid[row[8] + '|' + row[7]] = row;
+  });
+  var transactionContext = getTransactionMatchContext_();
+  var pending = {};
+  paymentRows.forEach(function (row) {
+    if (row[3] !== student.studentId || ['REJECTED', 'REFUNDED'].indexOf(row[14]) >= 0) return;
+    var matchStatus = transactionMatchStatus_(row[13], row[10], transactionContext, row[0], row[5]);
+    if (row[14] !== 'VERIFIED / PAID') {
+      pending[row[9] + '|' + row[8]] = {
+        status: row[14],
+        matchingStatus: row[11] === 'Cash' ? 'PENDING VERIFICATION' : matchStatus
+      };
+    }
+  });
+
+  var monthlyDues = [];
+  for (var periodNumber = firstPeriod; classFee.monthlyFee != null && classFee.monthlyFee > 0 && periodNumber <= lastPeriod; periodNumber += 1) {
+    var year = Math.floor((periodNumber - 1) / 12);
+    var month = ((periodNumber - 1) % 12) + 1;
+    var period = monthPeriod_(year, month);
+    var key = 'monthly|' + period;
+    var isPaid = Boolean(paid['monthly|' + period]);
+    var pendingPayment = pending[key];
+    monthlyDues.push({
+      period: period,
+      feeType: 'monthly',
+      amount: classFee.monthlyFee || 0,
+      status: isPaid ? 'PAID' : pendingPayment ? pendingPayment.status : periodNumber > currentMonthNumber ? 'UPCOMING' : 'DUE',
+      matchingStatus: pendingPayment ? pendingPayment.matchingStatus : ''
+    });
+  }
+
+  var yearlyDues = [];
+  if (classFee.yearlyFee != null && classFee.yearlyFee > 0) {
+    var firstYear = studentAdmissionYearStart_(student);
+    for (var schoolYearStart = firstYear; schoolYearStart <= currentStart; schoolYearStart += 1) {
+      var schoolYear = schoolYearStart + '-' + (schoolYearStart + 1);
+      var annualKey = 'yearly|' + schoolYear;
+      var admissionKey = 'admission|' + schoolYear;
+      var admissionPayment = paid[admissionKey];
+      var admissionCoversYearly = admissionPayment && Math.round((Number(admissionPayment[9]) || 0) * 100) === Math.round(classFee.yearlyFee * 100);
+      var isAnnualPaid = Boolean(paid[annualKey] || admissionCoversYearly);
+      var annualPending = pending[annualKey];
+      yearlyDues.push({
+        period: schoolYear,
+        feeType: 'yearly',
+        amount: classFee.yearlyFee,
+        status: isAnnualPaid ? 'PAID' : annualPending ? annualPending.status : 'DUE',
+        matchingStatus: annualPending ? annualPending.matchingStatus : ''
+      });
+    }
+  }
+  var history = verifiedRows.filter(function (row) { return row[2] === student.studentId; }).reverse().map(function (row) {
+    return {
+      period: row[7],
+      feeType: row[8],
+      amount: Number(row[9]) || 0,
+      method: row[10],
+      paidDate: row[12],
+      receiptId: row[1]
+    };
+  });
+  var outstanding = monthlyDues.concat(yearlyDues).filter(function (due) {
+    return due.status !== 'PAID' && due.status !== 'UPCOMING';
+  }).reduce(function (sum, due) { return sum + Number(due.amount || 0); }, 0);
+  return {
+    ok: true,
+    student: {
+      studentId: student.studentId,
+      rollNumber: student.rollNumber,
+      schoolKey: student.schoolKey,
+      schoolName: student.schoolName,
+      fullName: student.fullName,
+      className: student.className
+    },
+    monthlyDues: monthlyDues,
+    yearlyDues: yearlyDues,
+    paymentHistory: history,
+    outstandingAmount: Math.round(outstanding * 100) / 100
+  };
+}
+
+function studentFeeDashboard_(payload) {
+  var match = findVerifiedStudentByRoll_(payload.rollNumber, payload.school);
+  if (match.ambiguousSchools) return { ok: true, ambiguousSchools: match.ambiguousSchools };
+  if (!match.student) return { ok: true, found: false, message: 'Student not found or not yet verified.' };
+  var result = feeDashboardForStudent_(match.student);
+  result.found = true;
+  return result;
+}
+
+function createStudentFeePaymentIntent_(payload) {
+  var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school);
+  if (studentResult.ambiguousSchools) throw new Error('Select your school to distinguish students with the same roll number.');
+  var student = studentResult.student;
+  if (!student) throw new Error('Student not found or not yet verified.');
+  var feeType = String(payload.feeType || '').trim().toLowerCase();
+  var period = requiredText_(payload.period, 'Fee period', 16);
+  validateStudentFeePeriod_(student, feeType, period);
+  if (studentPeriodExists_(student, feeType, period)) throw new Error('A payment is already recorded or pending for this fee period.');
+  var method = String(payload.paymentMethod || '').trim();
+  if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(method) < 0) throw new Error('Choose Google Pay, PhonePe, or Paytm for a UPI payment.');
+  var quote = quoteNativeFee_(student.schoolKey, student.className, feeType);
+  var ids = readUpiIds_();
+  var upiId = String(ids[SCHOOL_FEE_SOURCES[student.schoolKey].upiKey] || '').trim();
+  if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
+    throw new Error('The UPI ID for ' + student.schoolName + ' is not configured correctly.');
+  }
+  var paymentReference = 'PAC-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+  CacheService.getScriptCache().put('student-fee-intent:' + paymentReference, JSON.stringify({
+    studentId: student.studentId,
+    rollNumber: student.rollNumber,
+    schoolKey: student.schoolKey,
+    className: quote.className,
+    feeType: feeType,
+    period: period,
+    amount: quote.amount,
+    paymentMethod: method
+  }), ADMISSIONS_SESSION_TTL_SECONDS);
+  return {
+    ok: true, student: student.fullName, schoolName: student.schoolName,
+    className: quote.className, feeType: feeType, period: period,
+    amount: quote.amount, paymentMethod: method, upiId: upiId,
+    paymentReference: paymentReference
+  };
+}
+
+function submitStudentFeePayment_(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = getFeePaymentSheet_();
+    getPaymentAuditSheet_();
+    var submissionId = requiredText_(payload.submissionId, 'Submission ID', 80);
+    if (!/^[A-Za-z0-9-]{20,80}$/.test(submissionId)) throw new Error('Reload the payment form and try again.');
+    var existingRow = findCellRow_(sheet, 2, submissionId);
+    if (existingRow) {
+      var existing = sheet.getRange(existingRow, 1, 1, FEE_PAYMENT_HEADERS.length).getDisplayValues()[0];
+      return { ok: true, duplicate: true, paymentId: existing[0], paymentStatus: existing[14] };
+    }
+    var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school);
+    if (studentResult.ambiguousSchools) throw new Error('Select your school to distinguish students with the same roll number.');
+    var student = studentResult.student;
+    if (!student) throw new Error('Student not found or not yet verified.');
+    var feeType = String(payload.feeType || '').trim().toLowerCase();
+    var period = requiredText_(payload.period, 'Fee period', 16);
+    validateStudentFeePeriod_(student, feeType, period);
+    if (studentPeriodExists_(student, feeType, period)) throw new Error('A payment is already recorded or pending for this fee period.');
+    var quote = quoteNativeFee_(student.schoolKey, student.className, feeType);
+    var method = requiredText_(payload.paymentMethod, 'Payment method', 30);
+    var paymentReference = '';
+    var utr = '';
+    var paymentStatus = '';
+    var matchStatus = 'PENDING VERIFICATION';
+    if (method === 'Cash') {
+      paymentStatus = 'CASH – PENDING COLLECTION';
+    } else {
+      if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(method) < 0) throw new Error('Choose a valid payment method.');
+      paymentReference = requiredText_(payload.paymentReference, 'Payment reference', 40);
+      if (!/^PAC-[A-F0-9]{32}$/.test(paymentReference)) throw new Error('Start a new payment request before submitting.');
+      var rawIntent = CacheService.getScriptCache().get('student-fee-intent:' + paymentReference);
+      if (!rawIntent) throw new Error('The payment request has expired. Create a new payment request.');
+      var intent = JSON.parse(rawIntent);
+      if (intent.studentId !== student.studentId || intent.schoolKey !== student.schoolKey ||
+        intent.className !== quote.className || intent.feeType !== feeType || intent.period !== period ||
+        Number(intent.amount) !== Number(quote.amount) || intent.paymentMethod !== method) {
+        throw new Error('The payment request does not match the student, fee period, amount, or payment method.');
+      }
+      utr = validateUtr_(payload.utr);
+      ensureUniqueUtr_(utr, 0);
+      matchStatus = transactionMatchStatus_(utr, quote.amount, getTransactionMatchContext_(), '', student.schoolKey);
+      paymentStatus = 'PENDING VERIFICATION';
+    }
+    var paymentId = 'FEE-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+    sheet.appendRow([
+      paymentId, safeSheetText_(submissionId), getTimestamp(), student.studentId,
+      student.rollNumber, student.schoolKey, safeSheetText_(student.schoolName),
+      safeSheetText_(student.className), period, feeType, quote.amount,
+      safeSheetText_(method), safeSheetText_(paymentReference), safeSheetText_(utr),
+      paymentStatus, matchStatus, '', '', ''
+    ]);
+    appendPaymentAudit_(paymentId, 'PUBLIC', 'FEE_PAYMENT_SUBMITTED', 'Payment Status', '', paymentStatus);
+    return {
+      ok: true, duplicate: false, paymentId: paymentId, paymentStatus: paymentStatus,
+      matchingStatus: matchStatus, amount: quote.amount, period: period
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function appendPaymentAudit_(paymentId, adminUser, action, field, previousValue, newValue) {
+  getPaymentAuditSheet_().appendRow([
+    safeSheetText_(paymentId), getTimestamp(), safeSheetText_(adminUser || 'PUBLIC'),
+    safeSheetText_(action), safeSheetText_(field || ''),
+    safeSheetText_(previousValue || ''), safeSheetText_(newValue || '')
+  ]);
+}
+
+function verifiedStudentNames_() {
+  var names = {};
+  var sheet = getVerifiedStudentSheet_();
+  if (sheet.getLastRow() > 1) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues().forEach(function (row) {
+      names[row[0]] = row[4];
+    });
+  }
+  return names;
+}
+
+function listFeePayments_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var sheet = getFeePaymentSheet_();
+  var transactionContext = getTransactionMatchContext_();
+  var names = verifiedStudentNames_();
+  var rows = sheet.getLastRow() > 1
+    ? sheet.getRange(2, 1, sheet.getLastRow() - 1, FEE_PAYMENT_HEADERS.length).getDisplayValues()
+    : [];
+  var schoolFilter = String(payload.school || '').trim().toLowerCase();
+  var search = String(payload.search || '').trim().toLowerCase();
+  var statusFilter = String(payload.paymentStatus || '').trim().toLowerCase();
+  var matchFilter = String(payload.matchingStatus || '').trim().toLowerCase();
+  var classFilter = String(payload.className || '').trim().toLowerCase();
+  var payments = rows.filter(function (row) {
+    if (!row[0]) return false;
+    if (admin.role !== 'superadmin' && row[5] !== admin.school) return false;
+    if (admin.role === 'superadmin' && schoolFilter && row[5] !== schoolFilter) return false;
+    var matchStatus = row[11] === 'Cash'
+      ? 'PENDING VERIFICATION'
+      : transactionMatchStatus_(row[13], row[10], transactionContext, row[0], row[5]);
+    var name = names[row[3]] || '';
+    var searchable = [row[0], row[3], row[4], name, row[13], row[8]].join(' ').toLowerCase();
+    return (!statusFilter || String(row[14]).toLowerCase() === statusFilter) &&
+      (!matchFilter || matchStatus.toLowerCase() === matchFilter) &&
+      (!classFilter || String(row[7]).toLowerCase().indexOf(classFilter) >= 0) &&
+      (!search || searchable.indexOf(search) >= 0);
+  }).map(function (row) {
+    var record = {};
+    FEE_PAYMENT_HEADERS.forEach(function (header, index) { record[header] = row[index] || ''; });
+    record['Student Name'] = names[row[3]] || '';
+    record['Transaction Matching Status'] = row[11] === 'Cash'
+      ? 'PENDING VERIFICATION'
+      : transactionMatchStatus_(row[13], row[10], transactionContext, row[0], row[5]);
+    return record;
+  }).reverse();
+  return { ok: true, payments: payments.slice(0, 1000), truncated: payments.length > 1000 };
+}
+
+function feePaymentHistory_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var paymentId = requiredText_(payload.paymentId, 'Payment ID', 80);
+  var sheet = getFeePaymentSheet_();
+  var rowNumber = findCellRow_(sheet, 1, paymentId);
+  if (!rowNumber) throw new Error('Fee payment not found.');
+  var row = sheet.getRange(rowNumber, 1, 1, FEE_PAYMENT_HEADERS.length).getDisplayValues()[0];
+  if (admin.role !== 'superadmin' && row[5] !== admin.school) {
+    throw new Error('You can only view payment history for your authorised school.');
+  }
+  var audit = getPaymentAuditSheet_();
+  var history = audit.getLastRow() > 1
+    ? audit.getRange(2, 1, audit.getLastRow() - 1, PAYMENT_AUDIT_HEADERS.length).getDisplayValues()
+      .filter(function (entry) { return entry[0] === paymentId; })
+    : [];
+  return {
+    ok: true,
+    history: history.reverse().map(function (entry) {
+      return { timestamp: entry[1], adminUser: entry[2], action: entry[3], field: entry[4], previousValue: entry[5], newValue: entry[6] };
+    })
+  };
+}
+
+function verifiedFeePeriodExists_(studentId, feeType, period) {
+  var sheet = getVerifiedPaymentSheet_();
+  if (sheet.getLastRow() < 2) return false;
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, VERIFIED_PAYMENT_HEADERS.length).getDisplayValues();
+  return rows.some(function (row) {
+    if (row[2] !== studentId || row[7] !== period) return false;
+    return feeType === 'yearly'
+      ? row[8] === 'yearly' || row[8] === 'admission'
+      : row[8] === feeType;
+  });
+}
+
+function updateFeePayment_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var paymentId = requiredText_(payload.paymentId, 'Payment ID', 80);
+  var action = String(payload.updateType || '').trim();
+  if (['approve-fee-payment', 'reject-fee-payment'].indexOf(action) < 0) {
+    throw new Error('Choose a valid fee payment action.');
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = getFeePaymentSheet_();
+    getPaymentAuditSheet_();
+    var rowNumber = findCellRow_(sheet, 1, paymentId);
+    if (!rowNumber) throw new Error('Fee payment not found.');
+    var row = sheet.getRange(rowNumber, 1, 1, FEE_PAYMENT_HEADERS.length).getValues()[0];
+    if (admin.role !== 'superadmin' && row[5] !== admin.school) {
+      throw new Error('You can only update fee payments for your authorised school.');
+    }
+    if (action === 'reject-fee-payment') {
+      if (row[14] === 'VERIFIED / PAID') throw new Error('A verified payment cannot be rejected.');
+      if (row[14] === 'REJECTED') return { ok: true, unchanged: true, paymentStatus: row[14] };
+      row[14] = 'REJECTED';
+      row[16] = getTimestamp();
+      row[17] = safeSheetText_(admin.username);
+      sheet.getRange(rowNumber, 15, 1, 5).setValues([row.slice(14, 19)]);
+      appendPaymentAudit_(paymentId, admin.username, action, 'Payment Status', 'PENDING VERIFICATION', 'REJECTED');
+      return { ok: true, paymentId: paymentId, paymentStatus: 'REJECTED' };
+    }
+
+    var verifiedSheet = getVerifiedPaymentSheet_();
+    var existingVerifiedRow = findCellRow_(verifiedSheet, 1, paymentId);
+    var receiptId = '';
+    if (existingVerifiedRow) {
+      receiptId = String(verifiedSheet.getRange(existingVerifiedRow, 2).getDisplayValue() || '');
+    } else {
+      if (row[14] === 'REJECTED' || row[14] === 'REFUNDED') throw new Error('Rejected or refunded payments cannot be approved.');
+      if (row[11] === 'Cash') {
+        if (row[14] !== 'CASH – PENDING COLLECTION') throw new Error('Only a pending cash payment can be confirmed and approved.');
+      } else {
+        var matchStatus = transactionMatchStatus_(row[13], row[10], getTransactionMatchContext_(), paymentId, row[5]);
+        if (matchStatus !== 'MATCHED') {
+          throw new Error('A single unused credit transaction must match both UTR and exact amount before approval.');
+        }
+        row[15] = matchStatus;
+      }
+      if (verifiedFeePeriodExists_(row[3], row[9], row[8])) {
+        throw new Error('Another verified payment already covers this student and fee period.');
+      }
+      receiptId = 'RCP-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+      verifiedSheet.appendRow([
+        paymentId, receiptId, row[3], row[4], row[5], row[6], row[7], row[8],
+        row[9], Number(row[10]) || 0, row[11], row[13], getTimestamp(),
+        admin.username, ''
+      ]);
+    }
+    var oldStatus = row[14];
+    row[14] = 'VERIFIED / PAID';
+    row[16] = getTimestamp();
+    row[17] = safeSheetText_(admin.username);
+    row[18] = receiptId;
+    if (row[11] === 'Cash') row[15] = 'PENDING VERIFICATION';
+    sheet.getRange(rowNumber, 15, 1, 5).setValues([row.slice(14, 19)]);
+    appendPaymentAudit_(paymentId, admin.username, action, 'Payment Status', oldStatus, row[14]);
+    return { ok: true, paymentId: paymentId, paymentStatus: row[14], receiptId: receiptId };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function admissionUsers_() {
+  var raw = PropertiesService.getScriptProperties().getProperty(ADMISSIONS_ADMINS_PROPERTY);
+  if (!raw) return [];
+  var users;
+  try {
+    users = JSON.parse(raw);
+  } catch (error) {
+    throw new Error('Admin account configuration is invalid.');
+  }
+  if (!Array.isArray(users)) throw new Error('Admin account configuration is invalid.');
+  return users;
+}
+
+function admissionPasswordHash_(password, salt) {
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(salt) + ':' + String(password), Utilities.Charset.UTF_8);
+  return bytes.map(function (value) {
+    var byte = value < 0 ? value + 256 : value;
+    return ('0' + byte.toString(16)).slice(-2);
+  }).join('');
+}
+
+function secureStringEquals_(left, right) {
+  var a = String(left || '');
+  var b = String(right || '');
+  if (a.length !== b.length) return false;
+  var difference = 0;
+  for (var i = 0; i < a.length; i += 1) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
+
+function admissionAdminState_() {
+  var users = admissionUsers_();
+  return {
+    ok: true,
+    needsBootstrap: users.length === 0,
+    bootstrapConfigured: Boolean(PropertiesService.getScriptProperties().getProperty(ADMISSIONS_BOOTSTRAP_PROPERTY))
+  };
+}
+
+function createAdmissionAdminSession_(user) {
+  var token = Utilities.getUuid() + Utilities.getUuid();
+  var safeUser = { username: user.username, displayName: user.displayName || user.username, role: user.role, school: user.school || '' };
+  CacheService.getScriptCache().put('admissions-session:' + token, JSON.stringify(safeUser), ADMISSIONS_SESSION_TTL_SECONDS);
+  return { ok: true, token: token, user: safeUser };
+}
+
+function bootstrapAdmissionAdmin_(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    if (admissionUsers_().length) throw new Error('Initial admin setup has already been completed.');
+    var properties = PropertiesService.getScriptProperties();
+    var expectedToken = properties.getProperty(ADMISSIONS_BOOTSTRAP_PROPERTY);
+    if (!expectedToken) throw new Error('Set the one-time setup token in Apps Script properties before creating the first admin.');
+    if (!secureStringEquals_(payload.setupToken, expectedToken)) throw new Error('The setup token is incorrect.');
+    var username = requiredText_(payload.username, 'Admin username', 64).toLowerCase();
+    var password = requiredText_(payload.password, 'Admin password', 128);
+    if (!/^[a-z0-9._-]{3,64}$/.test(username)) throw new Error('Use 3–64 letters, numbers, dots, underscores, or hyphens for the username.');
+    if (password.length < 12) throw new Error('Admin passwords must be at least 12 characters.');
+    var salt = Utilities.getUuid();
+    var user = { username: username, displayName: username, role: 'superadmin', school: '', salt: salt, passwordHash: admissionPasswordHash_(password, salt) };
+    properties.setProperty(ADMISSIONS_ADMINS_PROPERTY, JSON.stringify([user]));
+    properties.deleteProperty(ADMISSIONS_BOOTSTRAP_PROPERTY);
+    return createAdmissionAdminSession_(user);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function loginAdmissionAdmin_(payload) {
+  var username = String(payload.username || '').trim().toLowerCase();
+  var password = String(payload.password || '');
+  if (!username || !password) throw new Error('Enter your admin username and password.');
+  var cache = CacheService.getScriptCache();
+  var attemptKey = 'admissions-login-attempts:' + admissionPasswordHash_(username, 'login-rate');
+  var attempts = Number(cache.get(attemptKey) || 0);
+  if (attempts >= 5) throw new Error('Too many login attempts. Wait 15 minutes and try again.');
+  var user = admissionUsers_().find(function (entry) { return String(entry.username || '').toLowerCase() === username; });
+  var valid = user && user.salt && user.passwordHash &&
+    secureStringEquals_(admissionPasswordHash_(password, user.salt), user.passwordHash);
+  if (!valid) {
+    cache.put(attemptKey, String(attempts + 1), 900);
+    throw new Error('Invalid admin username or password.');
+  }
+  cache.remove(attemptKey);
+  return createAdmissionAdminSession_(user);
+}
+
+function admissionAdminForToken_(token) {
+  if (!token) throw new Error('Sign in to manage applications.');
+  var raw = CacheService.getScriptCache().get('admissions-session:' + token);
+  if (!raw) throw new Error('Admin session expired. Sign in again.');
+  return JSON.parse(raw);
+}
+
+function logoutAdmissionAdmin_(payload) {
+  if (payload.token) CacheService.getScriptCache().remove('admissions-session:' + payload.token);
+  return { ok: true };
+}
+
+function createSchoolAdmin_(payload) {
+  var actor = admissionAdminForToken_(payload.token);
+  if (actor.role !== 'superadmin') throw new Error('Only the Super Admin can create school admin accounts.');
+  var username = requiredText_(payload.username, 'Admin username', 64).toLowerCase();
+  var password = requiredText_(payload.password, 'Admin password', 128);
+  var school = String(payload.school || '').trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,64}$/.test(username)) throw new Error('Use 3–64 letters, numbers, dots, underscores, or hyphens for the username.');
+  if (password.length < 12) throw new Error('Admin passwords must be at least 12 characters.');
+  if (!SCHOOL_FEE_SOURCES[school]) throw new Error('Choose a valid school for this admin.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var users = admissionUsers_();
+    if (users.some(function (user) { return String(user.username || '').toLowerCase() === username; })) {
+      throw new Error('That admin username already exists.');
+    }
+    getAdmissionAuditSheet_();
+    var salt = Utilities.getUuid();
+    users.push({
+      username: username,
+      displayName: requiredText_(payload.displayName || username, 'Display name', 80),
+      role: 'school-admin',
+      school: school,
+      salt: salt,
+      passwordHash: admissionPasswordHash_(password, salt)
+    });
+    PropertiesService.getScriptProperties().setProperty(ADMISSIONS_ADMINS_PROPERTY, JSON.stringify(users));
+    appendAdmissionAudit_('ADMIN:' + username, actor.username, 'CREATE_SCHOOL_ADMIN', 'Admin', '', school);
+    return { ok: true, username: username, school: school };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function listAdmissionApplications_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var sheet = getAdmissionSheet_();
+  var transactionContext = getTransactionMatchContext_();
+  var values = sheet.getDataRange().getDisplayValues();
+  var headers = values[0] || ADMISSIONS_HEADERS;
+  var records = values.slice(1).filter(function (row) { return row[0]; }).map(function (row) {
+    var record = {};
+    headers.forEach(function (header, index) { record[header] = row[index] || ''; });
+    var schoolKey = Object.keys(SCHOOL_FEE_SOURCES).find(function (key) { return SCHOOL_FEE_SOURCES[key].name === record['School Name']; });
+    record['Transaction Matching Status'] = record['Payment Method'] === 'Cash'
+      ? 'PENDING VERIFICATION'
+      : transactionMatchStatus_(record['UTR Reference Number'], record['Admission Fee'], transactionContext, record['Application ID'], schoolKey);
+    return record;
+  });
+  if (admin.role !== 'superadmin') {
+    var authorizedSchool = SCHOOL_FEE_SOURCES[admin.school];
+    if (!authorizedSchool) throw new Error('Admin school access is not configured.');
+    records = records.filter(function (record) { return record['School Name'] === authorizedSchool.name; });
+  }
+  var schoolFilter = String(payload.school || '').trim().toLowerCase();
+  if (admin.role === 'superadmin' && schoolFilter && SCHOOL_FEE_SOURCES[schoolFilter]) {
+    records = records.filter(function (record) { return record['School Name'] === SCHOOL_FEE_SOURCES[schoolFilter].name; });
+  }
+  var classFilter = String(payload.className || '').trim().toLowerCase();
+  var paymentFilter = String(payload.paymentStatus || '').trim().toLowerCase();
+  var applicationFilter = String(payload.applicationStatus || '').trim().toLowerCase();
+  var dateFrom = String(payload.dateFrom || '').trim();
+  var dateTo = String(payload.dateTo || '').trim();
+  var search = String(payload.search || '').trim().toLowerCase();
+  records = records.filter(function (record) {
+    var date = String(record['Application Date'] || '').slice(0, 10);
+    var searchable = [
+      record['Application ID'], record['Student Full Name'], record['Phone Number'],
+      record['UTR Reference Number']
+    ].join(' ').toLowerCase();
+    return (!classFilter || String(record['Admission Class']).toLowerCase() === classFilter) &&
+      (!paymentFilter || String(record['Payment Status']).toLowerCase() === paymentFilter) &&
+      (!applicationFilter || String(record['Application Status']).toLowerCase() === applicationFilter) &&
+      (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo) &&
+      (!search || searchable.indexOf(search) >= 0);
+  });
+  records.reverse();
+  return { ok: true, applications: records.slice(0, 1000), truncated: records.length > 1000 };
+}
+
+function admissionApplicationHistory_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var applicationId = requiredText_(payload.applicationId, 'Application ID', 80);
+  var sheet = getAdmissionSheet_();
+  var rowNumber = findCellRow_(sheet, 1, applicationId);
+  if (!rowNumber) throw new Error('Application not found.');
+  var record = sheet.getRange(rowNumber, 1, 1, ADMISSIONS_HEADERS.length).getDisplayValues()[0];
+  if (admin.role !== 'superadmin') {
+    var authorizedSchool = SCHOOL_FEE_SOURCES[admin.school];
+    if (!authorizedSchool || record[2] !== authorizedSchool.name) throw new Error('You can only view your school applications.');
+  }
+  var audit = getAdmissionAuditSheet_();
+  var rows = audit.getDataRange().getDisplayValues().slice(1).filter(function (row) { return row[0] === applicationId; });
+  return {
+    ok: true,
+    history: rows.reverse().map(function (row) {
+      return { timestamp: row[1], adminUser: row[2], action: row[3], field: row[4], previousValue: row[5], newValue: row[6] };
+    })
+  };
+}
+
+function createVerifiedStudentRecord_(applicationRow, admin) {
+  var sheet = getVerifiedStudentSheet_();
+  var existingRow = findCellRow_(sheet, 17, applicationRow[0]);
+  if (existingRow) {
+    var existing = sheet.getRange(existingRow, 1, 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues()[0];
+    if (!existing[0] || !existing[1]) throw new Error('The existing verified student record is incomplete.');
+    return { studentId: existing[0], rollNumber: existing[1] };
+  }
+  var schoolKey = Object.keys(SCHOOL_FEE_SOURCES).find(function (key) {
+    return SCHOOL_FEE_SOURCES[key].name === String(applicationRow[2] || '');
+  });
+  if (!schoolKey) throw new Error('The application school could not be resolved.');
+  var studentId = newStudentId_(schoolKey);
+  var rollNumber = nextClassRollNumber_(schoolKey, applicationRow[10]);
+  var approvedAt = getTimestamp();
+  sheet.appendRow([
+    studentId, rollNumber, schoolKey, applicationRow[2], applicationRow[3],
+    applicationRow[4], applicationRow[5], applicationRow[6], applicationRow[7],
+    applicationRow[8], applicationRow[9], applicationRow[10], applicationRow[11],
+    applicationRow[12], applicationRow[13], applicationRow[1], applicationRow[0],
+    approvedAt, admin.username
+  ]);
+  return { studentId: studentId, rollNumber: rollNumber };
+}
+
+function updateAdmissionApplication_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var applicationId = requiredText_(payload.applicationId, 'Application ID', 80);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = getAdmissionSheet_();
+    getAdmissionAuditSheet_();
+    var rowNumber = findCellRow_(sheet, 1, applicationId);
+    if (!rowNumber) throw new Error('Application not found.');
+    var row = sheet.getRange(rowNumber, 1, 1, ADMISSIONS_HEADERS.length).getValues()[0];
+    if (admin.role !== 'superadmin') {
+      var authorizedSchool = SCHOOL_FEE_SOURCES[admin.school];
+      if (!authorizedSchool || String(row[2]) !== authorizedSchool.name) throw new Error('You can only update your school applications.');
+    }
+    var action = String(payload.updateType || '').trim();
+    var oldValue = '';
+    var newValue = '';
+    var field = '';
+    var timestamp = getTimestamp();
+    var matchContext = getTransactionMatchContext_();
+    var schoolKey = Object.keys(SCHOOL_FEE_SOURCES).find(function (key) { return SCHOOL_FEE_SOURCES[key].name === String(row[2] || ''); });
+    var matchStatus = transactionMatchStatus_(row[16], row[14], matchContext, applicationId, schoolKey);
+
+    if (action === 'verify-payment') {
+      if (row[17] === 'VERIFIED / PAID') return { ok: true, unchanged: true, paymentStatus: row[17], matchingStatus: matchStatus };
+      if (row[17] !== 'PENDING VERIFICATION' || !String(row[16] || '').trim()) {
+        throw new Error('Only a submitted UPI payment with a UTR can be verified.');
+      }
+      if (matchStatus !== 'MATCHED') throw new Error('The UTR and exact admission fee must match one unused credit transaction before payment verification.');
+      field = 'Payment Status';
+      oldValue = row[17];
+      newValue = 'VERIFIED / PAID';
+      row[17] = newValue;
+      row[19] = timestamp;
+      row[20] = safeSheetText_(admin.username);
+      row[23] = matchStatus;
+      sheet.getRange(rowNumber, 18, 1, 7).setValues([row.slice(17, 24)]);
+    } else if (action === 'mark-cash-collected') {
+      if (row[17] === 'VERIFIED / PAID') return { ok: true, unchanged: true, paymentStatus: row[17] };
+      if (row[15] !== 'Cash' || row[17] !== 'CASH – PENDING COLLECTION') {
+        throw new Error('Only a pending cash application can be marked collected.');
+      }
+      field = 'Payment Status';
+      oldValue = row[17];
+      newValue = 'VERIFIED / PAID';
+      row[17] = newValue;
+      row[19] = timestamp;
+      row[20] = safeSheetText_(admin.username);
+      row[23] = 'PENDING VERIFICATION';
+      sheet.getRange(rowNumber, 18, 1, 7).setValues([row.slice(17, 24)]);
+    } else if (action === 'approve-admission') {
+      if (row[18] === 'APPROVED') {
+        var existingStudentRow = findCellRow_(getVerifiedStudentSheet_(), 17, applicationId);
+        if (existingStudentRow) {
+          var approvedStudent = getVerifiedStudentSheet_().getRange(existingStudentRow, 1, 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues()[0];
+          return { ok: true, unchanged: true, studentId: approvedStudent[0], rollNumber: approvedStudent[1] };
+        }
+      }
+      if (row[18] === 'REJECTED') throw new Error('A rejected application cannot be approved.');
+      if (row[17] !== 'VERIFIED / PAID') {
+        throw new Error(row[15] === 'Cash'
+          ? 'Confirm cash collection before approving this student.'
+          : 'Verify the matched UPI transaction before approving this student.');
+      }
+      if (row[15] !== 'Cash' && matchStatus !== 'MATCHED') {
+        throw new Error('The UTR and exact admission fee must match one unused credit transaction before approval.');
+      }
+      getVerifiedStudentSheet_();
+      getVerifiedPaymentSheet_();
+      getAdmissionAuditSheet_();
+      var student = createVerifiedStudentRecord_(row, admin);
+      recordAdmissionPayment_(row, student.studentId, student.rollNumber, admin);
+      oldValue = row[18];
+      newValue = 'APPROVED';
+      field = 'Application Status';
+      row[18] = newValue;
+      row[23] = row[15] === 'Cash' ? 'PENDING VERIFICATION' : matchStatus;
+      row[24] = student.studentId;
+      row[25] = student.rollNumber;
+      sheet.getRange(rowNumber, 18, 1, 9).setValues([row.slice(17, 26)]);
+      appendAdmissionAudit_(applicationId, admin.username, action, field, oldValue, newValue);
+      appendAdmissionAudit_(applicationId, admin.username, 'STUDENT_CREATED', 'Student ID / Roll Number', '', student.studentId + ' / ' + student.rollNumber);
+      return { ok: true, applicationId: applicationId, studentId: student.studentId, rollNumber: student.rollNumber };
+    } else if (action === 'reject-admission') {
+      if (row[18] === 'APPROVED') throw new Error('An approved student cannot be rejected from this action.');
+      field = 'Application Status';
+      oldValue = row[18];
+      newValue = 'REJECTED';
+      row[18] = newValue;
+      sheet.getRange(rowNumber, 19).setValue(newValue);
+    } else if (action === 'set-payment-status') {
+      newValue = String(payload.value || '').trim();
+      if (['REJECTED', 'REFUNDED'].indexOf(newValue) < 0) throw new Error('Choose a valid payment status.');
+      if (newValue === 'REFUNDED' && admin.role !== 'superadmin') throw new Error('Only the Super Admin can mark a payment as refunded.');
+      if (newValue === 'REJECTED' && row[17] === 'VERIFIED / PAID') throw new Error('A verified payment cannot be rejected; use the refund workflow.');
+      field = 'Payment Status';
+      oldValue = row[17];
+      row[17] = newValue;
+      row[19] = timestamp;
+      row[20] = safeSheetText_(admin.username);
+      sheet.getRange(rowNumber, 18, 1, 4).setValues([[row[17], row[18], row[19], row[20]]]);
+    } else if (action === 'set-application-status') {
+      newValue = String(payload.value || '').trim();
+      if (['SUBMITTED', 'UNDER REVIEW'].indexOf(newValue) < 0) {
+        throw new Error('Use Approve Student or Reject Application for final decisions.');
+      }
+      if (row[18] === 'APPROVED' || row[18] === 'REJECTED') throw new Error('A final application decision cannot be overwritten.');
+      field = 'Application Status';
+      oldValue = row[18];
+      row[18] = newValue;
+      sheet.getRange(rowNumber, 19).setValue(newValue);
+    } else {
+      throw new Error('Choose a valid application update.');
+    }
+    appendAdmissionAudit_(applicationId, admin.username, action, field, oldValue, newValue);
+    return { ok: true, applicationId: applicationId, field: field, value: newValue, matchingStatus: matchStatus };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function jsonResponse(body) {

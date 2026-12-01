@@ -1,7 +1,5 @@
 const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSZNUjZAYo6L2LvkaesPOppT2X_X2gs_R6PcOIVHXq6b4-NDJD3GH64bDp6i5fO7wblttWOLLf3uZqN/pub?gid=0&single=true&output=csv";
 const SHEET_PROXY_URL = `https://api.allorigins.win/raw?url=${encodeURIComponent(SHEET_CSV_URL)}`;
-const PAYMENT_URL = "https://docs.google.com/forms/d/e/1FAIpQLScErICeisE8GTs0_vDnELUWZEkK-v5KL7cypqDA0oSaMonIjw/viewform?usp=header";
-
 const LOCAL_SHEET_SNAPSHOT = `CLASS,INSTRUMENT,MONTHLY FEE,ADMISSION FEE
 PP-I,TABLA,500.00,700.00
 PP-II,TABLA,500.00,700.00
@@ -233,7 +231,13 @@ function handlePaymentClick() {
     return;
   }
 
-  window.open(PAYMENT_URL, "_blank", "noopener,noreferrer");
+  const label = state.selectedFeeType.toLowerCase();
+  const feeType = label.includes("admission") ? "admission" : label.includes("year") || label.includes("annual") ? "yearly" : "monthly";
+  const paymentUrl = new URL("../native-request.html", window.location.href);
+  paymentUrl.searchParams.set("source", "sangeet");
+  paymentUrl.searchParams.set("class", state.selectedClass);
+  paymentUrl.searchParams.set("feeType", feeType);
+  window.location.assign(paymentUrl.toString());
 }
 
 function setStatus(message, type) {

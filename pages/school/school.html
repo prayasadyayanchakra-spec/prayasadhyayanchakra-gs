@@ -108,7 +108,7 @@
                 </div>
             </div>
             <div class="admission-actions">
-                <a class="admission-button admission-hero-button" data-base-url="https://docs.google.com/forms/d/e/1FAIpQLSd5OvFQ-Ko49PBHMI0Sf-m0Sv8ZVJ01fKBeVw2T116blA3Rpg/viewform?usp=publish-editor" data-selection-required="true" role="button" tabindex="0" aria-label="Select a school and class to continue to the admission form" target="_blank" rel="noopener noreferrer">ADMISSION FORM</a>
+                <a class="admission-button admission-hero-button" data-selection-required="true" role="button" tabindex="0" aria-label="Select a school and class to continue to the admission form">ADMISSION FORM</a>
                 <div class="fee-action-group">
                     <a class="top-pay-fee-button" href="#fee">PAY FEE</a>
                     <a class="fee-arrow-button" href="#fee" aria-label="Go to fee payment"><span aria-hidden="true">→</span></a>
@@ -179,6 +179,7 @@
 
         <section id="fee">
             <h3>Fee Payment</h3>
+            <a class="student-fee-portal-button" href="student-fees.html">Open Student Fee Portal <span aria-hidden="true">→</span><small>View verified monthly dues, yearly dues and receipt history</small></a>
             <div class="fee-payment">
                 <label for="school-select" hidden>Select School:</label>
                 <select id="school-select" hidden aria-hidden="true" tabindex="-1">
@@ -353,7 +354,9 @@
         </div>
     </footer>
 
-  <script src="school.js?v=20261201-entry-gate-v3"></script>
+  <script src="../../assets/js/school-data.js"></script>
+  <script src="../../assets/js/native-forms-api.js"></script>
+  <script src="school.js?v=20261201-native-admissions-v2"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
   <script src="school-pwa.js"></script>

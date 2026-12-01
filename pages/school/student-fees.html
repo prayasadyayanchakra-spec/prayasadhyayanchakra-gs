@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#102747">
+  <title>Student Fee Portal | PRAYAS</title>
+  <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
+  <link rel="stylesheet" href="student-fees.css">
+</head>
+<body class="student-fees-page">
+  <header class="fees-header">
+    <a href="school.html" class="fees-brand"><img src="../../assets/images/Prayas/logo.jpg" alt=""><span>PRAYAS Student Fee Portal</span></a>
+    <a href="school.html#fee" class="fees-back-link">School portal</a>
+  </header>
+  <main class="fees-main">
+    <section class="fees-intro">
+      <p class="fees-eyebrow">Secure fee services</p>
+      <h1>Student Fee Dashboard</h1>
+      <p>Enter your roll number to review verified fee dues and payment history.</p>
+    </section>
+
+    <form id="student-lookup-form" class="student-lookup">
+      <label for="student-roll">Roll number</label>
+      <input id="student-roll" name="rollNumber" type="text" autocomplete="off" maxlength="32" required>
+      <label for="student-school">School <span>(only needed if roll numbers overlap)</span></label>
+      <select id="student-school" name="school">
+        <option value="">Detect from roll number</option>
+        <option value="bokakhat">Bokakhat</option>
+        <option value="brahmaputra">Brahmaputra</option>
+        <option value="mohuramukh">Mohuramukh</option>
+      </select>
+      <button type="submit" id="student-lookup-button">View fees</button>
+    </form>
+    <p id="student-fee-status" class="fees-status" role="status" aria-live="polite">Your fees are looked up securely from the verified student register.</p>
+
+    <section id="student-fee-dashboard" class="student-fee-dashboard" hidden>
+      <div class="student-overview">
+        <div>
+          <p class="fees-eyebrow">Verified student</p>
+          <h2 id="student-name"></h2>
+          <p id="student-detail"></p>
+        </div>
+        <div class="outstanding-card"><span>Outstanding due</span><strong id="student-outstanding">₹0</strong><small>Past and current unpaid periods</small></div>
+      </div>
+      <section class="dues-section">
+        <div class="dues-heading"><div><p class="fees-eyebrow">Monthly</p><h2>Monthly dues</h2></div><p>School fee cycle: December–November</p></div>
+        <div id="monthly-dues" class="dues-grid"></div>
+      </section>
+      <section id="yearly-dues-section" class="dues-section" hidden>
+        <div class="dues-heading"><div><p class="fees-eyebrow">Annual</p><h2>Yearly dues</h2></div></div>
+        <div id="yearly-dues" class="dues-grid"></div>
+      </section>
+      <section class="dues-section">
+        <div class="dues-heading"><div><p class="fees-eyebrow">Receipts</p><h2>Verified payment history</h2></div></div>
+        <div class="fees-table-wrap">
+          <table class="fees-history-table">
+            <thead><tr><th>Period</th><th>Fee type</th><th>Amount</th><th>Method</th><th>Paid date</th><th>Receipt</th></tr></thead>
+            <tbody id="payment-history"><tr><td colspan="6">No verified payments yet.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="fee-payment-dialog" class="fee-payment-dialog">
+    <form id="fee-payment-form" method="dialog">
+      <div class="payment-dialog-header">
+        <div><p class="fees-eyebrow">Secure payment request</p><h2 id="payment-dialog-title">Pay fee</h2></div>
+        <button id="payment-dialog-close" type="button" aria-label="Close payment dialog">×</button>
+      </div>
+      <p class="payable-amount">Exact payable amount <strong id="payment-amount">₹0</strong></p>
+      <fieldset class="payment-methods">
+        <legend>Choose payment method</legend>
+        <label><input type="radio" name="paymentMethod" value="Google Pay" required><span class="method-icon gpay">G</span><span>Google Pay</span></label>
+        <label><input type="radio" name="paymentMethod" value="PhonePe"><span class="method-icon phonepe">P</span><span>PhonePe</span></label>
+        <label><input type="radio" name="paymentMethod" value="Paytm"><span class="method-icon paytm">P</span><span>Paytm</span></label>
+        <label><input type="radio" name="paymentMethod" value="Cash"><span class="method-icon cash">₹</span><span>Cash at school</span></label>
+      </fieldset>
+      <p id="upi-payment-note" class="payment-note" hidden>After paying, return to this page and enter the UTR. Returning from a payment app does not confirm payment.</p>
+      <label id="utr-field" class="utr-field" for="fee-payment-utr" hidden>UTR / UPI transaction reference
+        <input id="fee-payment-utr" name="utr" inputmode="text" autocomplete="off" maxlength="30" pattern="[A-Za-z0-9-]{8,30}">
+      </label>
+      <p id="fee-payment-dialog-status" class="fees-status" role="status" aria-live="polite"></p>
+      <div class="payment-dialog-actions">
+        <button id="fee-payment-submit" type="submit" disabled>Choose a payment method</button>
+        <button id="payment-dialog-cancel" class="secondary-button" type="button">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../../assets/js/native-forms-api.js"></script>
+  <script src="student-fees.js"></script>
+</body>
+</html>

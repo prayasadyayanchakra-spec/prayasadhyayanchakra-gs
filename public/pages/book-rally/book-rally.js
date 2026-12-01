@@ -7,12 +7,6 @@ const BookRallyManager = {
   SHEET_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSEMP0tPq4jNhfqauOrlsD2gdV88zFaPR76YiTUuX3ygtSqZrfD1JKlpzgamIM1vtHmGJywRoVFea3V/pub?gid=1260315827&single=true&output=csv',
   BALANCE_SHEET_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSEMP0tPq4jNhfqauOrlsD2gdV88zFaPR76YiTUuX3ygtSqZrfD1JKlpzgamIM1vtHmGJywRoVFea3V/pub?gid=0&single=true&output=csv',
 
-  // Google Form URL
-  ORDER_FORM_URL: 'https://docs.google.com/forms/d/e/1FAIpQLSfzIcA4iN5SZlVdp9FhDoNVeLWh4kBbP9BKHXhRHNyJW4h1NA/viewform?usp=header',
-
-  // Form field entry ID for ITEM ID (replace with actual field ID from form)
-  ITEM_ID_FIELD: 'entry.906185351',
-
   // Placeholder image
   PLACEHOLDER_IMAGE: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="240" height="180" viewBox="0 0 240 180"%3E%3Crect width="240" height="180" fill="%23ecf0f1"/%3E%3Ctext x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="14" fill="%2395a5a6"%3EImage Not Available%3C/text%3E%3C/svg%3E',
 
@@ -221,7 +215,11 @@ const BookRallyManager = {
       this.sanitizeImageURL(rawPdfLink);
     const hasImage = imageUrl.length > 0;
 
-    const orderLink = `${this.ORDER_FORM_URL}&${this.ITEM_ID_FIELD}=${encodeURIComponent(bookId)}`;
+    const orderUrl = new URL('../native-request.html', window.location.href);
+    orderUrl.searchParams.set('source', 'book-rally');
+    orderUrl.searchParams.set('itemId', bookId);
+    orderUrl.searchParams.set('itemName', bookName);
+    const orderLink = orderUrl.toString();
 
     const card = document.createElement('div');
     card.className = 'item-card';
@@ -266,7 +264,7 @@ const BookRallyManager = {
 
         <div class="item-actions">
           ${pdfLink ? `<a href="${this.escapeHTML(pdfLink)}" target="_blank" rel="noopener" class="item-btn-pdf">View PDF</a>` : ''}
-          <a href="${this.escapeHTML(orderLink)}" target="_blank" rel="noopener" class="item-btn-order">Order Now</a>
+          <a href="${this.escapeHTML(orderLink)}" class="item-btn-order">Order Now</a>
         </div>
       </div>
     `;

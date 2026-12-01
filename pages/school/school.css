@@ -4825,6 +4825,37 @@ body.school-page > header {
     text-align: center;
 }
 
+.school-page .student-fee-portal-button {
+    display: grid;
+    width: min(100%, 760px);
+    gap: .35rem;
+    padding: 1rem 1.2rem;
+    border: 1px solid var(--portal-line);
+    border-left: 5px solid var(--portal-brand);
+    border-radius: 1rem;
+    background: var(--portal-card);
+    box-shadow: var(--portal-shadow);
+    color: var(--portal-deep);
+    font-weight: 850;
+    text-decoration: none;
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+
+.school-page .student-fee-portal-button:hover,
+.school-page .student-fee-portal-button:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 42px color-mix(in srgb, var(--portal-brand) 14%, transparent);
+}
+
+.school-page .student-fee-portal-button span {
+    color: var(--portal-brand);
+}
+
+.school-page .student-fee-portal-button small {
+    color: var(--portal-muted);
+    font-weight: 550;
+}
+
 body.school-page #fee .fee-payment {
     width: min(100%, 760px) !important;
     max-width: 760px !important;

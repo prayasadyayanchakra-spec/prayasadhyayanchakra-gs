@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172033">
+  <title>Native Website Form | PRAYAS</title>
+  <link rel="stylesheet" href="native-request.css?v=2">
+</head>
+<body>
+  <main class="request-page">
+    <a class="back-link" href="javascript:history.back()">← Back</a>
+    <header>
+      <p class="eyebrow">PRAYAS WEBSITE</p>
+      <h1 id="page-title">Complete your request</h1>
+      <p id="page-description">Submit your details securely through the website.</p>
+    </header>
+    <div id="request-notice" class="notice" role="status" aria-live="polite"></div>
+    <form id="request-form" class="request-card">
+      <div id="item-summary" class="item-summary" hidden></div>
+      <div id="fee-fields" class="field-grid" hidden>
+        <label>Class *
+          <select id="request-class" name="className" required></select>
+        </label>
+        <label>Fee type *
+          <select id="request-fee-type" name="feeType" required>
+            <option value="">Select fee type</option>
+          </select>
+        </label>
+      </div>
+      <label id="quantity-field" hidden>Quantity *
+        <input id="request-quantity" name="quantity" type="number" min="1" max="50" value="1">
+      </label>
+      <div class="field-grid">
+        <label>Full name *<input name="fullName" autocomplete="name" maxlength="120" required></label>
+        <label>Phone number *<input name="phone" type="tel" inputmode="tel" autocomplete="tel" pattern="(\+91)?[6-9][0-9]{9}" maxlength="16" required></label>
+        <label>Email <span class="optional">(optional)</span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
+        <label id="address-field" class="full-width">Address <span id="address-required" hidden>*</span><span id="address-optional" class="optional">(optional)</span><textarea name="address" rows="3" maxlength="500"></textarea></label>
+      </div>
+      <section id="fee-payment" hidden>
+        <div class="summary">
+          <span>Selected programme</span><strong id="summary-source">—</strong>
+          <span>Selected class / fee</span><strong id="summary-class">—</strong>
+          <span>Total payable</span><strong id="summary-amount">—</strong>
+        </div>
+        <fieldset class="payment-options">
+          <legend>Payment method *</legend>
+          <label><input type="radio" name="paymentMethod" value="Google Pay" required> Google Pay</label>
+          <label><input type="radio" name="paymentMethod" value="PhonePe"> PhonePe</label>
+          <label><input type="radio" name="paymentMethod" value="Paytm"> Paytm</label>
+          <label><input type="radio" name="paymentMethod" value="Cash"> Cash</label>
+        </fieldset>
+        <div id="upi-panel" class="upi-panel" hidden>
+          <p>UPI payment is not confirmed by returning to this page. Submit the transaction reference for administrator verification.</p>
+          <button type="button" class="secondary-button" id="open-upi">Create payment request and open app</button>
+          <label id="utr-field" hidden>UTR / UPI transaction reference *
+            <input id="request-utr" name="utr" minlength="8" maxlength="30" pattern="[A-Za-z0-9-]{8,30}" autocomplete="off">
+          </label>
+          <p id="payment-reference" class="muted" hidden></p>
+        </div>
+        <p id="cash-note" class="muted" hidden>Cash payment will remain pending collection until recorded by an authorised administrator.</p>
+      </section>
+      <button id="submit-request" class="primary-button" type="submit">Submit request</button>
+      <div id="request-result" class="request-result" hidden role="status" aria-live="polite"></div>
+    </form>
+  </main>
+  <script src="../assets/js/native-forms-api.js"></script>
+  <script src="native-request.js?v=2"></script>
+</body>
+</html>

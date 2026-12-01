@@ -7064,7 +7064,7 @@ body.school-page .fee-payment #pay-button:disabled {
 .admin-statement-upload-section[hidden] { display: none; }
 .admin-statement-header h2 { margin: 0.25rem 0 0.5rem; color: #8f0000; }
 .admin-statement-header p:not(.eyebrow) { margin: 0; color: #555; line-height: 1.6; }
-.admin-statement-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+.admin-statement-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1.5rem; }
 .admin-statement-field { display: grid; gap: 0.45rem; min-width: 0; }
 .admin-statement-field label { font-weight: 700; }
 .admin-statement-field input { width: 100%; min-height: 2.75rem; padding: 0.65rem 0.75rem; border: 1px solid #d5d5d5; border-radius: 0.65rem; font: inherit; }
@@ -7082,10 +7082,13 @@ body.school-page .fee-payment #pay-button:disabled {
 .admin-statement-preview-heading h3 { margin: 0; }
 .admin-statement-preview-heading span,.admin-statement-preview-note { color: #666; font-size: 0.9rem; }
 .admin-statement-table-wrap { max-height: 28rem; overflow: auto; border: 1px solid #e3e3e3; border-radius: 0.65rem; }
-.admin-statement-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.admin-statement-table { width: 100%; min-width: 1280px; border-collapse: collapse; font-size: 0.9rem; }
 .admin-statement-table th,.admin-statement-table td { padding: 0.65rem; border-bottom: 1px solid #e8e8e8; text-align: left; vertical-align: top; }
 .admin-statement-table th { position: sticky; top: 0; background: #fff6f6; color: #6f0000; white-space: nowrap; }
 .admin-statement-preview-note { margin: 0.65rem 0 0; }
+.statement-upload-errors { margin-top: 1rem; padding: 0 1rem; border-radius: .65rem; background: #f7f8fa; color: #475467; }
+.statement-upload-errors:empty { display: none; }
+.statement-upload-errors li { margin: .45rem 0; }
 
 @media (max-width: 640px) {
   .admin-page-main {
