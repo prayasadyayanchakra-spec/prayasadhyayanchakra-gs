@@ -206,6 +206,7 @@
     event.preventDefault();
     if (!validateForm()) return;
 
+    saveDraft();
     submitButton.disabled = true;
     submitButton.textContent = 'Submitting…';
     setProgress('submit');

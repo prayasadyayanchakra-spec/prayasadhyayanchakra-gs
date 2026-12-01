@@ -115,12 +115,18 @@ var NATIVE_ORDER_SOURCES = [
 ];
 
 function doPost(event) {
+  var action = 'unknown';
+  var startedAt = Date.now();
   try {
     var payload = JSON.parse((event && event.postData && event.postData.contents) || '{}');
+    action = String(payload.action || 'unknown');
     if (payload.action === 'healthCheck') return jsonResponse({ ok: true, version: SCRIPT_VERSION });
     if (!payload.action) throw new Error('Use an authenticated admin action to upload bank statements.');
-    return jsonResponse(handleNativeAction_(payload));
+    var result = handleNativeAction_(payload);
+    Logger.log('Native API request succeeded: action=' + action + ', durationMs=' + (Date.now() - startedAt));
+    return jsonResponse(result);
   } catch (error) {
+    Logger.log('Native API request failed: action=' + action + ', durationMs=' + (Date.now() - startedAt) + ', error=' + String(error && error.message || error));
     return jsonResponse({ ok: false, error: String(error && error.message || error) });
   }
 }
@@ -1274,6 +1280,7 @@ function submitAdmissionApplication_(payload) {
         ok: true,
         duplicate: true,
         applicationId: String(sheet.getRange(existingRow, 1).getDisplayValue()),
+        studentName: String(sheet.getRange(existingRow, 4).getDisplayValue()),
         paymentStatus: String(sheet.getRange(existingRow, 18).getDisplayValue()),
         applicationStatus: String(sheet.getRange(existingRow, 19).getDisplayValue())
       };

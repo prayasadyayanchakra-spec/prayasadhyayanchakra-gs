@@ -1,25 +1,37 @@
 (function () {
-  const ENDPOINT = "https://script.google.com/macros/s/AKfycbyqVhf52X_X2GNVh3ScL6CjvTYZPL8e0RlBSnagJaCvevL8G-R1nlpMx0mHJuVP9JpOTA/exec";
+  const ENDPOINT = "https://script.google.com/macros/s/AKfycbxXFSFZZWY5NOopPS5kT4MgiH3rqkt_IvTdDLKm-LQvIldsjnFC2pBRV67-recM7gN8SQ/exec";
   const REQUIRED_VERSION = "statement-admissions-v5";
   let versionCheck = null;
 
-  async function post(payload) {
-    const response = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
-    });
-    const body = await response.text();
-    let result;
+  async function post(payload, timeoutMs) {
+    const controller = timeoutMs ? new AbortController() : null;
+    const timeoutId = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
-      result = JSON.parse(body);
+      const response = await fetch(ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+        ...(controller ? { signal: controller.signal } : {})
+      });
+      const body = await response.text();
+      let result;
+      try {
+        result = JSON.parse(body);
+      } catch (error) {
+        throw new Error("The Apps Script backend returned an unreadable response.");
+      }
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || `The Apps Script backend returned HTTP ${response.status}.`);
+      }
+      return result;
     } catch (error) {
-      throw new Error("The Apps Script backend returned an unreadable response.");
+      if (controller && controller.signal.aborted) {
+        throw new Error("The server did not confirm the save within 60 seconds. It may still finish processing; submitting again with this form is safe.");
+      }
+      throw error;
+    } finally {
+      if (timeoutId) window.clearTimeout(timeoutId);
     }
-    if (!response.ok || !result.ok) {
-      throw new Error(result.error || `The Apps Script backend returned HTTP ${response.status}.`);
-    }
-    return result;
   }
 
   async function ensureBackend() {
@@ -40,7 +52,7 @@
   window.PACNativeForms = {
     async request(action, payload) {
       await ensureBackend();
-      return post({ ...payload, action });
+      return post({ ...payload, action }, action === "submitAdmission" ? 60000 : null);
     }
   };
 })();
