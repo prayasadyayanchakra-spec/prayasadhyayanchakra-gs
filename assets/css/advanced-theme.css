@@ -3455,6 +3455,194 @@ body { color: var(--modern-ink); background: #fffafb; }
   .navbar.is-menu-open .nav-links, .main-site-nav.is-menu-open .main-site-nav__links { display: flex !important; }
 }
 
+/* Desktop layout foundation (901px and wider).
+   This final cascade keeps legacy page styles from stretching, wrapping,
+   or overflowing while preserving their existing colors and components. */
+@media (min-width: 901px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    font-size: 16px;
+  }
+
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+  }
+
+  .navbar,
+  .main-site-nav,
+  .school-page > header {
+    min-height: 74px;
+  }
+
+  .navbar,
+  .main-site-nav {
+    width: 100%;
+  }
+
+  .navbar .nav-links,
+  .main-site-nav__links,
+  .school-page > header .nav-menu {
+    display: flex !important;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: clamp(.35rem, .8vw, .75rem);
+  }
+
+  .navbar .nav-links a,
+  .navbar .nav-links button,
+  .main-site-nav__links a,
+  .school-page > header .nav-menu a {
+    white-space: nowrap;
+  }
+
+  .navbar .logo,
+  .main-site-nav__brand,
+  .school-page > header .brand,
+  .school-page > header .nav-brand {
+    min-width: 0;
+  }
+
+  .navbar .logo span,
+  .main-site-nav__brand span,
+  .school-page > header .brand span {
+    white-space: nowrap;
+  }
+
+  main,
+  .main,
+  .app-main,
+  .admin-page-main,
+  .school-page main {
+    min-width: 0;
+  }
+
+  .hero {
+    min-height: 480px;
+    padding: clamp(48px, 6vw, 72px) 24px;
+  }
+
+  .hero-feature-layout,
+  .hero-inner,
+  .section-inner,
+  .section-container,
+  .footer-container,
+  .footer-top,
+  .footer-bottom-container,
+  .dashboard-container,
+  .content-wrap {
+    width: min(1240px, calc(100% - 48px));
+    max-width: 1240px;
+    margin-inline: auto;
+  }
+
+  .section {
+    padding: clamp(64px, 7vw, 96px) 24px;
+  }
+
+  .section-inner {
+    min-width: 0;
+  }
+
+  .sections-grid,
+  .school-grid,
+  .initiatives-grid,
+  .journey-grid,
+  .feature-grid,
+  .cards-grid,
+  .publication-grid {
+    align-items: stretch;
+  }
+
+  .section .data-table-wrap,
+  .page-section .data-table-wrap,
+  .school-page .data-table-wrap,
+  .admin-page-main .table-scroll,
+  .department-page .table-wrap {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .table,
+  .data-table,
+  .notification-table,
+  .admin-student-table,
+  .admin-analytics-table,
+  .result-table,
+  .marks-input-table {
+    width: 100%;
+  }
+
+  .card,
+  .panel,
+  .story-panel,
+  .school-card,
+  .initiative-card,
+  .publication-card {
+    min-width: 0;
+  }
+
+  .footer {
+    min-width: 0;
+  }
+
+  .footer-container,
+  .footer-top,
+  .footer-bottom-container {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) {
+  .navbar,
+  .main-site-nav {
+    padding-inline: 18px;
+  }
+
+  .navbar .nav-links,
+  .main-site-nav__links,
+  .school-page > header .nav-menu {
+    gap: .25rem;
+  }
+
+  .navbar .nav-links a,
+  .navbar .nav-links button,
+  .main-site-nav__links a,
+  .school-page > header .nav-menu a {
+    padding-inline: .55rem;
+    font-size: .82rem;
+  }
+
+  .navbar .logo span,
+  .main-site-nav__brand span,
+  .school-page > header .brand span {
+    max-width: 14rem;
+  }
+
+  .hero-feature-layout,
+  .hero-inner,
+  .section-inner,
+  .section-container,
+  .footer-container,
+  .footer-top,
+  .footer-bottom-container,
+  .dashboard-container,
+  .content-wrap {
+    width: min(1120px, calc(100% - 36px));
+  }
+
+  .hero {
+    min-height: 440px;
+  }
+}
+
 #schools .school-card.school-card-reveal-pending {
   animation: none;
   opacity: 0;

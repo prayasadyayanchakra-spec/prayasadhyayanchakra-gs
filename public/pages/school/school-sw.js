@@ -1,8 +1,8 @@
-const CACHE_NAME = "prayas-school-portal-v1";
+const CACHE_NAME = "prayas-school-portal-v3";
 const APP_SHELL = [
   "./school.html",
-  "./school.css?v=20261129-admission-selection-guide",
-  "./school.js?v=20261129-admission-selection-guide",
+  "./school.css?v=20261201-premium-school-portals-v13",
+  "./school.js?v=20261201-entry-gate-v3",
   "./school-pwa.js",
   "../../assets/css/advanced-theme.css",
   "../../assets/js/responsive-site.js",

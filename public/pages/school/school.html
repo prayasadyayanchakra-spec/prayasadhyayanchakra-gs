@@ -12,10 +12,32 @@
     <link rel="manifest" href="school.webmanifest">
     <link rel="apple-touch-icon" href="../../assets/images/Prayas/logo.jpg">
     <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
-    <link rel="stylesheet" href="school.css?v=20261129-admission-selection-guide">
+    <link rel="stylesheet" href="school.css?v=20261201-premium-school-portals-v13">
 </head>
-<body class="school-page">
-    <header>
+<body class="school-page portal-entry-required">
+    <dialog id="portal-entry-gate" class="portal-entry-gate" aria-modal="true" aria-labelledby="portal-entry-title" aria-describedby="portal-entry-description">
+        <div class="portal-entry-card">
+            <p class="portal-entry-eyebrow">PRAYAS SCHOOL PORTAL</p>
+            <h2 id="portal-entry-title">Choose your school and class</h2>
+            <p id="portal-entry-description">Select your school and class to continue to its portal.</p>
+            <form id="portal-entry-form">
+                <label for="portal-entry-school">School</label>
+                <select id="portal-entry-school" required autofocus>
+                    <option value="">Select a school</option>
+                    <option value="bokakhat">Bokakhat Jatiya Bidyalaya</option>
+                    <option value="brahmaputra">Brahmaputra Jatiya Bidyalaya</option>
+                    <option value="mohuramukh">Mohuramukh Jatiya Bidyalaya</option>
+                </select>
+                <label for="portal-entry-class">Class</label>
+                <select id="portal-entry-class" required disabled>
+                    <option value="">Select a school first</option>
+                </select>
+                <p id="portal-entry-status" class="portal-entry-status" role="status" aria-live="polite">Choose a school to load its classes.</p>
+                <button id="portal-entry-submit" type="submit" disabled>Enter School Portal <span aria-hidden="true">→</span></button>
+            </form>
+        </div>
+    </dialog>
+    <header inert>
         <nav>
             <div class="nav-container">
                 <div class="nav-logo-section">
@@ -39,7 +61,7 @@
         </nav>
     </header>
 
-    <main>
+    <main inert>
         <section id="home">
         <div class="mobile-home-redesign" aria-label="School portal shortcuts">
             <nav class="mobile-service-switcher" aria-label="Primary services">
@@ -85,7 +107,13 @@
                     </button>
                 </div>
             </div>
-            <a class="admission-button admission-hero-button" data-base-url="https://docs.google.com/forms/d/e/1FAIpQLSd5OvFQ-Ko49PBHMI0Sf-m0Sv8ZVJ01fKBeVw2T116blA3Rpg/viewform?usp=publish-editor" data-selection-required="true" role="button" tabindex="0" aria-label="Select a school and class to continue to the admission form" target="_blank" rel="noopener noreferrer">ADMISSION FORM</a>
+            <div class="admission-actions">
+                <a class="admission-button admission-hero-button" data-base-url="https://docs.google.com/forms/d/e/1FAIpQLSd5OvFQ-Ko49PBHMI0Sf-m0Sv8ZVJ01fKBeVw2T116blA3Rpg/viewform?usp=publish-editor" data-selection-required="true" role="button" tabindex="0" aria-label="Select a school and class to continue to the admission form" target="_blank" rel="noopener noreferrer">ADMISSION FORM</a>
+                <div class="fee-action-group">
+                    <a class="top-pay-fee-button" href="#fee">PAY FEE</a>
+                    <a class="fee-arrow-button" href="#fee" aria-label="Go to fee payment"><span aria-hidden="true">→</span></a>
+                </div>
+            </div>
             <span id="admission-amount-display" class="admission-amount-display" aria-live="polite">Select class for amount</span>
             <div class="mobile-featured-cards" aria-label="Featured portal shortcuts">
                 <a href="#schools"><span>▦</span><strong>Schools</strong></a>
@@ -109,8 +137,6 @@
                 <p class="notification-empty">Please select a school to view notifications.</p>
             </div>
         </div>
-
-        <a class="top-pay-fee-button" href="#fee">PAY FEE</a>
 
         <!-- Image Slideshow Section -->
         <div class="image-slideshow-section" id="gallery">
@@ -230,7 +256,7 @@
         </section>    
     </main>
 
-    <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+    <nav class="mobile-bottom-nav" aria-label="Mobile navigation" inert>
         <a class="is-active" href="#home"><span>⌂</span><small>Home</small></a>
         <a href="#schools"><span>▦</span><small>Schools</small></a>
         <a href="#fee"><span>₹</span><small>Fees</small></a>
@@ -238,7 +264,7 @@
     </nav>
 
     <!-- Advanced Footer -->
-    <footer class="footer">
+    <footer class="footer" inert>
         <div class="footer-container">
             <!-- Footer Top Section -->
             <div class="footer-top">
@@ -327,7 +353,7 @@
         </div>
     </footer>
 
-  <script src="school.js?v=20261129-admission-selection-guide"></script>
+  <script src="school.js?v=20261201-entry-gate-v3"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
   <script src="school-pwa.js"></script>

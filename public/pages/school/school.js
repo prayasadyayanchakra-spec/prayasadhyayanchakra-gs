@@ -840,6 +840,9 @@ function initializeFeePayment() {
 
   const admissionButton = document.querySelector('.admission-hero-button');
   const notificationSchoolSelect = document.getElementById('notification-school-select');
+  const notifyClassOptionsUpdated = (status) => {
+    classSelect.dispatchEvent(new CustomEvent('class-options-updated', { detail: { status } }));
+  };
 
   if (admissionButton && notificationSchoolSelect) {
     const focusAdmissionSelection = () => {
@@ -878,6 +881,7 @@ function initializeFeePayment() {
     // Reset dependent selects
     classSelect.innerHTML = '<option value="">--Select Class--</option>';
     classSelect.disabled = true;
+    notifyClassOptionsUpdated(selectedSchool && schoolSheets[selectedSchool] ? 'loading' : 'idle');
     feeTypeSelect.innerHTML = '<option value="">--Select Fee Type--</option><option value="yearly">Yearly Fee (Admission Fee)</option><option value="monthly">Monthly Fee</option>';
     feeTypeSelect.disabled = true;
     document.getElementById('amount-display').textContent = 'Amount: ';
@@ -900,6 +904,7 @@ function initializeFeePayment() {
     }
 
     if (!data) {
+      notifyClassOptionsUpdated('error');
       alert('Error: Failed to fetch school data. Please try again.');
       return;
     }
@@ -911,6 +916,7 @@ function initializeFeePayment() {
     const classes = extractClasses(data);
 
     if (classes.length === 0) {
+      notifyClassOptionsUpdated('error');
       alert('Error: No classes found in the sheet.');
       return;
     }
@@ -925,6 +931,7 @@ function initializeFeePayment() {
     });
 
     classSelect.disabled = false;
+    notifyClassOptionsUpdated('ready');
     feeTypeSelect.value = '';
     feeTypeSelect.disabled = true;
   });
@@ -996,6 +1003,134 @@ function initializeFeePayment() {
     // Redirect to payment form in new tab
     window.open(paymentUrl, '_blank');
   });
+}
+
+function initializePortalEntryGate() {
+  const gate = document.getElementById('portal-entry-gate');
+  const form = document.getElementById('portal-entry-form');
+  const entrySchoolSelect = document.getElementById('portal-entry-school');
+  const entryClassSelect = document.getElementById('portal-entry-class');
+  const enterButton = document.getElementById('portal-entry-submit');
+  const status = document.getElementById('portal-entry-status');
+  const notificationSchoolSelect = document.getElementById('notification-school-select');
+  const schoolSelect = document.getElementById('school-select');
+  const classSelect = document.getElementById('class-select');
+
+  if (
+    !gate || !form || !entrySchoolSelect || !entryClassSelect || !enterButton ||
+    !status || !notificationSchoolSelect || !schoolSelect || !classSelect
+  ) {
+    return;
+  }
+
+  const setStatus = (message) => {
+    status.textContent = message;
+  };
+
+  const syncEnterButton = () => {
+    const canEnter = Boolean(
+      entrySchoolSelect.value &&
+      entryClassSelect.value &&
+      !classSelect.disabled &&
+      Array.from(classSelect.options).some((option) => option.value === entryClassSelect.value)
+    );
+    enterButton.disabled = !canEnter;
+
+    if (canEnter) {
+      setStatus(`Ready to enter the ${entrySchoolSelect.selectedOptions[0].textContent} portal.`);
+    }
+  };
+
+  const syncEntryClasses = (event) => {
+    const state = event.detail && event.detail.status;
+    entryClassSelect.replaceChildren();
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+
+    if (state === 'ready' && !classSelect.disabled) {
+      placeholder.textContent = 'Select a class';
+      entryClassSelect.appendChild(placeholder);
+
+      Array.from(classSelect.options).forEach((option) => {
+        if (!option.value) return;
+
+        const entryOption = document.createElement('option');
+        entryOption.value = option.value;
+        entryOption.textContent = option.textContent;
+        entryClassSelect.appendChild(entryOption);
+      });
+
+      entryClassSelect.disabled = false;
+      setStatus('Choose a class to continue.');
+    } else {
+      entryClassSelect.disabled = true;
+      placeholder.textContent = state === 'error'
+        ? 'Classes could not be loaded'
+        : entrySchoolSelect.value
+          ? 'Loading classes...'
+          : 'Select a school first';
+      entryClassSelect.appendChild(placeholder);
+      setStatus(state === 'error'
+        ? 'Unable to load classes. Select the school again to retry.'
+        : entrySchoolSelect.value
+          ? 'Loading available classes for your school...'
+          : 'Choose a school to load its classes.');
+    }
+
+    syncEnterButton();
+  };
+
+  classSelect.addEventListener('class-options-updated', syncEntryClasses);
+  entrySchoolSelect.addEventListener('change', () => {
+    entryClassSelect.value = '';
+    syncEntryClasses({ detail: { status: entrySchoolSelect.value ? 'loading' : 'idle' } });
+    notificationSchoolSelect.value = entrySchoolSelect.value;
+    notificationSchoolSelect.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  entryClassSelect.addEventListener('change', syncEnterButton);
+
+  const enterPortal = () => {
+    const selectedSchool = entrySchoolSelect.value;
+    const selectedClass = entryClassSelect.value;
+    const classIsAvailable = Array.from(classSelect.options)
+      .some((option) => option.value === selectedClass);
+
+    if (
+      !selectedSchool ||
+      schoolSelect.value !== selectedSchool ||
+      !selectedClass ||
+      classSelect.disabled ||
+      !classIsAvailable
+    ) {
+      setStatus('Select a school and an available class before continuing.');
+      syncEnterButton();
+      return;
+    }
+
+    classSelect.value = selectedClass;
+    classSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    gate.close();
+    document.body.classList.remove('portal-entry-required');
+    document.querySelectorAll('[inert]').forEach((element) => element.removeAttribute('inert'));
+
+    const admissionButton = document.querySelector('.admission-hero-button');
+    if (admissionButton) admissionButton.focus({ preventScroll: true });
+  };
+
+  enterButton.addEventListener('click', (event) => {
+    event.preventDefault();
+    enterPortal();
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    enterPortal();
+  });
+
+  gate.addEventListener('cancel', (event) => event.preventDefault());
+  if (!gate.open) gate.showModal();
+  entrySchoolSelect.focus({ preventScroll: true });
 }
 
 // ============================================
@@ -2035,6 +2170,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initializeNotifications();
   initializeRankers();
   initializeFeePayment();
+  initializePortalEntryGate();
   initializeBookstore();
   initializeLoginSection();
   initializeAdminStudentDetailsSection();
