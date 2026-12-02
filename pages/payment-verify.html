@@ -22,50 +22,12 @@
       font-family: Arial, Helvetica, sans-serif;
     }
 
-    .payment-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 18px clamp(16px, 4vw, 42px);
-      background: #ffffff;
-      border-bottom: 1px solid var(--pay-line);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-    }
-
-    .brand-block {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .brand-block img {
-      width: 54px;
-      height: 54px;
-      border-radius: 8px;
-      object-fit: cover;
-    }
-
-    .brand-block h1 {
-      margin: 0;
-      color: var(--pay-red);
-      font-size: clamp(22px, 3vw, 34px);
-      line-height: 1.1;
-    }
-
-    .brand-block p {
-      margin: 4px 0 0;
-      color: #555555;
-      font-size: 14px;
-    }
-
     .header-actions {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
       flex-wrap: wrap;
       gap: 10px;
+      margin-bottom: 16px;
     }
 
     .admin-badge {
@@ -326,7 +288,6 @@
     }
 
     @media (max-width: 840px) {
-      .payment-header,
       .results-header {
         align-items: flex-start;
         flex-direction: column;
@@ -354,21 +315,6 @@
   </style>
 </head>
 <body>
-  <header class="payment-header">
-    <div class="brand-block">
-      <img src="../assets/images/Prayas/logo.jpg" alt="Prayas logo">
-      <div>
-        <h1>Payment Verify</h1>
-        <p>Search student payments and view UTR/reference number.</p>
-      </div>
-    </div>
-    <div class="header-actions">
-      <span id="adminBadge" class="admin-badge" hidden></span>
-      <button id="logoutButton" class="header-button secondary" type="button" hidden>Logout</button>
-      <a class="header-link" href="../index.html#site-login">Back to Login</a>
-    </div>
-  </header>
-
   <section id="authLock" class="auth-lock" hidden>
     <h2>Admin Login Required</h2>
     <p>Only Super Admin and School Admin accounts can open the payment verification page.</p>
@@ -377,6 +323,11 @@
 
   <main id="paymentWorkspace" class="payment-workspace" hidden>
     <section class="verification-panel" aria-label="Bank statement matching">
+      <h1 class="panel-title">Payment Verify</h1>
+      <div class="header-actions">
+        <span id="adminBadge" class="admin-badge" hidden></span>
+        <button id="logoutButton" class="header-button secondary" type="button" hidden>Logout</button>
+      </div>
       <h2>Daily Bank Statement</h2>
       <p>Upload a CSV statement to compare references locally. To persist transactions, use the protected Bank Statement Importer in the Admin Portal.</p>
       <p><a href="admin.html#admin-statement-upload-section">Open protected Bank Statement Importer</a></p>
@@ -494,7 +445,7 @@
     // Set this to the deployed Google Apps Script web-app URL created from
     // school-fund-management/PAYMENT_STATEMENT_APPS_SCRIPT.js to persist uploaded statements.
     const PAYMENT_VERIFY_ENDPOINT = "";
-    const STATEMENT_SAVE_ENDPOINT = "https://script.google.com/macros/s/AKfycbxMhO1ZIMiDlHwrQ_8qo2L2enUrmDa7LZbsoBu5N1o-IccLbe6xxKKLPOYfF7A3NoAatQ/exec";
+    const STATEMENT_SAVE_ENDPOINT = "https://script.google.com/macros/s/AKfycbx-HXpw9hRrMEAwDmReSFRKrdNmd1aq_C9T570RndWA3J7a6TA_Hd8AT1pOqwdqz9amwA/exec";
     const AUTHORIZED_ADMINS = {
       SUPERADMIN: { role: "superadmin", school: "", displayName: "Super Admin" },
       BOKAKHATADMIN: { role: "school-admin", school: "bokakhat", displayName: "Bokakhat Admin" },

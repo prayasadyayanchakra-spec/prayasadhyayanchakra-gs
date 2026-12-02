@@ -65,9 +65,105 @@
     document.head.appendChild(style);
   }
 
+  function bindAdminAccount(link, accountUrl) {
+    if (!link) return;
+    const sessionKey = "prayasSchoolAdminSessionV1";
+    const labels = {
+      SUPERADMIN: "Super Admin",
+      BOKAKHATADMIN: "Bokakhat Admin",
+      BRAHMAPUTRAADMIN: "Brahmaputra Admin",
+      BRAGHMAPUTRAADMIN: "Brahmaputra Admin",
+      MOHURAMUKHADMIN: "Mohuramukh Admin"
+    };
+    const originalContent = link.innerHTML;
+    const originalLabel = link.getAttribute("aria-label");
+    const originalHref = link.getAttribute("href");
+    let secureUser = null;
+    let expiryTimer;
+
+    function updateAccount() {
+      window.clearTimeout(expiryTimer);
+      let legacyLabel = "";
+      try {
+        const session = JSON.parse(localStorage.getItem(sessionKey) || "null");
+        const expiresAt = Number(session && session.expiresAt);
+        const userId = String(session && session.userId || "").trim().toUpperCase();
+        if (labels[userId] && Number.isFinite(expiresAt) && expiresAt > Date.now()) {
+          legacyLabel = labels[userId];
+          expiryTimer = window.setTimeout(updateAccount, Math.min(expiresAt - Date.now() + 1, 2147483647));
+        }
+      } catch (error) {
+        console.warn("Could not read the admin session for navigation.", error);
+      }
+
+      const name = secureUser && (secureUser.displayName || secureUser.username) || legacyLabel;
+      if (name) {
+        link.textContent = name;
+        link.setAttribute("aria-label", `Logged in as ${name}`);
+        if (originalHref !== null) link.setAttribute("href", accountUrl);
+      } else {
+        link.innerHTML = originalContent;
+        if (originalLabel === null) link.removeAttribute("aria-label");
+        else link.setAttribute("aria-label", originalLabel);
+        if (originalHref !== null) link.setAttribute("href", originalHref);
+      }
+    }
+
+    document.addEventListener("prayas:admin-login", updateAccount);
+    document.addEventListener("prayas:secure-admin-session", (event) => {
+      secureUser = event.detail && event.detail.user || null;
+      updateAccount();
+    });
+    window.addEventListener("storage", (event) => {
+      if (event.key === sessionKey || event.key === null) updateAccount();
+    });
+    window.addEventListener("pageshow", updateAccount);
+    updateAccount();
+  }
+
+  function bindSecureAdminAccount(link) {
+    if (!link) return;
+    const originalContent = link.innerHTML;
+    const originalLabel = link.getAttribute("aria-label");
+
+    function updateAccount(user) {
+      if (user && user.username) {
+        link.textContent = user.username;
+        link.setAttribute("aria-label", `Logged in as ${user.username}`);
+      } else {
+        link.innerHTML = originalContent;
+        if (originalLabel === null) link.removeAttribute("aria-label");
+        else link.setAttribute("aria-label", originalLabel);
+      }
+    }
+
+    document.addEventListener("prayas:secure-admin-session", (event) => {
+      updateAccount(event.detail && event.detail.user);
+    });
+
+    if (document.body.classList.contains("home-page")) {
+      window.addEventListener("pageshow", async () => {
+        updateAccount(null);
+        try {
+          const token = window.PACNativeForms.getAdminSessionToken();
+          if (!token) return;
+          const response = await window.PACNativeForms.request("adminSession", { token });
+          updateAccount(response.user);
+        } catch (error) {
+          console.warn("Could not verify the secure admin session:", error);
+        }
+      });
+    }
+  }
+
   if (document.querySelector(".navbar, .school-page > header nav")) {
     addExistingIconStyles();
     decorateExistingNavigation();
+    if (document.body.classList.contains("home-page") || document.body.classList.contains("admin-page")) {
+      bindSecureAdminAccount(document.getElementById("adminLoginLink"));
+    } else {
+      bindAdminAccount(document.getElementById("adminLoginLink"), "pages/admin.html");
+    }
     return;
   }
 
@@ -230,4 +326,5 @@
   `;
   document.head.appendChild(style);
   document.body.insertBefore(nav, document.body.firstChild);
+  bindAdminAccount(nav.querySelector(".main-site-nav__login"), `${rootPrefix}pages/admin.html`);
 })();

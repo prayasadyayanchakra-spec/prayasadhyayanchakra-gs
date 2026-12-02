@@ -21,6 +21,19 @@
   const feeStatus = document.getElementById('fee-payments-status');
   const feeCount = document.getElementById('fee-payments-count');
   const feeHistory = document.getElementById('fee-payment-history');
+  document.querySelectorAll('#adminLoginLink, #adminSidebarLoginLink').forEach((link) => {
+    link.addEventListener('click', () => section.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  });
+  document.querySelectorAll('[data-admin-protected-target]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      const target = document.querySelector(link.getAttribute('href'));
+      if (target && target.hidden) {
+        event.preventDefault();
+        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setStatus(user ? 'This section is not available to your account.' : 'Sign in to access this section.', user ? 'error' : undefined);
+      }
+    });
+  });
   let token = '';
   let user = null;
   let applications = [];
@@ -224,23 +237,44 @@
   }
 
   function showAuthenticated(response) {
+    if (!response || !response.token || !response.user || !response.user.username || !response.user.role) {
+      throw new Error('The server returned an invalid admin session.');
+    }
     token = response.token;
     user = response.user;
+    let sessionSaved = true;
+    try {
+      window.PACNativeForms.saveAdminSessionToken(token);
+    } catch (error) {
+      sessionSaved = false;
+      console.error('Could not retain the admin session in this tab:', error);
+    }
     document.getElementById('admissions-auth').hidden = true;
-    tools.hidden = false;
+    const schoolAccess = user.role === 'superadmin' || user.role === 'school-admin';
+    tools.hidden = !schoolAccess;
     logoutButton.hidden = false;
     schoolAdminForm.hidden = user.role !== 'superadmin';
     if (user.role !== 'superadmin') filterForm.elements.school.disabled = true;
     if (user.role !== 'superadmin') feeFilterForm.elements.school.disabled = true;
-    feeSection.hidden = false;
-    document.querySelectorAll('[data-secure-admin-link]').forEach((link) => { link.hidden = false; });
+    feeSection.hidden = !schoolAccess;
+    document.querySelectorAll('[data-secure-admin-link]').forEach((link) => { link.hidden = !schoolAccess; });
     document.dispatchEvent(new CustomEvent('prayas:secure-admin-session', { detail: { token: token, user: user } }));
-    loadApplications();
-    loadFeePayments();
+    if (schoolAccess) {
+      loadApplications();
+      loadFeePayments();
+    }
+    return sessionSaved;
   }
 
   function signOut(announce) {
     const currentToken = token;
+    let sessionCleared = true;
+    try {
+      window.PACNativeForms.clearAdminSessionToken();
+    } catch (error) {
+      sessionCleared = false;
+      console.error('Could not clear the admin session from this tab:', error);
+    }
     token = '';
     user = null;
     applications = [];
@@ -250,6 +284,8 @@
     document.querySelectorAll('[data-secure-admin-link]').forEach((link) => { link.hidden = true; });
     document.dispatchEvent(new CustomEvent('prayas:secure-admin-session', { detail: null }));
     document.getElementById('admissions-auth').hidden = false;
+    bootstrapForm.hidden = true;
+    loginForm.hidden = false;
     logoutButton.hidden = true;
     filterForm.elements.school.disabled = false;
     feeFilterForm.elements.school.disabled = false;
@@ -259,7 +295,8 @@
     feeResults.replaceChildren();
     feeHistory.replaceChildren();
     if (currentToken) send('adminLogout', { token: currentToken }).catch((error) => console.error('Admin sign out failed:', error));
-    if (announce) setStatus('Signed out of Applied Students.', 'success');
+    if (!sessionCleared) setStatus('Signed out, but this tab could not clear its saved session.', 'error');
+    else if (announce) setStatus('Signed out of Applied Students.', 'success');
   }
 
   function setFeeStatus(message, type) {
@@ -390,6 +427,34 @@
     }
   }
 
+  async function restoreAccess() {
+    let savedToken;
+    try {
+      savedToken = window.PACNativeForms.getAdminSessionToken();
+      if (savedToken) {
+        const response = await send('adminSession', { token: savedToken });
+        if (!showAuthenticated({ token: savedToken, user: response.user })) {
+          setStatus('Signed in, but this browser cannot retain the session across pages.', 'error');
+        }
+        return;
+      }
+    } catch (error) {
+      console.error('Could not restore the secure admin session:', error);
+      document.getElementById('admissions-auth').hidden = false;
+      if (savedToken && error.message.includes('session expired')) {
+        try {
+          window.PACNativeForms.clearAdminSessionToken();
+        } catch (storageError) {
+          console.error('Could not clear the expired admin session:', storageError);
+        }
+      }
+      await initializeAccess();
+      setStatus(`Could not restore the admin session: ${error.message}`, 'error');
+      return;
+    }
+    await initializeAccess();
+  }
+
   bootstrapForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!bootstrapForm.reportValidity()) return;
@@ -398,8 +463,8 @@
     try {
       const response = await send('adminBootstrap', payload);
       bootstrapForm.reset();
-      showAuthenticated(response);
-      setStatus('Super Admin account created securely.', 'success');
+      const sessionSaved = showAuthenticated(response);
+      setStatus(sessionSaved ? 'Super Admin account created securely.' : 'Account created, but this browser cannot retain the session across pages.', sessionSaved ? 'success' : 'error');
     } catch (error) {
       setStatus(error.message, 'error');
     } finally {
@@ -414,8 +479,8 @@
     try {
       const response = await send('adminLogin', Object.fromEntries(new FormData(loginForm).entries()));
       loginForm.reset();
-      showAuthenticated(response);
-      setStatus(`Signed in as ${user.displayName || user.username}.`, 'success');
+      const sessionSaved = showAuthenticated(response);
+      setStatus(sessionSaved ? `Signed in as ${user.displayName || user.username}.` : 'Signed in, but this browser cannot retain the session across pages.', sessionSaved ? 'success' : 'error');
     } catch (error) {
       setStatus(error.message, 'error');
     } finally {
@@ -450,5 +515,5 @@
     if (event.target === detailDialog) detailDialog.close();
   });
 
-  initializeAccess();
+  restoreAccess();
 })();

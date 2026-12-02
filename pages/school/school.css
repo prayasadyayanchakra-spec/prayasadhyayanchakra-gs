@@ -5010,3 +5010,122 @@ body.portal-entry-required > footer {
         border-radius: 1.1rem;
     }
 }
+
+.school-page #schools #school-fee-structure {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.school-page #schools #school-fee-structure .school-fee-card {
+    width: 100%;
+    max-width: 980px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.school-page #schools #school-fee-structure .school-fee-selectors,
+.school-page #schools #school-fee-structure .school-fee-table-wrap {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.school-page #schools #school-fee-structure label,
+.school-page #schools #school-fee-structure select {
+    min-width: 0;
+}
+
+.school-page #schools #school-fee-structure .school-fee-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.school-page .footer-social .social-links {
+    display: flex !important;
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: auto !important;
+    gap: 12px;
+}
+
+.school-page .footer-social .social-link {
+    width: 48px !important;
+    height: 48px !important;
+    flex: 0 0 48px !important;
+    border: 1px solid rgba(255, 255, 255, .2);
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05));
+    box-shadow: 0 8px 20px rgba(0, 0, 0, .2);
+    transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.school-page .footer-social .social-link svg {
+    width: 21px;
+    height: 21px;
+}
+
+.school-page .footer-social .social-link:hover,
+.school-page .footer-social .social-link:focus-visible {
+    transform: translateY(-3px);
+    border-color: rgba(255, 255, 255, .65);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, .28);
+}
+
+.school-page .footer-social .social-link.facebook:hover,
+.school-page .footer-social .social-link.facebook:focus-visible {
+    background: #1877f2;
+}
+
+.school-page .footer-social .social-link.instagram:hover,
+.school-page .footer-social .social-link.instagram:focus-visible {
+    background: linear-gradient(135deg, #feda75, #fa7e1e 35%, #d62976 65%, #962fbf);
+}
+
+.school-page .footer-social .social-link.x:hover,
+.school-page .footer-social .social-link.x:focus-visible {
+    background: #111;
+}
+
+@media (max-width: 560px) {
+    .school-page #schools #school-fee-structure {
+        padding: 20px 10px !important;
+    }
+
+    .school-page #schools #school-fee-structure .school-fee-card {
+        padding: 16px !important;
+    }
+
+    .school-page #schools #school-fee-structure .school-fee-selectors {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .school-page #schools #school-fee-structure label {
+        flex-basis: auto;
+    }
+
+    .school-page .footer-social .social-links {
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .home-page .footer-social .social-link,
+    .school-page .footer-social .social-link {
+        transition: none;
+    }
+}
+
+.school-page #home .notification h3,
+.school-page .image-slideshow-section h3,
+.school-page #schools > h2,
+.school-page #school-fee-structure h2,
+.school-page #fee > h3,
+.school-page #rankers > h2,
+.school-page #about-us > h2 {
+    font-size: 1.15rem !important;
+    line-height: 1.25 !important;
+}

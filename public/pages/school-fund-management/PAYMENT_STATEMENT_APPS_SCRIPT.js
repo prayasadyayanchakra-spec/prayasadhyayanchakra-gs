@@ -22,7 +22,7 @@ var TRANSACTIONS_HEADERS = [
   'Transaction Date', 'Value Date', 'Description / Narration', 'UTR / Reference Number',
   'Debit Amount', 'Credit Amount', 'Transaction Type', 'Closing Balance', 'School',
   'Bank Name', 'Source Statement ID', 'Source File', 'Uploaded At', 'Uploaded By',
-  'Transaction Key'
+  'Transaction Key', 'Transaction Time'
 ];
 var STATEMENT_UPLOAD_HEADERS = [
   'Statement ID', 'Upload Date', 'School', 'Bank Name', 'File Name', 'Uploaded By',
@@ -379,6 +379,7 @@ function mapColumns(headers) {
   var normalized = headers.map(normalizeHeader);
   return {
     transactionDate: findColumn(normalized, ['TRANSACTIONDATE', 'DATE', 'TXNDATE', 'POSTINGDATE']),
+    transactionTime: findExactColumn_(normalized, ['TRANSACTIONTIME', 'TXNTIME', 'POSTINGTIME', 'TIME']),
     valueDate: findColumn(normalized, ['VALUEDATE', 'VALUEDT']),
     description: findColumn(normalized, ['DESCRIPTION', 'NARRATION', 'PARTICULARS', 'DETAILS']),
     reference: findColumn(normalized, ['UTR', 'UTRNUMBER', 'REFERENCENUMBER', 'REFERENCENO', 'TRANSACTIONID', 'TRANSACTIONREFERENCE', 'CHEQUENUMBER']),
@@ -400,6 +401,7 @@ function transactionHeaderIndexes_(headers) {
   var normalized = headers.map(normalizeHeader);
   return {
     transactionDate: findColumn(normalized, ['TRANSACTIONDATE', 'DATE', 'TXNDATE', 'POSTINGDATE']),
+    transactionTime: findExactColumn_(normalized, ['TRANSACTIONTIME', 'TXNTIME', 'POSTINGTIME', 'TIME']),
     valueDate: findColumn(normalized, ['VALUEDATE', 'VALUEDT']),
     description: findColumn(normalized, ['DESCRIPTION', 'DESCRIPTIONNARRATION', 'NARRATION', 'PARTICULARS', 'DETAILS']),
     reference: findColumn(normalized, ['UTRREFERENCENUMBER', 'REFERENCENOUTR', 'UTR', 'UTRNUMBER', 'REFERENCENUMBER', 'REFERENCENO', 'TRANSACTIONID', 'TRANSACTIONREFERENCE', 'CHEQUENUMBER']),
@@ -442,7 +444,7 @@ function getTransactionsSheet_() {
     ['school', 'School'], ['bankName', 'Bank Name'],
     ['statementId', 'Source Statement ID'], ['fileName', 'Source File'],
     ['uploadedAt', 'Uploaded At'], ['uploadedBy', 'Uploaded By'],
-    ['transactionKey', 'Transaction Key']
+    ['transactionKey', 'Transaction Key'], ['transactionTime', 'Transaction Time']
   ];
   requiredColumns.forEach(function (item) {
     if (indexes[item[0]] >= 0) return;
@@ -508,6 +510,49 @@ function transactionImportKey_(reference, date, description, amount, type) {
   return pieces.map(normalizeKey).join('|');
 }
 
+function normalizeTransactionTime_(date, time) {
+  var text = String(time || '').trim();
+  if (!text) {
+    var dateText = String(date || '').trim();
+    var serial = Number(dateText);
+    if (/^\d{5}\.\d+$/.test(dateText) && serial >= 20000 && serial <= 80000) {
+      var seconds = Math.round((serial - Math.floor(serial)) * 86400) % 86400;
+      return ('0' + Math.floor(seconds / 3600)).slice(-2) + ':' +
+        ('0' + Math.floor(seconds % 3600 / 60)).slice(-2) + ':' + ('0' + seconds % 60).slice(-2);
+    }
+    var embedded = dateText.match(/[T\s](\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)(?:\s|$|Z|[+-]\d{2}:?\d{2})/i);
+    text = embedded ? embedded[1].trim() : '';
+  }
+  if (!text) return '';
+  if (/^(?:0(?:\.\d+)?|\.\d+)$/.test(text)) {
+    var totalSeconds = Math.round(Number(text) * 86400) % 86400;
+    return ('0' + Math.floor(totalSeconds / 3600)).slice(-2) + ':' +
+      ('0' + Math.floor(totalSeconds % 3600 / 60)).slice(-2) + ':' + ('0' + totalSeconds % 60).slice(-2);
+  }
+  var match = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!match) throw new Error('Unsupported transaction time: ' + text);
+  var hour = Number(match[1]);
+  var minute = Number(match[2]);
+  var second = Number(match[3] || 0);
+  var period = String(match[4] || '').toUpperCase();
+  if (minute > 59 || second > 59 || (period ? hour < 1 || hour > 12 : hour > 23)) {
+    throw new Error('Invalid transaction time: ' + text);
+  }
+  if (period) hour = hour % 12 + (period === 'PM' ? 12 : 0);
+  return ('0' + hour).slice(-2) + ':' + ('0' + minute).slice(-2) + ':' + ('0' + second).slice(-2);
+}
+
+function isDuplicateTransaction_(index, key, time) {
+  var existing = index[key];
+  return Boolean(existing && (!time || existing.withoutTime || existing.times[time]));
+}
+
+function indexTransaction_(index, key, time) {
+  if (!index[key]) index[key] = { withoutTime: false, times: {} };
+  if (time) index[key].times[time] = true;
+  else index[key].withoutTime = true;
+}
+
 function transactionRowForSheet_(transaction, columns, context) {
   var row = new Array(columns.headers.length);
   for (var index = 0; index < row.length; index += 1) row[index] = '';
@@ -526,7 +571,8 @@ function transactionRowForSheet_(transaction, columns, context) {
     fileName: context.fileName,
     uploadedAt: context.uploadedAt,
     uploadedBy: context.adminUser,
-    transactionKey: transaction.importKey
+    transactionKey: transaction.importKey,
+    transactionTime: transaction.importTime
   };
   Object.keys(values).forEach(function (key) {
     var column = columns.indexes[key];
@@ -581,12 +627,18 @@ function uploadBankStatement_(payload) {
     if (transactions.sheet.getLastRow() > 1) {
       var existingRows = transactions.sheet.getRange(2, 1, transactions.sheet.getLastRow() - 1, transactions.headers.length).getDisplayValues();
       existingRows.forEach(function (row) {
-        var amount = transactionAmountFromRow_(row, transactions.indexes);
         var type = transactionTypeFromRow_(row, transactions.indexes);
+        var amount = type === 'debit' && transactions.indexes.debit >= 0
+          ? numberValue(row[transactions.indexes.debit])
+          : transactionAmountFromRow_(row, transactions.indexes);
+        if (!amount && type === 'debit' && transactions.indexes.amount >= 0) amount = numberValue(row[transactions.indexes.amount]);
         var reference = transactions.indexes.reference >= 0 ? row[transactions.indexes.reference] : '';
         var date = transactions.indexes.transactionDate >= 0 ? row[transactions.indexes.transactionDate] : '';
+        var time = transactions.indexes.transactionTime >= 0 ? row[transactions.indexes.transactionTime] : '';
         var description = transactions.indexes.description >= 0 ? row[transactions.indexes.description] : '';
-        if (amount > 0 && type) existingKeys[transactionImportKey_(reference, date, description, amount, type)] = true;
+        if (amount > 0 && type) {
+          indexTransaction_(existingKeys, transactionImportKey_(reference, date, description, amount, type), normalizeTransactionTime_(date, time));
+        }
       });
     }
 
@@ -606,12 +658,20 @@ function uploadBankStatement_(payload) {
       }
       var amount = transaction.type === 'credit' ? Number(transaction.values[5]) : Number(transaction.values[4]);
       var importKey = transactionImportKey_(transaction.reference, transaction.values[0], transaction.values[2], amount, transaction.type);
-      if (existingKeys[importKey]) {
+      var time;
+      try {
+        time = normalizeTransactionTime_(transaction.values[0], cell(sourceRow, columns.transactionTime));
+      } catch (error) {
+        errors.push([statementId, index + 2, '', String(error.message || error)]);
+        return;
+      }
+      if (isDuplicateTransaction_(existingKeys, importKey, time)) {
         duplicateCount += 1;
         return;
       }
-      existingKeys[importKey] = true;
-      transaction.importKey = importKey;
+      indexTransaction_(existingKeys, importKey, time);
+      transaction.importKey = importKey + (time ? '|TIME:' + time : '');
+      transaction.importTime = time;
       importedRows.push(transactionRowForSheet_(transaction, transactions, {
         schoolName: school.name,
         bankName: bankName,
@@ -623,7 +683,10 @@ function uploadBankStatement_(payload) {
     });
 
     if (importedRows.length) {
-      transactions.sheet.getRange(transactions.sheet.getLastRow() + 1, 1, importedRows.length, transactions.headers.length)
+      var firstRow = transactions.sheet.getLastRow() + 1;
+      transactions.sheet.getRange(firstRow, transactions.indexes.transactionDate + 1, importedRows.length, 1).setNumberFormat('@');
+      transactions.sheet.getRange(firstRow, transactions.indexes.transactionTime + 1, importedRows.length, 1).setNumberFormat('@');
+      transactions.sheet.getRange(firstRow, 1, importedRows.length, transactions.headers.length)
         .setValues(importedRows);
     }
     if (errors.length) {
@@ -691,6 +754,14 @@ function listStatementErrors_(payload) {
 }
 
 function normalizeHeader(value) { return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+function findExactColumn_(headers, aliases) {
+  for (var i = 0; i < aliases.length; i += 1) {
+    var index = headers.indexOf(aliases[i]);
+    if (index >= 0) return index;
+  }
+  return -1;
+}
 
 function findColumn(headers, aliases) {
   for (var i = 0; i < aliases.length; i += 1) {
@@ -762,6 +833,8 @@ function handleNativeAction_(payload) {
       return bootstrapAdmissionAdmin_(payload);
     case 'adminLogin':
       return loginAdmissionAdmin_(payload);
+    case 'adminSession':
+      return { ok: true, user: admissionAdminForToken_(payload.token) };
     case 'adminLogout':
       return logoutAdmissionAdmin_(payload);
     case 'createSchoolAdmin':

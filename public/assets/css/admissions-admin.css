@@ -1,3 +1,6 @@
+body.admin-page { overflow-x: clip; }
+.admin-page > .navbar { position: sticky; top: 0; z-index: 1000; }
+.admin-page-main section[id] { scroll-margin-top: 85px; }
 .applied-students-section { margin: 24px 0; padding: clamp(18px, 3vw, 30px); border: 1px solid #e1e6ed; border-radius: 16px; background: #fff; box-shadow: 0 8px 26px #1522380b; }
 .applied-students-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
 .applied-students-header h2 { margin: 0; font-size: 1.65rem; }

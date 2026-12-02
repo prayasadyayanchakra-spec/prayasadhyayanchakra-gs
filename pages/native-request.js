@@ -4,6 +4,10 @@
 
   const query = new URLSearchParams(location.search);
   const source = query.get('source') || '';
+  if (source.toLowerCase().replace(/^school-/, '') === 'chitrakala') {
+    location.replace('bokakhat-chitrakala-bidyalay/chitrakala.html');
+    return;
+  }
   const itemId = query.get('itemId') || '';
   const itemName = query.get('itemName') || '';
   const isOrder = Boolean(itemId || source.includes('bookstore'));

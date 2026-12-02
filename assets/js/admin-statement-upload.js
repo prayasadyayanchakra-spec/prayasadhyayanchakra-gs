@@ -32,7 +32,7 @@
   function setPreviewRows(rows) {
     $("admin-statement-results").innerHTML = rows.slice(0, 25).map((transaction) => `
       <tr>
-        <td>${escapeHTML(transaction.transactionDate)}</td>
+        <td>${escapeHTML(transaction.transactionDate)}${transaction.transactionTime ? " " + escapeHTML(transaction.transactionTime) : ""}</td>
         <td>${escapeHTML(transaction.valueDate)}</td>
         <td>${escapeHTML(transaction.description)}</td>
         <td>${escapeHTML(transaction.reference)}</td>
@@ -150,6 +150,7 @@
       branch: findColumn(headers, ["BRANCH"])
     };
     const value = (row, key) => indexes[key] >= 0 ? row[indexes[key]] || "" : "";
+    const timeIndex = headers.findIndex((header) => ["TRANSACTIONTIME", "TXNTIME", "POSTINGTIME", "TIME"].includes(compact(header)));
     const typeIndex = findColumn(headers, ["TRANSACTIONTYPE", "DRCR", "DEBITCREDIT", "TYPE"]);
     return rows.slice(1).filter((row) => row.some(Boolean)).map((row) => {
       let debit = value(row, "debit");
@@ -161,6 +162,7 @@
       }
       return {
         transactionDate: value(row, "transactionDate"),
+        transactionTime: timeIndex >= 0 ? row[timeIndex] || "" : "",
         valueDate: value(row, "valueDate"),
         description: value(row, "description"),
         reference: value(row, "reference"),
@@ -359,7 +361,7 @@
   function showSection(session) {
     const section = $("admin-statement-upload-section");
     if (!section) return;
-    currentSession = session && session.token && session.user ? session : null;
+    currentSession = session && session.token && session.user && ["superadmin", "school-admin"].includes(session.user.role) ? session : null;
     section.hidden = !currentSession;
     section.setAttribute("aria-hidden", String(!currentSession));
     if (currentSession) {

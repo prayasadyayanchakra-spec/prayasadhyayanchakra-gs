@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BOKAKHAT CHITRAKALA BIDYALAY - Prayas Adhyayan Chakra</title>
-  <link rel="stylesheet" href="chitrakala.css?v=20261128-table-fit">
+  <link rel="stylesheet" href="chitrakala.css?v=cash-1">
   <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
 </head>
 <body>
@@ -70,11 +70,47 @@
 
       <div class="fee-action-buttons" hidden id="feeActions">
         <button id="admissionBtn" class="pay-btn" type="button">
-          Pay in Form
+          Apply for admission
         </button>
         <button id="payBtn" class="pay-btn secondary" type="button" disabled>
-          Open Payment Form
+          Student cash payment
         </button>
+      </div>
+    </div>
+    <div class="fee-box" id="chitrakala-admission" hidden>
+      <h2>Admission application</h2>
+      <p>Submit your details and pay cash at Chitrakala. Admission is confirmed only after an administrator approves the payment.</p>
+      <form id="chitrakala-admission-form">
+        <div class="fee-selection-group"><label for="chitrakala-name">Full name</label><input id="chitrakala-name" name="fullName" maxlength="120" required></div>
+        <div class="fee-selection-group"><label for="chitrakala-phone">Phone number</label><input id="chitrakala-phone" name="phone" type="tel" inputmode="tel" pattern="(\+91)?[6-9][0-9]{9}" maxlength="16" required></div>
+        <p id="chitrakala-admission-selection"></p>
+        <button class="pay-btn" type="submit">Submit cash admission request</button>
+      </form>
+      <p id="chitrakala-admission-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="fee-box" id="chitrakala-student">
+      <h2>Student payments</h2>
+      <p>Enter your class and roll number to see verified payments and request a cash payment.</p>
+      <form id="chitrakala-lookup-form">
+        <div class="fee-selection-group"><label for="chitrakala-student-class">Class</label><select id="chitrakala-student-class" required><option value="">Loading classes...</option></select></div>
+        <div class="fee-selection-group"><label for="chitrakala-roll">Roll number</label><input id="chitrakala-roll" maxlength="32" required></div>
+        <button class="pay-btn" type="submit">View payments</button>
+      </form>
+      <p id="chitrakala-student-status" role="status" aria-live="polite"></p>
+      <div id="chitrakala-dashboard" hidden>
+        <h3 id="chitrakala-student-name"></h3>
+        <p id="chitrakala-outstanding"></p>
+        <h3>Fee dues</h3>
+        <div class="sheet-table-container"><table class="fee-sheet-table"><thead><tr><th>Fee</th><th>Period</th><th>Amount</th><th>Status</th></tr></thead><tbody id="chitrakala-dues"></tbody></table></div>
+        <h3>Verified payment history</h3>
+        <div class="sheet-table-container"><table class="fee-sheet-table"><thead><tr><th>Fee</th><th>Period</th><th>Amount</th><th>Paid date</th><th>Receipt</th></tr></thead><tbody id="chitrakala-history"></tbody></table></div>
+        <p id="chitrakala-pending"></p>
+        <form id="chitrakala-payment-form">
+          <div class="fee-selection-group"><label for="chitrakala-payment-type">Fee type</label><select id="chitrakala-payment-type" required><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></div>
+          <div class="fee-selection-group"><label for="chitrakala-payment-period">Period</label><select id="chitrakala-payment-period" required></select></div>
+          <p>Pay cash at Chitrakala. The payment remains pending until approved.</p>
+          <button class="pay-btn" type="submit">Submit cash payment request</button>
+        </form>
       </div>
     </div>
   </section>
@@ -134,7 +170,8 @@
     </div>
   </footer>
 
-  <script src="chitrakala.js"></script>
+  <script src="../../assets/js/native-forms-api.js?v=chitrakala-1"></script>
+  <script src="chitrakala.js?v=cash-1"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
 </body>

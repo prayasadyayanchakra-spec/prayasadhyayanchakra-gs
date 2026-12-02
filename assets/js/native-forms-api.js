@@ -1,6 +1,7 @@
 (function () {
-  const ENDPOINT = "https://script.google.com/macros/s/AKfycbxMhO1ZIMiDlHwrQ_8qo2L2enUrmDa7LZbsoBu5N1o-IccLbe6xxKKLPOYfF7A3NoAatQ/exec";
+  const ENDPOINT = "https://script.google.com/macros/s/AKfycbx-HXpw9hRrMEAwDmReSFRKrdNmd1aq_C9T570RndWA3J7a6TA_Hd8AT1pOqwdqz9amwA/exec";
   const REQUIRED_VERSION = "statement-admissions-v5";
+  const ADMIN_SESSION_KEY = "prayasSecureAdminToken";
   let versionCheck = null;
 
   async function post(payload, timeoutMs) {
@@ -50,9 +51,18 @@
   }
 
   window.PACNativeForms = {
+    getAdminSessionToken() {
+      return sessionStorage.getItem(ADMIN_SESSION_KEY);
+    },
+    saveAdminSessionToken(token) {
+      sessionStorage.setItem(ADMIN_SESSION_KEY, token);
+    },
+    clearAdminSessionToken() {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    },
     async request(action, payload) {
       await ensureBackend();
-      return post({ ...payload, action }, action === "submitAdmission" ? 60000 : null);
+      return post({ ...payload, action }, ["submitAdmission", "chitrakalaSubmitAdmission", "chitrakalaSubmitPayment", "chitrakalaReview"].includes(action) ? 60000 : null);
     }
   };
 })();

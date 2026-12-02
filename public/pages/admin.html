@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PRAYAS Admin</title>
   <link rel="stylesheet" href="../assets/css/advanced-theme.css?v=statement-upload-1">
-  <link rel="stylesheet" href="../assets/css/admissions-admin.css?v=2">
+  <link rel="stylesheet" href="../assets/css/admissions-admin.css?v=3">
 </head>
 <body class="admin-page">
   <nav class="navbar">
@@ -15,8 +15,11 @@
     </a>
     <ul class="nav-links">
       <li><a href="../index.html">Public Home</a></li>
-      <li><a href="#admin-student-details-section">Student Details</a></li>
-      <li><button id="adminLoginLink" class="nav-login-link admin-nav-login" type="button">Sign in</button></li>
+      <li><a href="#applied-students-section">Admission</a></li>
+      <li><a href="#fee-payments-section" data-admin-protected-target>Payment</a></li>
+      <li><a href="#applied-students-section">Students</a></li>
+      <li><a href="#admin-statement-upload-section" data-admin-protected-target>Statement</a></li>
+      <li><button id="adminLoginLink" class="nav-login-link admin-nav-login" type="button">Admin</button></li>
     </ul>
   </nav>
 
@@ -35,7 +38,6 @@
         <a class="is-active" href="school/admit-card-template-1.html"><span>▣</span>Admit Card</a>
         <a href="school/marksheet.html"><span>▤</span>Marksheet</a>
         <a href="payment-verify.html"><span>✓</span>Payment Verify</a>
-        <a href="#admin-student-details-section"><span>♙</span>Student Details</a>
         <a href="#applied-students-section"><span>✎</span>Applied Students</a>
         <a href="#fee-payments-section" data-secure-admin-link hidden><span>₹</span>Fee Payments</a>
         <a href="publications/publications.html"><span>▥</span>Publication Ledger</a>
@@ -50,19 +52,6 @@
     </aside>
 
     <main class="admin-page-main">
-    <section id="admin-overview" class="admin-page-hero">
-      <p class="eyebrow">Protected workspace</p>
-      <h1>Administration</h1>
-    </section>
-
-    <section id="adminAccessSection" class="authority-section" aria-live="polite">
-      <div class="authority-card">
-        <h2>Admin Access</h2>
-        <p id="adminAccessMessage">Select an account and enter the password to unlock admin tools.</p>
-        <div id="adminAccessGrid" class="authority-grid admin-access-grid"></div>
-      </div>
-    </section>
-
     <section id="admin-analytics-section" class="admin-analytics-section" aria-hidden="true" hidden>
       <div class="admin-analytics-header">
         <div>
@@ -139,6 +128,7 @@
       </div>
       <p id="admissions-status" class="applied-status" role="status" aria-live="polite">Checking secure admissions access…</p>
       <div id="admissions-auth">
+        <span id="admin-login"></span>
         <form id="admissions-bootstrap-form" class="applied-auth-form" hidden>
           <h3>Initial Super Admin setup</h3>
           <p>Use the one-time setup token configured in Apps Script properties. This setup is available only before an admin account exists.</p>
@@ -233,7 +223,7 @@
           <div class="admin-statement-field">
             <label for="admin-statement-file">Bank statement</label>
             <input id="admin-statement-file" name="statement" type="file" accept=".pdf,.csv,.xls,.xlsx,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-            <small>PDF, CSV, XLS, and XLSX up to 15 MB. Scanned PDFs require OCR and are not supported.</small>
+            <small>PDF, CSV, XLS, and XLSX up to 15 MB. Scanned PDFs require OCR and are not supported. CSV and Excel transaction times are used when available; the PDF parser extracts dates only.</small>
           </div>
         </div>
         <div class="admin-statement-actions">
@@ -250,7 +240,7 @@
         </div>
         <div class="admin-statement-table-wrap">
           <table class="admin-statement-table">
-            <thead><tr><th>Transaction Date</th><th>Value Date</th><th>Description</th><th>Reference / UTR</th><th>Debit</th><th>Credit</th><th>Balance</th><th>Payee Name</th><th>IFSC</th><th>Masked Account Number</th><th>UPI ID</th><th>Mode</th><th>Branch</th></tr></thead>
+            <thead><tr><th>Transaction Date / Time</th><th>Value Date</th><th>Description</th><th>Reference / UTR</th><th>Debit</th><th>Credit</th><th>Balance</th><th>Payee Name</th><th>IFSC</th><th>Masked Account Number</th><th>UPI ID</th><th>Mode</th><th>Branch</th></tr></thead>
             <tbody id="admin-statement-results"></tbody>
           </table>
         </div>
@@ -270,37 +260,15 @@
 
   <footer class="home-footer"><div class="footer-bottom-container"><p>© 2026 PRAYAS ADHYAYAN CHAKRA</p><a href="../index.html">Return to public website</a></div></footer>
 
-  <div id="adminLoginModal" class="authority-modal" role="dialog" aria-modal="true" aria-labelledby="adminLoginModalTitle">
-    <div class="authority-dialog">
-      <h2 id="adminLoginModalTitle">Admin Login</h2>
-      <label for="adminLoginType">Select Login Type</label>
-      <select id="adminLoginType"><option value="">--Select Login--</option><option value="admin">Admin Login</option><option value="department">Department Login</option></select>
-      <div id="adminLoginFields">
-        <p>Select an admin account and enter its password.</p>
-        <div class="admin-account-grid" role="group" aria-label="Admin accounts">
-          <button class="admin-account-option is-selected" type="button" data-admin-account="superadmin">Super Admin</button>
-          <button class="admin-account-option" type="button" data-admin-account="bokakhatadmin">Bokakhat Admin</button>
-          <button class="admin-account-option" type="button" data-admin-account="mohuramukhadmin">Mohuramukh Admin</button>
-          <button class="admin-account-option" type="button" data-admin-account="brahmaputraadmin">Brahmaputra Admin</button>
-        </div>
-        <label for="adminPassword">Password</label>
-        <input id="adminPassword" type="password" autocomplete="current-password">
-        <label class="password-reveal-toggle"><input type="checkbox" data-password-toggle="adminPassword"> Show password</label>
-        <div class="authority-actions"><button id="adminLoginSubmit" class="authority-submit" type="button">Login</button><button id="adminLoginCancel" class="authority-cancel" type="button">Cancel</button></div>
-      </div>
-      <p id="adminLoginMessage" class="authority-message"></p>
-    </div>
-  </div>
-
-  <script src="../assets/js/authority-login.js"></script>
-  <script src="../assets/js/native-forms-api.js"></script>
-  <script src="../assets/js/admissions-admin.js?v=2"></script>
+  <script src="../assets/js/native-forms-api.js?v=secure-session-2"></script>
+  <script src="../assets/js/responsive-site.js"></script>
+  <script src="../assets/js/main-nav.js?v=secure-session-1"></script>
+  <script src="../assets/js/admissions-admin.js?v=secure-session-2"></script>
   <script src="../assets/js/admin-student-details.js"></script>
   <script src="../assets/js/admin-analytics.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="../assets/js/bank-statement-pdf.js?v=statement-pdf-parser-5"></script>
-  <script src="../assets/js/admin-statement-upload.js?v=statement-upload-7"></script>
-  <script src="../assets/js/main-nav.js"></script>
+  <script src="../assets/js/admin-statement-upload.js?v=statement-upload-8"></script>
 </body>
 </html>

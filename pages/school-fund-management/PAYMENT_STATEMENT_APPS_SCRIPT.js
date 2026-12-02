@@ -22,7 +22,7 @@ var TRANSACTIONS_HEADERS = [
   'Transaction Date', 'Value Date', 'Description / Narration', 'UTR / Reference Number',
   'Debit Amount', 'Credit Amount', 'Transaction Type', 'Closing Balance', 'School',
   'Bank Name', 'Source Statement ID', 'Source File', 'Uploaded At', 'Uploaded By',
-  'Transaction Key'
+  'Transaction Key', 'Transaction Time'
 ];
 var STATEMENT_UPLOAD_HEADERS = [
   'Statement ID', 'Upload Date', 'School', 'Bank Name', 'File Name', 'Uploaded By',
@@ -379,6 +379,7 @@ function mapColumns(headers) {
   var normalized = headers.map(normalizeHeader);
   return {
     transactionDate: findColumn(normalized, ['TRANSACTIONDATE', 'DATE', 'TXNDATE', 'POSTINGDATE']),
+    transactionTime: findExactColumn_(normalized, ['TRANSACTIONTIME', 'TXNTIME', 'POSTINGTIME', 'TIME']),
     valueDate: findColumn(normalized, ['VALUEDATE', 'VALUEDT']),
     description: findColumn(normalized, ['DESCRIPTION', 'NARRATION', 'PARTICULARS', 'DETAILS']),
     reference: findColumn(normalized, ['UTR', 'UTRNUMBER', 'REFERENCENUMBER', 'REFERENCENO', 'TRANSACTIONID', 'TRANSACTIONREFERENCE', 'CHEQUENUMBER']),
@@ -400,6 +401,7 @@ function transactionHeaderIndexes_(headers) {
   var normalized = headers.map(normalizeHeader);
   return {
     transactionDate: findColumn(normalized, ['TRANSACTIONDATE', 'DATE', 'TXNDATE', 'POSTINGDATE']),
+    transactionTime: findExactColumn_(normalized, ['TRANSACTIONTIME', 'TXNTIME', 'POSTINGTIME', 'TIME']),
     valueDate: findColumn(normalized, ['VALUEDATE', 'VALUEDT']),
     description: findColumn(normalized, ['DESCRIPTION', 'DESCRIPTIONNARRATION', 'NARRATION', 'PARTICULARS', 'DETAILS']),
     reference: findColumn(normalized, ['UTRREFERENCENUMBER', 'REFERENCENOUTR', 'UTR', 'UTRNUMBER', 'REFERENCENUMBER', 'REFERENCENO', 'TRANSACTIONID', 'TRANSACTIONREFERENCE', 'CHEQUENUMBER']),
@@ -442,7 +444,7 @@ function getTransactionsSheet_() {
     ['school', 'School'], ['bankName', 'Bank Name'],
     ['statementId', 'Source Statement ID'], ['fileName', 'Source File'],
     ['uploadedAt', 'Uploaded At'], ['uploadedBy', 'Uploaded By'],
-    ['transactionKey', 'Transaction Key']
+    ['transactionKey', 'Transaction Key'], ['transactionTime', 'Transaction Time']
   ];
   requiredColumns.forEach(function (item) {
     if (indexes[item[0]] >= 0) return;
@@ -508,6 +510,49 @@ function transactionImportKey_(reference, date, description, amount, type) {
   return pieces.map(normalizeKey).join('|');
 }
 
+function normalizeTransactionTime_(date, time) {
+  var text = String(time || '').trim();
+  if (!text) {
+    var dateText = String(date || '').trim();
+    var serial = Number(dateText);
+    if (/^\d{5}\.\d+$/.test(dateText) && serial >= 20000 && serial <= 80000) {
+      var seconds = Math.round((serial - Math.floor(serial)) * 86400) % 86400;
+      return ('0' + Math.floor(seconds / 3600)).slice(-2) + ':' +
+        ('0' + Math.floor(seconds % 3600 / 60)).slice(-2) + ':' + ('0' + seconds % 60).slice(-2);
+    }
+    var embedded = dateText.match(/[T\s](\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?)(?:\s|$|Z|[+-]\d{2}:?\d{2})/i);
+    text = embedded ? embedded[1].trim() : '';
+  }
+  if (!text) return '';
+  if (/^(?:0(?:\.\d+)?|\.\d+)$/.test(text)) {
+    var totalSeconds = Math.round(Number(text) * 86400) % 86400;
+    return ('0' + Math.floor(totalSeconds / 3600)).slice(-2) + ':' +
+      ('0' + Math.floor(totalSeconds % 3600 / 60)).slice(-2) + ':' + ('0' + totalSeconds % 60).slice(-2);
+  }
+  var match = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?$/i);
+  if (!match) throw new Error('Unsupported transaction time: ' + text);
+  var hour = Number(match[1]);
+  var minute = Number(match[2]);
+  var second = Number(match[3] || 0);
+  var period = String(match[4] || '').toUpperCase();
+  if (minute > 59 || second > 59 || (period ? hour < 1 || hour > 12 : hour > 23)) {
+    throw new Error('Invalid transaction time: ' + text);
+  }
+  if (period) hour = hour % 12 + (period === 'PM' ? 12 : 0);
+  return ('0' + hour).slice(-2) + ':' + ('0' + minute).slice(-2) + ':' + ('0' + second).slice(-2);
+}
+
+function isDuplicateTransaction_(index, key, time) {
+  var existing = index[key];
+  return Boolean(existing && (!time || existing.withoutTime || existing.times[time]));
+}
+
+function indexTransaction_(index, key, time) {
+  if (!index[key]) index[key] = { withoutTime: false, times: {} };
+  if (time) index[key].times[time] = true;
+  else index[key].withoutTime = true;
+}
+
 function transactionRowForSheet_(transaction, columns, context) {
   var row = new Array(columns.headers.length);
   for (var index = 0; index < row.length; index += 1) row[index] = '';
@@ -526,7 +571,8 @@ function transactionRowForSheet_(transaction, columns, context) {
     fileName: context.fileName,
     uploadedAt: context.uploadedAt,
     uploadedBy: context.adminUser,
-    transactionKey: transaction.importKey
+    transactionKey: transaction.importKey,
+    transactionTime: transaction.importTime
   };
   Object.keys(values).forEach(function (key) {
     var column = columns.indexes[key];
@@ -581,12 +627,18 @@ function uploadBankStatement_(payload) {
     if (transactions.sheet.getLastRow() > 1) {
       var existingRows = transactions.sheet.getRange(2, 1, transactions.sheet.getLastRow() - 1, transactions.headers.length).getDisplayValues();
       existingRows.forEach(function (row) {
-        var amount = transactionAmountFromRow_(row, transactions.indexes);
         var type = transactionTypeFromRow_(row, transactions.indexes);
+        var amount = type === 'debit' && transactions.indexes.debit >= 0
+          ? numberValue(row[transactions.indexes.debit])
+          : transactionAmountFromRow_(row, transactions.indexes);
+        if (!amount && type === 'debit' && transactions.indexes.amount >= 0) amount = numberValue(row[transactions.indexes.amount]);
         var reference = transactions.indexes.reference >= 0 ? row[transactions.indexes.reference] : '';
         var date = transactions.indexes.transactionDate >= 0 ? row[transactions.indexes.transactionDate] : '';
+        var time = transactions.indexes.transactionTime >= 0 ? row[transactions.indexes.transactionTime] : '';
         var description = transactions.indexes.description >= 0 ? row[transactions.indexes.description] : '';
-        if (amount > 0 && type) existingKeys[transactionImportKey_(reference, date, description, amount, type)] = true;
+        if (amount > 0 && type) {
+          indexTransaction_(existingKeys, transactionImportKey_(reference, date, description, amount, type), normalizeTransactionTime_(date, time));
+        }
       });
     }
 
@@ -606,12 +658,20 @@ function uploadBankStatement_(payload) {
       }
       var amount = transaction.type === 'credit' ? Number(transaction.values[5]) : Number(transaction.values[4]);
       var importKey = transactionImportKey_(transaction.reference, transaction.values[0], transaction.values[2], amount, transaction.type);
-      if (existingKeys[importKey]) {
+      var time;
+      try {
+        time = normalizeTransactionTime_(transaction.values[0], cell(sourceRow, columns.transactionTime));
+      } catch (error) {
+        errors.push([statementId, index + 2, '', String(error.message || error)]);
+        return;
+      }
+      if (isDuplicateTransaction_(existingKeys, importKey, time)) {
         duplicateCount += 1;
         return;
       }
-      existingKeys[importKey] = true;
-      transaction.importKey = importKey;
+      indexTransaction_(existingKeys, importKey, time);
+      transaction.importKey = importKey + (time ? '|TIME:' + time : '');
+      transaction.importTime = time;
       importedRows.push(transactionRowForSheet_(transaction, transactions, {
         schoolName: school.name,
         bankName: bankName,
@@ -623,7 +683,10 @@ function uploadBankStatement_(payload) {
     });
 
     if (importedRows.length) {
-      transactions.sheet.getRange(transactions.sheet.getLastRow() + 1, 1, importedRows.length, transactions.headers.length)
+      var firstRow = transactions.sheet.getLastRow() + 1;
+      transactions.sheet.getRange(firstRow, transactions.indexes.transactionDate + 1, importedRows.length, 1).setNumberFormat('@');
+      transactions.sheet.getRange(firstRow, transactions.indexes.transactionTime + 1, importedRows.length, 1).setNumberFormat('@');
+      transactions.sheet.getRange(firstRow, 1, importedRows.length, transactions.headers.length)
         .setValues(importedRows);
     }
     if (errors.length) {
@@ -691,6 +754,14 @@ function listStatementErrors_(payload) {
 }
 
 function normalizeHeader(value) { return String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+
+function findExactColumn_(headers, aliases) {
+  for (var i = 0; i < aliases.length; i += 1) {
+    var index = headers.indexOf(aliases[i]);
+    if (index >= 0) return index;
+  }
+  return -1;
+}
 
 function findColumn(headers, aliases) {
   for (var i = 0; i < aliases.length; i += 1) {
@@ -762,10 +833,24 @@ function handleNativeAction_(payload) {
       return bootstrapAdmissionAdmin_(payload);
     case 'adminLogin':
       return loginAdmissionAdmin_(payload);
+    case 'adminSession':
+      return { ok: true, user: admissionAdminForToken_(payload.token) };
     case 'adminLogout':
       return logoutAdmissionAdmin_(payload);
     case 'createSchoolAdmin':
       return createSchoolAdmin_(payload);
+    case 'chitrakalaFees':
+      return chitrakalaFees_();
+    case 'chitrakalaSubmitAdmission':
+      return chitrakalaSubmitAdmission_(payload);
+    case 'chitrakalaStudentDashboard':
+      return chitrakalaStudentDashboard_(payload);
+    case 'chitrakalaSubmitPayment':
+      return chitrakalaSubmitPayment_(payload);
+    case 'chitrakalaAdminRecords':
+      return chitrakalaAdminRecords_(payload);
+    case 'chitrakalaReview':
+      return chitrakalaReview_(payload);
     case 'listApplications':
       return listAdmissionApplications_(payload);
     case 'listStatementUploads':
@@ -983,6 +1068,7 @@ function readUpiIds_() {
 }
 
 function createNativePaymentIntent_(payload) {
+  if (String(payload.source || '').trim().toLowerCase().replace(/^school-/, '') === 'chitrakala') throw new Error('Chitrakala accepts cash only.');
   var method = String(payload.paymentMethod || '').trim();
   if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(method) < 0) {
     throw new Error('Choose Google Pay, PhonePe, or Paytm for a UPI payment.');
@@ -1356,6 +1442,9 @@ function submitAdmissionApplication_(payload) {
 }
 
 function submitWebsiteRequest_(payload) {
+  if (String(payload.source || '').trim().toLowerCase().replace(/^school-/, '') === 'chitrakala') {
+    throw new Error('Use the Chitrakala cash admission or student payment form.');
+  }
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -2016,7 +2105,7 @@ function createSchoolAdmin_(payload) {
   var school = String(payload.school || '').trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,64}$/.test(username)) throw new Error('Use 3–64 letters, numbers, dots, underscores, or hyphens for the username.');
   if (password.length < 12) throw new Error('Admin passwords must be at least 12 characters.');
-  if (!SCHOOL_FEE_SOURCES[school]) throw new Error('Choose a valid school for this admin.');
+  if (!SCHOOL_FEE_SOURCES[school] && school !== 'chitrakala') throw new Error('Choose a valid institution for this admin.');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -2029,7 +2118,7 @@ function createSchoolAdmin_(payload) {
     users.push({
       username: username,
       displayName: requiredText_(payload.displayName || username, 'Display name', 80),
-      role: 'school-admin',
+      role: school === 'chitrakala' ? 'chitrakala-admin' : 'school-admin',
       school: school,
       salt: salt,
       passwordHash: admissionPasswordHash_(password, salt)
@@ -2040,6 +2129,263 @@ function createSchoolAdmin_(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+var CHITRAKALA_WORKBOOK_PROPERTY = 'PRAYAS_CHITRAKALA_SPREADSHEET_ID';
+var CHITRAKALA_APPLICATION_HEADERS = ['Application ID', 'Submission ID', 'Submitted At', 'Name', 'Phone', 'Class', 'Amount', 'Status', 'Reviewed By', 'Reviewed At'];
+var CHITRAKALA_STUDENT_HEADERS = ['Student ID', 'Roll Number', 'Name', 'Phone', 'Class', 'Admission Date', 'Application ID', 'Submission ID'];
+var CHITRAKALA_PAYMENT_HEADERS = ['Payment ID', 'Submission ID', 'Student ID', 'Roll Number', 'Class', 'Fee Type', 'Period', 'Amount', 'Submitted At', 'Status', 'Reviewed By', 'Reviewed At'];
+var CHITRAKALA_VERIFIED_HEADERS = ['Payment ID', 'Student ID', 'Roll Number', 'Class', 'Fee Type', 'Period', 'Amount', 'Paid At', 'Approved By'];
+
+function chitrakalaWorkbook_() {
+  var id = PropertiesService.getScriptProperties().getProperty(CHITRAKALA_WORKBOOK_PROPERTY);
+  if (!id || !/^[A-Za-z0-9_-]{20,}$/.test(id)) throw new Error('Chitrakala workbook is not configured in Apps Script properties.');
+  return SpreadsheetApp.openById(id);
+}
+
+function chitrakalaSheet_(name, headers) {
+  var book = chitrakalaWorkbook_();
+  var sheet = book.getSheetByName(name);
+  if (!sheet) sheet = book.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+  } else {
+    var actual = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+    if (headers.some(function (header, i) { return String(actual[i] || '').trim() !== header; })) {
+      throw new Error('The Chitrakala ' + name + ' sheet has unexpected headers; correct them before continuing.');
+    }
+  }
+  return sheet;
+}
+
+function chitrakalaRows_(sheet) {
+  return sheet.getLastRow() < 2 ? [] : sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getDisplayValues();
+}
+
+function chitrakalaFees_() {
+  var sheet = chitrakalaWorkbook_().getSheetByName('FEE STRUCTURE');
+  if (!sheet || sheet.getLastRow() < 2) throw new Error('Add classes and fees to the Chitrakala FEE STRUCTURE sheet.');
+  var rows = sheet.getDataRange().getDisplayValues();
+  var indexes = {};
+  rows[0].forEach(function (value, i) { indexes[admissionHeaderKey_(value)] = i; });
+  if (indexes.CLASS == null || indexes.MONTHLYFEE == null || indexes.ADMISSIONFEE == null) {
+    throw new Error('FEE STRUCTURE must have CLASS, MONTHLY FEE, and ADMISSION FEE columns.');
+  }
+  var seen = {};
+  var classes = rows.slice(1).filter(function (row) { return String(row[indexes.CLASS] || '').trim(); }).map(function (row) {
+    var name = String(row[indexes.CLASS]).trim();
+    var key = name.toLowerCase();
+    if (seen[key]) throw new Error('FEE STRUCTURE contains duplicate class names.');
+    seen[key] = true;
+    return {
+      className: name,
+      monthlyFee: feeNumber_(row[indexes.MONTHLYFEE]),
+      admissionFee: feeNumber_(row[indexes.ADMISSIONFEE]),
+      yearlyFee: indexes.YEARLYFEE == null ? feeNumber_(row[indexes.ADMISSIONFEE]) : feeNumber_(row[indexes.YEARLYFEE])
+    };
+  });
+  if (!classes.length) throw new Error('FEE STRUCTURE has no classes.');
+  return { ok: true, sourceName: 'Bokakhat Chitrakala Bidyalay', classes: classes };
+}
+
+function chitrakalaFee_(className, feeType) {
+  var selected = chitrakalaFees_().classes.find(function (item) { return item.className.toLowerCase() === String(className || '').trim().toLowerCase(); });
+  if (!selected) throw new Error('Choose a class from the current fee structure.');
+  var amount = feeType === 'admission' ? selected.admissionFee : feeType === 'monthly' ? selected.monthlyFee : feeType === 'yearly' ? selected.yearlyFee : null;
+  if (amount == null || amount <= 0) throw new Error('A valid fee is not configured for this class and fee type.');
+  return { className: selected.className, amount: amount };
+}
+
+function chitrakalaAdmin_(token) {
+  var admin = admissionAdminForToken_(token);
+  if (admin.role !== 'superadmin' && admin.role !== 'chitrakala-admin') throw new Error('Only Chitrakala admins can manage these records.');
+  return admin;
+}
+
+function chitrakalaId_(prefix) {
+  return prefix + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+}
+
+function chitrakalaSubmission_(payload) {
+  var id = requiredText_(payload.submissionId, 'Submission ID', 80);
+  if (!/^[A-Za-z0-9-]{20,80}$/.test(id)) throw new Error('Reload the form and try again.');
+  return id;
+}
+
+function chitrakalaStudent_(roll, className) {
+  var normalizedRoll = requiredText_(roll, 'Roll number', 32).toUpperCase();
+  var normalizedClass = requiredText_(className, 'Class', 80).toLowerCase();
+  var sheet = chitrakalaSheet_('STUDENTS', CHITRAKALA_STUDENT_HEADERS);
+  var matches = chitrakalaRows_(sheet).filter(function (row) {
+    return String(row[1]).trim().toUpperCase() === normalizedRoll && String(row[4]).trim().toLowerCase() === normalizedClass;
+  });
+  if (matches.length > 1) throw new Error('Duplicate student records found. Contact the Chitrakala administrator.');
+  if (!matches.length) throw new Error('Student not found. Check the class and roll number.');
+  return matches[0];
+}
+
+function chitrakalaSubmitAdmission_(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var submission = chitrakalaSubmission_(payload);
+    var applications = chitrakalaSheet_('APPLIED STUDENT', CHITRAKALA_APPLICATION_HEADERS);
+    var students = chitrakalaSheet_('STUDENTS', CHITRAKALA_STUDENT_HEADERS);
+    var existing = chitrakalaRows_(applications).find(function (row) { return row[1] === submission; });
+    if (existing) return { ok: true, applicationId: existing[0], status: existing[7], duplicate: true };
+    var enrolled = chitrakalaRows_(students).find(function (row) { return row[7] === submission; });
+    if (enrolled) return { ok: true, applicationId: enrolled[6], status: 'APPROVED', duplicate: true };
+    var name = requiredText_(payload.fullName, 'Name', 120);
+    var phone = requiredText_(payload.phone, 'Phone number', 16).replace(/[\s()-]/g, '');
+    if (!/^(?:\+91)?[6-9]\d{9}$/.test(phone)) throw new Error('Enter a valid Indian phone number.');
+    var fee = chitrakalaFee_(payload.className, 'admission');
+    var id = chitrakalaId_('CH-A-');
+    applications.appendRow([id, submission, getTimestamp(), safeSheetText_(name), safeSheetText_(phone), safeSheetText_(fee.className), fee.amount, 'PENDING CASH', '', '']);
+    return { ok: true, applicationId: id, status: 'PENDING CASH' };
+  } finally { lock.releaseLock(); }
+}
+
+function chitrakalaStudentDashboard_(payload) {
+  var student = chitrakalaStudent_(payload.rollNumber, payload.className);
+  var verifiedRows = chitrakalaRows_(chitrakalaSheet_('VERIFIED PAYMENTS', CHITRAKALA_VERIFIED_HEADERS))
+    .filter(function (row) { return row[1] === student[0]; });
+  var history = verifiedRows
+    .map(function (row) { return { feeType: row[4], period: row[5], amount: row[6], paidAt: row[7], receipt: row[0] }; }).reverse();
+  var pending = chitrakalaRows_(chitrakalaSheet_('PAYMENTS', CHITRAKALA_PAYMENT_HEADERS))
+    .filter(function (row) { return row[2] === student[0] && row[9] === 'PENDING CASH'; })
+    .map(function (row) { return { feeType: row[5], period: row[6] }; });
+  var admission = yearMonth_(student[5]);
+  if (!admission || admission.year < 2000) throw new Error('Student admission date is invalid. Contact the administrator.');
+  var fee = chitrakalaFees_().classes.find(function (item) { return item.className.toLowerCase() === student[4].toLowerCase(); });
+  if (!fee) throw new Error('The student class is not in the fee structure.');
+  var start = currentSchoolYearStart_();
+  var nowYear = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
+  var nowMonth = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
+  var dues = [];
+  function addDue(type, period, amount, upcoming) {
+    if (amount == null || amount <= 0) return;
+    var paid = verifiedRows.some(function (row) {
+      return row[5] === period && (row[4] === type || (type === 'yearly' && row[4] === 'admission' && Number(row[6]) === amount));
+    });
+    var waiting = pending.some(function (row) { return row.feeType === type && row.period === period; });
+    dues.push({ feeType: type, period: period, amount: amount, status: paid ? 'PAID' : waiting ? 'PENDING CASH' : upcoming ? 'UPCOMING' : 'DUE' });
+  }
+  for (var n = admission.year * 12 + admission.month; n <= (start + 1) * 12 + 11; n += 1) {
+    var year = Math.floor((n - 1) / 12);
+    var month = (n - 1) % 12 + 1;
+    addDue('monthly', monthPeriod_(year, month), fee.monthlyFee, n > nowYear * 12 + nowMonth);
+  }
+  var firstYear = admission.year - (admission.month < 12 ? 1 : 0);
+  for (var y = firstYear; y <= start; y += 1) addDue('yearly', y + '-' + (y + 1), fee.yearlyFee, false);
+  var outstanding = dues.filter(function (due) { return due.status === 'DUE' || due.status === 'PENDING CASH'; })
+    .reduce(function (sum, due) { return sum + due.amount; }, 0);
+  return { ok: true, student: { name: student[2], rollNumber: student[1], className: student[4] }, history: history, pending: pending, dues: dues, outstanding: Math.round(outstanding * 100) / 100 };
+}
+
+function chitrakalaSubmitPayment_(payload) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var submission = chitrakalaSubmission_(payload);
+    var payments = chitrakalaSheet_('PAYMENTS', CHITRAKALA_PAYMENT_HEADERS);
+    var records = chitrakalaRows_(payments);
+    var existing = records.find(function (row) { return row[1] === submission; });
+    if (existing) return { ok: true, paymentId: existing[0], status: existing[9], duplicate: true };
+    var student = chitrakalaStudent_(payload.rollNumber, payload.className);
+    var type = String(payload.feeType || '').trim().toLowerCase();
+    if (type !== 'monthly' && type !== 'yearly') throw new Error('Choose a monthly or yearly fee.');
+    var period = requiredText_(payload.period, 'Fee period', 16);
+    var start = currentSchoolYearStart_();
+    var admission = yearMonth_(student[5]);
+    if (!admission || admission.year < 2000) throw new Error('Student admission date is invalid.');
+    var admissionYear = admission.year - (admission.month < 12 ? 1 : 0);
+    if (type === 'yearly') {
+      var yearMatch = period.match(/^(\d{4})-(\d{4})$/);
+      if (!yearMatch || Number(yearMatch[2]) !== Number(yearMatch[1]) + 1 || Number(yearMatch[1]) < admissionYear || Number(yearMatch[1]) > start) throw new Error('Select an eligible school year.');
+    }
+    if (type === 'monthly') {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new Error('Select a valid fee month.');
+      var first = admission.year * 12 + admission.month;
+      var number = Number(period.slice(0, 4)) * 12 + Number(period.slice(5));
+      if (number < first || number > (start + 1) * 12 + 11) throw new Error('Select an eligible fee month.');
+    }
+    var fee = chitrakalaFee_(student[4], type);
+    if (records.some(function (row) { return row[2] === student[0] && row[5] === type && row[6] === period && row[9] !== 'DECLINED'; }) ||
+        chitrakalaRows_(chitrakalaSheet_('VERIFIED PAYMENTS', CHITRAKALA_VERIFIED_HEADERS)).some(function (row) {
+          return row[1] === student[0] && row[5] === period &&
+            (row[4] === type || (type === 'yearly' && row[4] === 'admission' && Number(row[6]) === fee.amount));
+        })) throw new Error('A payment is already pending or approved for this fee period.');
+    var id = chitrakalaId_('CH-P-');
+    payments.appendRow([id, submission, student[0], student[1], safeSheetText_(student[4]), type, period, fee.amount, getTimestamp(), 'PENDING CASH', '', '']);
+    return { ok: true, paymentId: id, status: 'PENDING CASH' };
+  } finally { lock.releaseLock(); }
+}
+
+function chitrakalaAdminRecords_(payload) {
+  chitrakalaAdmin_(payload.token);
+  return {
+    ok: true,
+    applications: chitrakalaRows_(chitrakalaSheet_('APPLIED STUDENT', CHITRAKALA_APPLICATION_HEADERS)),
+    payments: chitrakalaRows_(chitrakalaSheet_('PAYMENTS', CHITRAKALA_PAYMENT_HEADERS)),
+    students: chitrakalaRows_(chitrakalaSheet_('STUDENTS', CHITRAKALA_STUDENT_HEADERS))
+  };
+}
+
+function chitrakalaReview_(payload) {
+  var admin = chitrakalaAdmin_(payload.token);
+  var kind = String(payload.kind || '');
+  var decision = String(payload.decision || '');
+  if (['admission', 'payment'].indexOf(kind) < 0 || ['approve', 'decline'].indexOf(decision) < 0) throw new Error('Choose a valid review action.');
+  var id = requiredText_(payload.id, 'Record ID', 80);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = kind === 'admission' ? chitrakalaSheet_('APPLIED STUDENT', CHITRAKALA_APPLICATION_HEADERS) : chitrakalaSheet_('PAYMENTS', CHITRAKALA_PAYMENT_HEADERS);
+    var students = chitrakalaSheet_('STUDENTS', CHITRAKALA_STUDENT_HEADERS);
+    var verified = chitrakalaSheet_('VERIFIED PAYMENTS', CHITRAKALA_VERIFIED_HEADERS);
+    var rowNumber = findCellRow_(sheet, 1, id);
+    if (!rowNumber) {
+      if (kind === 'admission' && decision === 'approve' && findCellRow_(students, 7, id) && findCellRow_(verified, 1, id)) return { ok: true, duplicate: true };
+      throw new Error('The record was not found or was already processed.');
+    }
+    var row = sheet.getRange(rowNumber, 1, 1, kind === 'admission' ? CHITRAKALA_APPLICATION_HEADERS.length : CHITRAKALA_PAYMENT_HEADERS.length).getDisplayValues()[0];
+    var statusIndex = kind === 'admission' ? 7 : 9;
+    if ((decision === 'approve' && row[statusIndex] === 'APPROVED') || (decision === 'decline' && row[statusIndex] === 'DECLINED')) {
+      return { ok: true, duplicate: true };
+    }
+    if (row[statusIndex] !== 'PENDING CASH') throw new Error('This record has already been reviewed.');
+    var studentRow = kind === 'admission' ? findCellRow_(students, 7, id) : findCellRow_(students, 1, row[2]);
+    if (decision === 'decline') {
+      if (kind === 'admission' && studentRow) throw new Error('Approval was started; retry approval to finish it.');
+      if (findCellRow_(verified, 1, id)) throw new Error('Payment approval was started; retry approval to finish it.');
+      sheet.getRange(rowNumber, statusIndex + 1, 1, 3).setValues([['DECLINED', safeSheetText_(admin.username), getTimestamp()]]);
+      return { ok: true };
+    }
+    var student;
+    if (kind === 'admission') {
+      if (!studentRow) {
+        var maxRoll = 0;
+        chitrakalaRows_(students).forEach(function (item) {
+          if (item[4].toLowerCase() === row[5].toLowerCase() && /^\d+$/.test(item[1])) maxRoll = Math.max(maxRoll, Number(item[1]));
+        });
+        students.appendRow([chitrakalaId_('CH-S-'), String(maxRoll + 1), safeSheetText_(row[3]), safeSheetText_(row[4]), safeSheetText_(row[5]), row[2], row[0], row[1]]);
+        studentRow = findCellRow_(students, 7, id);
+      }
+      student = students.getRange(studentRow, 1, 1, CHITRAKALA_STUDENT_HEADERS.length).getDisplayValues()[0];
+    } else {
+      if (!studentRow) throw new Error('The student record is missing.');
+      student = students.getRange(studentRow, 1, 1, CHITRAKALA_STUDENT_HEADERS.length).getDisplayValues()[0];
+    }
+    if (!findCellRow_(verified, 1, id)) {
+      var admissionDate = yearMonth_(row[2]);
+      var start = kind === 'admission' && admissionDate ? admissionDate.year - (admissionDate.month < 12 ? 1 : 0) : currentSchoolYearStart_();
+      verified.appendRow([id, student[0], safeSheetText_(student[1]), safeSheetText_(student[4]), kind === 'admission' ? 'admission' : row[5], kind === 'admission' ? start + '-' + (start + 1) : row[6], Number(kind === 'admission' ? row[6] : row[7]), getTimestamp(), safeSheetText_(admin.username)]);
+    }
+    if (kind === 'admission') sheet.deleteRow(rowNumber);
+    else sheet.getRange(rowNumber, 10, 1, 3).setValues([['APPROVED', safeSheetText_(admin.username), getTimestamp()]]);
+    return { ok: true, rollNumber: student[1], className: student[4] };
+  } finally { lock.releaseLock(); }
 }
 
 function listAdmissionApplications_(payload) {
