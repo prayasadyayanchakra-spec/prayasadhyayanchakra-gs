@@ -1325,7 +1325,7 @@ section p {
         line-height: 1.2 !important;
         white-space: nowrap;
     }
-    .school-page .admission-amount-display { align-self: center; font-size: .7rem !important; }
+    .school-page .admission-amount-display { align-self: center; font-size: 1rem !important; }
     .admission-school-icons {
         width: 100%;
         flex-wrap: nowrap;
@@ -4141,7 +4141,7 @@ body.school-page[data-school-theme] .admission-hero h2 { color: #fff !important;
 }
 .school-page .admission-button { display: inline-flex; align-items: center; margin-top: .45rem; border: 0 !important; background: #fff !important; color: var(--portal-deep) !important; box-shadow: 0 10px 22px rgba(0,0,0,.16); }
 .school-page .admission-button[data-selection-required="true"] { opacity: .58; cursor: pointer; box-shadow: none !important; transform: none !important; }
-.school-page .admission-amount-display { margin-top: .35rem; color: #fff !important; font-size: .8rem; font-weight: 700; }
+.school-page .admission-amount-display { margin-top: .35rem; color: #fff !important; font-size: 1rem; font-weight: 700; }
 
 .school-page .notification,
 .school-page .image-slideshow-section,
@@ -4224,21 +4224,20 @@ body.school-page[data-school-theme] .admission-hero h2 { color: #fff !important;
     .school-page .admission-hero h2 { max-width: none; font-size: clamp(1.8rem, 8vw, 2.6rem) !important; line-height: 1.08 !important; }
     .school-page .admission-hero p:not(.admission-eyebrow) { max-width: none; font-size: .85rem !important; line-height: 1.45 !important; text-align: center !important; }
     .school-page .admission-eyebrow { font-size: .58rem !important; }
-    .school-page .admission-amount-display { font-size: .62rem !important; }
+    .school-page .admission-amount-display { font-size: 1rem !important; }
 }
 
 @media (max-width: 520px) {
-    /* The real heading already contains the brand name; do not duplicate it with a pseudo-element. */
     .school-page .nav-logo-section .logo {
         max-width: 170px;
         font-size: clamp(.9rem, 4.8vw, 1.1rem) !important;
         line-height: 1.05;
     }
+}
 
-    .school-page .nav-logo-section .logo::before {
-        content: none !important;
-        display: none !important;
-    }
+.school-page .nav-logo-section .logo::before {
+    content: none !important;
+    display: none !important;
 }
 
 @media (min-width: 821px) {
@@ -4803,14 +4802,14 @@ body.school-page > header {
     display: flex !important;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: clamp(1.25rem, 3vh, 2rem);
+    justify-content: flex-start;
+    gap: clamp(.9rem, 2vh, 1.4rem);
     position: relative;
     width: 100vw !important;
     max-width: 100vw !important;
-    min-height: calc(100vh - 82px) !important;
+    min-height: auto !important;
     margin: 0 0 0 calc(50% - 50vw) !important;
-    padding: clamp(1.5rem, 5vw, 4.5rem) !important;
+    padding: clamp(1.25rem, 3vw, 2rem) !important;
     border: 0 !important;
     border-radius: 0 !important;
     background: linear-gradient(135deg, var(--portal-soft), var(--portal-card) 55%, var(--portal-soft)) !important;
@@ -4870,7 +4869,7 @@ body.school-page #fee .fee-payment {
 
 @media (max-width: 767px) {
     .school-page #fee {
-        min-height: calc(100vh - 158px) !important;
+        min-height: auto !important;
         scroll-margin-top: 0 !important;
     }
 }

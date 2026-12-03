@@ -65,11 +65,14 @@
       });
       tr.insertCell().appendChild(button);
     });
-    if (!response.orders.length) empty(orders, 10);
+    if (!response.orders.length) empty(orders, prefix === 'book-rally' ? 12 : 10);
     response.orders.slice().reverse().forEach((order) => {
-      const tr = row(orders, [order[0], order[1], order[3], `${order[5]} (${order[4]})`, order[6], order[9], order[10], order[12], order[18]]);
+      const values = [order[0], order[1], order[3], `${order[5]} (${order[4]})`, order[6], order[9], order[10], order[12], order[18]];
+      if (prefix === 'book-rally') values.splice(8, 0, order[13], order[17]);
+      const tr = row(orders, values);
       const cell = tr.insertCell();
-      const actions = order[18] === 'SUBMITTED' ? ['IN PROGRESS', 'CANCELLED'] :
+      const canStart = prefix !== 'book-rally' || !order[14] || order[17] === 'VERIFIED / PAID';
+      const actions = order[18] === 'SUBMITTED' ? (canStart ? ['IN PROGRESS', 'CANCELLED'] : ['CANCELLED']) :
         order[18] === 'IN PROGRESS' ? ['FULFILLED', 'CANCELLED'] : [];
       if (!actions.length) cell.textContent = '—';
       actions.forEach((next) => {
@@ -129,11 +132,14 @@
     button.disabled = true;
     message('Saving...');
     try {
-      await window.PACNativeForms.request(action, { ...payload, token: currentToken });
+      const result = await window.PACNativeForms.request(action, { ...payload, token: currentToken });
       if (token !== currentToken) return;
       form.reset();
       if (form === ledgerForm) submissionId = '';
-      if (await load()) message('Saved.');
+      const successMessage = prefix === 'book-rally' && form === bookForm
+        ? `Book saved. Book ID: ${result.bookId}.`
+        : 'Saved.';
+      if (await load()) message(successMessage);
     } catch (error) {
       if (token === currentToken) message(error.message, true);
     } finally {

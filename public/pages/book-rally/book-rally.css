@@ -171,6 +171,20 @@ body {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
+.admin-catalogue-note,
+.admin-catalogue-status {
+  color: #666;
+  font-size: 14px;
+  margin: 0 auto 18px;
+  max-width: 760px;
+  text-align: center;
+}
+
+.admin-catalogue-status {
+  color: #8f0000;
+  font-weight: 600;
+}
+
 .balances-subsection {
   background: white;
   border: 1px solid rgba(143, 0, 0, 0.16);
@@ -597,6 +611,12 @@ body {
   background: #ffffff;
   color: #8f0000;
   border: 1px solid rgba(143, 0, 0, 0.25);
+}
+
+.item-order-unavailable {
+  color: #666;
+  font-size: 12px;
+  text-align: center;
 }
 
 .item-btn-order:hover,

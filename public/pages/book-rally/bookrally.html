@@ -26,6 +26,8 @@
     <div class="items-container">
       <h1 class="items-section-title">Book Rally</h1>
       <p class="items-section-subtitle">Browse Our Collection of Books</p>
+      <p class="admin-catalogue-note">Books saved in the Book Rally admin catalogue appear first and can be ordered online. Other published listings are shown for reference.</p>
+      <p id="admin-catalogue-status" class="admin-catalogue-status" role="status" aria-live="polite" hidden></p>
 
       <div id="publication-party-balances" class="balances-subsection" aria-labelledby="balances-title" hidden>
         <div class="balances-header">
@@ -128,7 +130,8 @@
     </div>
   </footer>
 
-  <script src="book-rally.js"></script>
+  <script src="../../assets/js/native-forms-api.js?v=deployment-v8"></script>
+  <script src="book-rally.js?v=admin-catalogue-v8"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
 </body>

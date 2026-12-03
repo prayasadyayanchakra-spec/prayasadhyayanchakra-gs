@@ -1,10 +1,5 @@
 (function () {
   const DRAFT_KEY = "prayasStudentFeePaymentDraftV1";
-  const SCHOOL_QR_IMAGES = {
-    bokakhat: "bokakhatjatiyabidyalayaupiqrcode.jpeg",
-    brahmaputra: "bhahmaputrajatiyabidyalayaupiqrcode.jpeg",
-    mohuramukh: "mohuramukhjatiyabidyalayaupiqrcode.jpeg"
-  };
   const lookupForm = document.getElementById("student-lookup-form");
   const status = document.getElementById("student-fee-status");
   const dashboard = document.getElementById("student-fee-dashboard");
@@ -99,6 +94,12 @@
     top.append(details, badge);
     article.appendChild(top);
 
+    if (due.feeType === "monthly" && Number.isFinite(due.baseFee) && Number.isFinite(due.lateFine)) {
+      const breakdown = document.createElement("small");
+      breakdown.textContent = "Monthly fee " + money(due.baseFee) + " + late fine " + money(due.lateFine) +
+        " (" + due.lateDays + " days)";
+      article.appendChild(breakdown);
+    }
     if (due.matchingStatus && due.matchingStatus !== "NOT APPLICABLE" &&
         due.status.indexOf("PENDING") >= 0 && due.status.indexOf("CASH") !== 0) {
       const match = document.createElement("small");
@@ -256,7 +257,7 @@
   function configureSchoolQr(student) {
     const image = document.getElementById("school-qr-image");
     const error = document.getElementById("school-qr-error");
-    const filename = SCHOOL_QR_IMAGES[student.schoolKey];
+    const filename = window.PACSchoolPaymentQr[student.schoolKey];
     qrAvailable = false;
     image.hidden = true;
     image.removeAttribute("src");
@@ -293,6 +294,12 @@
     document.getElementById("payment-dialog-title").textContent =
       (due.feeType === "yearly" ? "Yearly" : "Monthly") + " fee · " + due.period;
     document.getElementById("payment-amount").textContent = money(due.amount);
+    const fineNote = document.getElementById("payment-fine-note");
+    fineNote.hidden = due.feeType !== "monthly";
+    fineNote.textContent = due.feeType === "monthly"
+      ? "Late fine: ₹5 per day from the following month. For UPI, the bank transaction date determines the amount; the statement must be imported before submitting the UTR."
+      : "";
+    document.getElementById("refresh-fee-intent").hidden = true;
     paymentForm.reset();
     configureSchoolQr(currentStudent);
     document.getElementById("utr-field").hidden = false;
@@ -348,6 +355,8 @@
     document.getElementById("fee-payment-utr").required = isUpi && Boolean(activePayment.paymentReference);
     document.getElementById("existing-utr-actions").hidden = method === "Cash" || (Boolean(activePayment.paymentReference) && method !== "UPI");
     document.getElementById("submit-existing-utr").disabled = busy;
+    document.getElementById("refresh-fee-intent").hidden = !activePayment.paymentReference || method === "Cash";
+    document.getElementById("refresh-fee-intent").disabled = busy;
     button.hidden = method === "UPI";
     button.disabled = !method || busy || ((activePayment.qrPaymentClaimed || activePayment.alreadyPaid) && !activePayment.paymentReference);
     button.textContent = !method
@@ -378,17 +387,19 @@
       period: activePayment.period,
       paymentMethod: activePayment.paymentMethod
     });
-    if (!openApp && Number(result.amount) !== Number(activePayment.amount)) {
+    if (!openApp && activePayment.feeType !== "monthly" && Number(result.amount) !== Number(activePayment.amount)) {
       throw new Error("The fee amount has changed. Contact the school before submitting this payment.");
     }
     activePayment.paymentReference = result.paymentReference;
-    activePayment.amount = Number(result.amount);
-    document.getElementById("payment-amount").textContent = money(result.amount);
+    if (openApp) {
+      activePayment.amount = Number(result.amount);
+      document.getElementById("payment-amount").textContent = money(result.amount);
+    }
     document.getElementById("upi-payment-note").hidden = false;
     document.getElementById("utr-field").hidden = false;
     document.getElementById("fee-payment-utr").required = true;
     document.getElementById("fee-payment-submit").textContent = "Submit UTR for verification";
-    setDialogStatus("Enter the UTR. Payment is not confirmed until the bank transaction is matched and approved.", "success");
+    setDialogStatus("Enter the UTR. Payment remains pending until matched and approved; monthly UPI fees use the bank payment date.", "success");
     saveDraft();
     updateQrControls();
     if (openApp) window.location.href = buildPaymentUrl(result);
@@ -406,6 +417,22 @@
       await createPaymentIntent(false);
     } catch (error) {
       setDialogStatus((error.message || "Unable to prepare QR payment verification.") + " Do not pay again; contact the school if the issue persists.", "error");
+    } finally {
+      busy = false;
+      paymentForm.querySelector(".payment-methods").disabled = false;
+      updateMethod(activePayment.paymentMethod);
+    }
+  }
+
+  async function refreshFeeIntent() {
+    if (!activePayment || busy || !activePayment.paymentReference) return;
+    busy = true;
+    paymentForm.querySelector(".payment-methods").disabled = true;
+    updateMethod(activePayment.paymentMethod);
+    try {
+      await createPaymentIntent(false);
+    } catch (error) {
+      setDialogStatus((error.message || "Unable to refresh the payment request.") + " Do not pay again; contact the school if the issue persists.", "error");
     } finally {
       busy = false;
       paymentForm.querySelector(".payment-methods").disabled = false;
@@ -468,8 +495,7 @@
       } finally {
         busy = false;
         paymentForm.querySelector(".payment-methods").disabled = false;
-        document.getElementById("fee-payment-submit").disabled = false;
-        updateQrControls();
+        updateMethod(method);
       }
       return;
     }
@@ -523,6 +549,11 @@
     document.getElementById("payment-dialog-title").textContent =
       (draft.feeType === "yearly" ? "Yearly" : "Monthly") + " fee · " + draft.period;
     document.getElementById("payment-amount").textContent = money(draft.amount);
+    const fineNote = document.getElementById("payment-fine-note");
+    fineNote.hidden = draft.feeType !== "monthly";
+    fineNote.textContent = draft.feeType === "monthly"
+      ? "Late fine: ₹5 per day from the following month. For UPI, the bank transaction date determines the amount; the statement must be imported before submitting the UTR."
+      : "";
     paymentDialog.showModal();
     const selected = Array.from(paymentForm.elements.paymentMethod).find((radio) => radio.value === draft.paymentMethod);
     if (selected) selected.checked = true;
@@ -582,6 +613,7 @@
     loadAvailableClasses(event.target.value);
   });
   paymentForm.addEventListener("submit", submitPayment);
+  document.getElementById("refresh-fee-intent").addEventListener("click", refreshFeeIntent);
   document.getElementById("submit-existing-utr").addEventListener("click", (event) => submitPayment(event, true));
   document.getElementById("school-qr-paid").addEventListener("click", continueQrPayment);
   document.getElementById("school-qr-image").addEventListener("load", (event) => {

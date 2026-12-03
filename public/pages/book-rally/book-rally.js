@@ -220,6 +220,9 @@ const BookRallyManager = {
     orderUrl.searchParams.set('itemId', bookId);
     orderUrl.searchParams.set('itemName', bookName);
     const orderLink = orderUrl.toString();
+    const orderAction = item.adminManaged
+      ? `<a href="${this.escapeHTML(orderLink)}" class="item-btn-order">Order Now</a>`
+      : '<span class="item-order-unavailable">Add this book to the admin catalogue to order online</span>';
 
     const card = document.createElement('div');
     card.className = 'item-card';
@@ -264,7 +267,7 @@ const BookRallyManager = {
 
         <div class="item-actions">
           ${pdfLink ? `<a href="${this.escapeHTML(pdfLink)}" target="_blank" rel="noopener" class="item-btn-pdf">View PDF</a>` : ''}
-          <a href="${this.escapeHTML(orderLink)}" class="item-btn-order">Order Now</a>
+          ${orderAction}
         </div>
       </div>
     `;
@@ -294,6 +297,20 @@ const BookRallyManager = {
 
     // Display initial set of items
     this.displayPageItems(items, containerId);
+  },
+
+  mergeCatalogueItems: function(publishedItems, adminItems) {
+    const managedItems = (adminItems || []).map(item => ({ ...item, adminManaged: true }));
+    const managedIds = new Set(managedItems
+      .map(item => this.getField(item, ['Book ID', 'BOOK ID', 'ITEM ID', 'ID']).toLowerCase())
+      .filter(Boolean));
+    const published = (publishedItems || [])
+      .filter(item => {
+        const id = this.getField(item, ['Book ID', 'BOOK ID', 'ITEM ID', 'ID']).toLowerCase();
+        return !id || !managedIds.has(id);
+      })
+      .map(item => ({ ...item, adminManaged: false }));
+    return managedItems.concat(published);
   },
 
   /**
@@ -423,6 +440,8 @@ const BookRallyManager = {
       const itemsLoading = document.getElementById('items-loading');
       const itemsError = document.getElementById('items-error');
       const itemsGrid = document.getElementById('items-grid');
+      const catalogueStatus = document.getElementById('admin-catalogue-status');
+      let adminItems = [];
 
       if (balancesData) {
         this.renderPublicationBalances(balancesData);
@@ -430,10 +449,25 @@ const BookRallyManager = {
         this.showBalanceError();
       }
 
-      if (itemsData) {
+      try {
+        const catalogue = await window.PACNativeForms.request('bookRallyCatalogue', {});
+        if (!Array.isArray(catalogue.items)) throw new Error('The Book Rally catalogue returned an invalid response.');
+        adminItems = catalogue.items;
+        if (adminItems.length === 0) {
+          catalogueStatus.textContent = 'No books are currently in the admin catalogue. Published listings below are for reference.';
+          catalogueStatus.hidden = false;
+        }
+      } catch (error) {
+        console.error('Error fetching admin-managed books:', error);
+        catalogueStatus.textContent = 'Admin-managed books could not be loaded. Online ordering is available only for books saved in the admin catalogue.';
+        catalogueStatus.hidden = false;
+      }
+
+      const items = this.mergeCatalogueItems(itemsData || [], adminItems);
+      if (items.length > 0) {
         itemsLoading.style.display = 'none';
         itemsError.style.display = 'none';
-        this.renderItems(itemsData, 'items-grid');
+        this.renderItems(items, 'items-grid');
       } else {
         itemsLoading.style.display = 'none';
         itemsError.style.display = 'block';

@@ -225,7 +225,8 @@
       <p id="book-rally-status" class="applied-status" role="status" aria-live="polite"></p>
       <form id="book-rally-book-form" class="school-admin-form">
         <h3>Add or update a book</h3>
-        <label>Book ID<input name="bookId" maxlength="100" required></label>
+        <label>Book ID<input name="bookId" maxlength="100" readonly placeholder="Generated on save" aria-describedby="book-rally-book-id-help"></label>
+        <small id="book-rally-book-id-help">Generated automatically when you save a new book. Existing IDs cannot be changed.</small>
         <label>Book name<input name="name" maxlength="160" required></label>
         <label>Author<input name="author" maxlength="160"></label>
         <label>Description<input name="description" maxlength="500"></label>
@@ -237,7 +238,7 @@
       </form>
       <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Book ID</th><th>Name</th><th>Author</th><th>Rate</th><th>Quantity</th><th></th></tr></thead><tbody id="book-rally-books"></tbody></table></div>
       <h3>Website orders</h3>
-      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Book</th><th>Quantity</th><th>Customer</th><th>Phone</th><th>Address</th><th>Status</th><th>Action</th></tr></thead><tbody id="book-rally-orders"></tbody></table></div>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Book</th><th>Quantity</th><th>Customer</th><th>Phone</th><th>Address</th><th>Total</th><th>Payment</th><th>Order status</th><th>Action</th></tr></thead><tbody id="book-rally-orders"></tbody></table></div>
       <form id="book-rally-ledger-form" class="school-admin-form">
         <h3>Record a sale, supplier charge or payment</h3>
         <label>Entry type<select name="type" required><option value="">Select type</option><option value="customer-sale">Customer sale (increases amount owed to us)</option><option value="customer-payment">Customer payment (reduces amount owed to us)</option><option value="supplier-charge">Publisher charge (increases amount we owe)</option><option value="supplier-payment">Publisher payment (reduces amount we owe)</option></select></label>
@@ -517,11 +518,11 @@
 
   <footer class="home-footer"><div class="footer-bottom-container"><p>© 2026 PRAYAS ADHYAYAN CHAKRA</p><a href="../index.html">Return to public website</a></div></footer>
 
-  <script src="../assets/js/native-forms-api.js?v=kabya-1"></script>
+  <script src="../assets/js/native-forms-api.js?v=deployment-v8"></script>
   <script src="../assets/js/responsive-site.js"></script>
   <script src="../assets/js/main-nav.js?v=secure-session-1"></script>
   <script src="../assets/js/chitrakala-admin.js?v=1"></script>
-  <script src="../assets/js/trading-institution-admin.js?v=1"></script>
+  <script src="../assets/js/trading-institution-admin.js?v=2"></script>
   <script src="../assets/js/cash-institution-admin.js?v=2"></script>
   <script src="../assets/js/admissions-admin.js?v=chitrakala-1"></script>
   <script src="../assets/js/admin-student-details.js"></script>

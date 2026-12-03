@@ -13,7 +13,7 @@ var DESTINATION_SPREADSHEET_ID = '1yQbDh-M9JiAcyAa9edc4MlJqYg94QUx9y7JohAtRows';
 var DESTINATION_SHEET_NAME = 'Statement Credits';
 var DESTINATION_HEADERS = ['Account Holder Name', 'Reference / UTR', 'Date', 'Credit Amount'];
 var DESTINATION_KEY_NOTE_PREFIX = 'PRAYAS_STATEMENT_TRANSACTION_KEY:';
-var SCRIPT_VERSION = 'statement-admissions-v5';
+var SCRIPT_VERSION = 'statement-admissions-v8';
 var TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key', 'IFSC', 'Masked Account Number', 'UPI ID', 'Mode', 'Branch'];
 var LEGACY_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
 var PREVIOUS_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
@@ -54,7 +54,8 @@ var FEE_PAYMENT_HEADERS = [
   'Payment ID', 'Submission ID', 'Submitted At', 'Student ID', 'Roll Number',
   'School Key', 'School Name', 'Class', 'Fee Period', 'Fee Type', 'Amount',
   'Payment Method', 'Payment Reference', 'UTR Reference Number', 'Payment Status',
-  'Transaction Matching Status', 'Verification Date', 'Verified By', 'Receipt ID'
+  'Transaction Matching Status', 'Verification Date', 'Verified By', 'Receipt ID',
+  'Monthly Base Fee', 'Late Fine'
 ];
 var VERIFIED_PAYMENT_HEADERS = [
   'Payment ID', 'Receipt ID', 'Student ID', 'Roll Number', 'School Key',
@@ -815,6 +816,12 @@ function handleNativeAction_(payload) {
       return nativeFeeOptions_(payload.source);
     case 'createPaymentIntent':
       return createNativePaymentIntent_(payload);
+    case 'bookRallyOrderQuote':
+      return bookRallyOrderQuote_(payload.itemId, payload.quantity);
+    case 'createBookRallyOrderPaymentIntent':
+      return createBookRallyOrderPaymentIntent_(payload);
+    case 'bookRallyCatalogue':
+      return bookRallyCatalogue_();
     case 'submitAdmission':
       return submitAdmissionApplication_(payload);
     case 'submitWebsiteRequest':
@@ -983,7 +990,23 @@ function getVerifiedStudentSheet_() {
 }
 
 function getFeePaymentSheet_() {
-  return getOrCreateConfiguredSheet_('FEE PAYMENTS', FEE_PAYMENT_HEADERS);
+  var legacyCount = 19;
+  var sheet = getOrCreateConfiguredSheet_('FEE PAYMENTS', FEE_PAYMENT_HEADERS.slice(0, legacyCount));
+  if (sheet.getMaxColumns() < FEE_PAYMENT_HEADERS.length) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), FEE_PAYMENT_HEADERS.length - sheet.getMaxColumns());
+  }
+  for (var index = legacyCount; index < FEE_PAYMENT_HEADERS.length; index += 1) {
+    var column = index + 1;
+    var current = String(sheet.getRange(1, column).getDisplayValue() || '').trim();
+    if (!current) {
+      if (sheet.getLastRow() > 1 && sheet.getRange(2, column, sheet.getLastRow() - 1, 1).getDisplayValues().some(function (row) { return String(row[0]).trim() !== ''; })) {
+        throw new Error('The FEE PAYMENTS tab has data in an unnamed column needed for the monthly fine.');
+      }
+      sheet.getRange(1, column).setValue(FEE_PAYMENT_HEADERS[index]);
+    }
+    else if (current !== FEE_PAYMENT_HEADERS[index]) throw new Error('The FEE PAYMENTS tab has unexpected columns after its existing headers.');
+  }
+  return sheet;
 }
 
 function getVerifiedPaymentSheet_() {
@@ -1237,6 +1260,15 @@ function ensureUniqueUtr_(utr, excludeApplicationRow) {
       throw new Error('This UTR has already been submitted.');
     }
   }
+  if (PropertiesService.getScriptProperties().getProperty(BOOK_RALLY_WORKBOOK_PROPERTY)) {
+    var bookRallyOrders = tradingSheet_(BOOK_RALLY_CONFIG, 'ORDERS', WEBSITE_REQUEST_HEADERS);
+    if (bookRallyOrders.getLastRow() > 1) {
+      var bookRallyUtrs = bookRallyOrders.getRange(2, 17, bookRallyOrders.getLastRow() - 1, 1).getDisplayValues();
+      if (bookRallyUtrs.some(function (row) { return normalizeUtrValue_(row[0]) === key; })) {
+        throw new Error('This UTR has already been submitted for a Book Rally order.');
+      }
+    }
+  }
 }
 
 function findCellRow_(sheet, column, value) {
@@ -1287,7 +1319,8 @@ function getTransactionMatchContext_() {
       byUtr[utr].push({
         amount: Math.round(amount * 100),
         type: transactionTypeFromRow_(row, transactionSheet.indexes),
-        school: transactionSheet.indexes.school >= 0 ? String(row[transactionSheet.indexes.school] || '') : ''
+        school: transactionSheet.indexes.school >= 0 ? String(row[transactionSheet.indexes.school] || '') : '',
+        date: transactionSheet.indexes.transactionDate >= 0 ? normalizeTransactionDate_(row[transactionSheet.indexes.transactionDate]) : ''
       });
     });
   }
@@ -1538,7 +1571,8 @@ function submitWebsiteRequest_(payload) {
     if (!/^[A-Za-z0-9-]{20,80}$/.test(submissionId)) throw new Error('Reload the form and try again.');
     var existingRow = findCellRow_(sheet, 20, submissionId);
     if (existingRow) {
-      return { ok: true, duplicate: true, requestId: String(sheet.getRange(existingRow, 1).getDisplayValue()) };
+      var existingValues = sheet.getRange(existingRow, 1, 1, WEBSITE_REQUEST_HEADERS.length).getDisplayValues()[0];
+      return { ok: true, duplicate: true, requestId: existingValues[0], paymentStatus: existingValues[17] };
     }
     var type = String(payload.requestType || '').trim().toLowerCase();
     if (type !== 'order' && type !== 'fee') throw new Error('Choose a valid request type.');
@@ -1567,6 +1601,19 @@ function submitWebsiteRequest_(payload) {
         throw new Error('The selected item is invalid. Return to the catalogue and select it again.');
       }
       if (!address) throw new Error('Delivery address is required.');
+      if (source === 'book-rally') {
+        var bookQuote = bookRallyOrderQuote_(itemId, quantity);
+        itemId = bookQuote.itemId;
+        itemName = bookQuote.itemName;
+        amount = bookQuote.amount;
+        paymentMethod = requiredText_(payload.paymentMethod, 'Payment method', 30);
+        paymentReference = requiredText_(payload.paymentReference, 'Payment reference', 40);
+        validateBookRallyOrderPaymentIntent_(paymentReference, bookQuote, paymentMethod);
+        utr = validateUtr_(payload.utr);
+        ensureUniqueUtr_(utr, 0);
+        var matchingStatus = transactionMatchStatus_(utr, amount, getTransactionMatchContext_(), '', 'bokakhat');
+        paymentStatus = bookRallyPaymentStatus_(matchingStatus);
+      }
       if (source === 'amar-pathar') {
         var matches = institutionRows_(tradingSheet_(AMAR_PATHAR_CONFIG, 'CATALOGUE', AMAR_PATHAR_CONFIG.catalogue))
           .filter(function (row) { return String(row[0]).trim().toLowerCase() === itemId.toLowerCase(); });
@@ -1689,7 +1736,45 @@ function studentFeeDueYearStart_() {
 function studentMonthlyStart_(student, fallbackYear) {
   var admitted = yearMonth_(student.admissionDate) || { year: fallbackYear, month: fallbackYear >= 2027 ? 4 : 12 };
   var start = admitted.year * 12 + admitted.month;
-  return admitted.month === 3 && admitted.year >= 2027 ? start + 1 : start;
+  if (admitted.month === 3 && admitted.year >= 2027) start += 1;
+  return Math.max(start, 2027 * 12 + 4);
+}
+
+function studentFeeDate_() {
+  return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+function studentMonthlyFine_(period, dateText) {
+  var periodMatch = /^(\d{4})-(\d{2})$/.exec(String(period || ''));
+  var dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateText || ''));
+  if (!periodMatch || !dateMatch) throw new Error('A valid fee period and payment date are required to calculate the fine.');
+  var year = Number(periodMatch[1]);
+  var month = Number(periodMatch[2]);
+  var date = new Date(Date.UTC(Number(dateMatch[1]), Number(dateMatch[2]) - 1, Number(dateMatch[3])));
+  if (month < 1 || month > 12 || !isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== dateText) throw new Error('The bank transaction date is invalid.');
+  if (year * 12 + month < 2027 * 12 + 4) return 0;
+  var firstLateDay = Date.UTC(year, month, 1);
+  return Math.max(0, Math.floor((date.getTime() - firstLateDay) / 86400000) + 1) * 5;
+}
+
+function studentMonthlyBankAmount_(utr, period, baseAmount, schoolKey, context) {
+  var key = normalizeUtrValue_(utr);
+  var candidates = (context.byUtr[key] || []).filter(function (transaction) {
+    return transaction.type === 'credit' && transactionSchoolMatches_(transaction.school, schoolKey);
+  });
+  if (!candidates.length) throw new Error('The bank transaction is not available yet. Ask the school to import the statement, then submit the UTR again.');
+  if (candidates.length !== 1) throw new Error('The bank transaction is ambiguous. Contact the school before paying again.');
+  var transaction = candidates[0];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(transaction.date || '') || transaction.date > studentFeeDate_()) {
+    throw new Error('The bank transaction date is missing or invalid. Contact the school before paying again.');
+  }
+  var fine = studentMonthlyFine_(period, transaction.date);
+  var total = Math.round((Number(baseAmount) + fine) * 100) / 100;
+  if (transaction.amount !== Math.round(total * 100)) throw new Error('The bank amount does not match the fee and fine for its payment date. Contact the school before paying again.');
+  if (transactionMatchStatus_(utr, total, context, '', schoolKey) !== 'MATCHED') {
+    throw new Error('The bank transaction is already used or cannot be matched. Contact the school before paying again.');
+  }
+  return { amount: total, fine: fine };
 }
 
 function studentMonthlyEnd_() {
@@ -1771,7 +1856,8 @@ function feeDashboardForStudent_(student) {
   var nowYear = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
   var nowMonth = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
   var currentMonthNumber = nowYear * 12 + nowMonth;
-  var firstPeriod = studentMonthlyStart_(student, currentStart);
+  var admission = yearMonth_(student.admissionDate);
+  var firstPeriod = admission ? admission.year * 12 + admission.month : studentMonthlyStart_(student, currentStart);
   var lastPeriod = studentMonthlyEnd_();
   var verifiedRows = getVerifiedPaymentSheet_().getLastRow() > 1
     ? getVerifiedPaymentSheet_().getRange(2, 1, getVerifiedPaymentSheet_().getLastRow() - 1, VERIFIED_PAYMENT_HEADERS.length).getDisplayValues()
@@ -1785,17 +1871,31 @@ function feeDashboardForStudent_(student) {
   });
   var matchTransaction = createTransactionMatcher_();
   var pending = {};
+  var paymentDetails = {};
   paymentRows.forEach(function (row) {
+    if (row[3] === student.studentId && row[0]) paymentDetails[row[0]] = row;
     if (row[3] !== student.studentId || ['REJECTED', 'REFUNDED'].indexOf(row[14]) >= 0) return;
     if (row[14] !== 'VERIFIED / PAID') {
       pending[row[9] + '|' + row[8]] = {
-        status: row[14],
+        status: row[14], amount: row[10], baseFee: row[19], fine: row[20],
         matchingStatus: matchTransaction(row[11], row[13], row[10], row[0], row[5])
       };
     }
   });
+  if (!admission) {
+    verifiedRows.forEach(function (row) {
+      var period = row[2] === student.studentId && row[8] === 'monthly' ? yearMonth_(row[7]) : null;
+      if (period && period.year >= 2000) firstPeriod = Math.min(firstPeriod, period.year * 12 + period.month);
+    });
+    paymentRows.forEach(function (row) {
+      var period = row[3] === student.studentId && row[9] === 'monthly' &&
+        ['REJECTED', 'REFUNDED'].indexOf(row[14]) < 0 ? yearMonth_(row[8]) : null;
+      if (period && period.year >= 2000) firstPeriod = Math.min(firstPeriod, period.year * 12 + period.month);
+    });
+  }
 
   var monthlyDues = [];
+  var today = studentFeeDate_();
   for (var periodNumber = firstPeriod; classFee.monthlyFee != null && classFee.monthlyFee > 0 && periodNumber <= lastPeriod; periodNumber += 1) {
     var year = Math.floor((periodNumber - 1) / 12);
     var month = ((periodNumber - 1) % 12) + 1;
@@ -1803,10 +1903,20 @@ function feeDashboardForStudent_(student) {
     var key = 'monthly|' + period;
     var isPaid = Boolean(paid['monthly|' + period]);
     var pendingPayment = pending[key];
+    if (periodNumber < studentMonthlyStart_(student, currentStart) && !isPaid && !pendingPayment) continue;
+    var paidRow = paid['monthly|' + period];
+    var paidPayment = paidRow && paymentDetails[paidRow[0]];
+    var recordedBase = paidPayment ? paidPayment[19] : pendingPayment ? pendingPayment.baseFee : '';
+    var recordedFine = paidPayment ? paidPayment[20] : pendingPayment ? pendingPayment.fine : '';
+    var baseFee = isPaid || pendingPayment ? (recordedBase === '' || recordedBase == null ? null : Number(recordedBase)) : classFee.monthlyFee;
+    var fine = isPaid || pendingPayment ? (recordedFine === '' || recordedFine == null ? null : Number(recordedFine)) : studentMonthlyFine_(period, today);
     monthlyDues.push({
       period: period,
       feeType: 'monthly',
-      amount: classFee.monthlyFee || 0,
+      amount: isPaid ? Number(paidRow[9]) || 0 : pendingPayment ? Number(pendingPayment.amount) || 0 : Math.round((Number(baseFee) + fine) * 100) / 100,
+      baseFee: baseFee,
+      lateFine: fine,
+      lateDays: fine == null ? null : fine / 5,
       status: isPaid ? 'PAID' : pendingPayment ? pendingPayment.status : periodNumber > currentMonthNumber ? 'UPCOMING' : 'DUE',
       matchingStatus: pendingPayment ? pendingPayment.matchingStatus : ''
     });
@@ -1885,6 +1995,9 @@ function createStudentFeePaymentIntent_(payload) {
   var method = String(payload.paymentMethod || '').trim();
   if (['Google Pay', 'PhonePe', 'Paytm', 'UPI'].indexOf(method) < 0) throw new Error('Choose a valid UPI payment method.');
   var quote = quoteNativeFee_(student.schoolKey, student.className, feeType);
+  var baseFee = quote.amount;
+  var fine = feeType === 'monthly' ? studentMonthlyFine_(period, studentFeeDate_()) : 0;
+  quote.amount = Math.round((Number(baseFee) + fine) * 100) / 100;
   var ids = readUpiIds_();
   var upiId = String(ids[SCHOOL_FEE_SOURCES[student.schoolKey].upiKey] || '').trim();
   if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
@@ -1899,12 +2012,13 @@ function createStudentFeePaymentIntent_(payload) {
     feeType: feeType,
     period: period,
     amount: quote.amount,
+    baseFee: baseFee,
     paymentMethod: method
   }), ADMISSIONS_SESSION_TTL_SECONDS);
   return {
     ok: true, student: student.fullName, schoolName: student.schoolName,
     className: quote.className, feeType: feeType, period: period,
-    amount: quote.amount, paymentMethod: method, upiId: upiId,
+    amount: quote.amount, baseFee: baseFee, lateFine: fine, paymentMethod: method, upiId: upiId,
     paymentReference: paymentReference
   };
 }
@@ -1931,12 +2045,18 @@ function submitStudentFeePayment_(payload) {
     validateStudentFeePeriod_(student, feeType, period);
     if (studentPeriodExists_(student, feeType, period)) throw new Error('A payment is already recorded or pending for this fee period.');
     var quote = quoteNativeFee_(student.schoolKey, student.className, feeType);
+    var baseFee = Number(quote.amount);
+    var fine = feeType === 'monthly' ? studentMonthlyFine_(period, studentFeeDate_()) : 0;
+    quote.amount = Math.round((baseFee + fine) * 100) / 100;
     var method = requiredText_(payload.paymentMethod, 'Payment method', 30);
     var paymentReference = '';
     var utr = '';
     var paymentStatus = '';
     var matchStatus = 'PENDING VERIFICATION';
     if (method === 'Cash') {
+      if (feeType === 'monthly' && (payload.amount == null || !Number.isFinite(Number(payload.amount)) || Number(payload.amount) !== quote.amount)) {
+        throw new Error('The payable amount has changed. Reload the fee dashboard before submitting the cash request.');
+      }
       paymentStatus = 'CASH – PENDING COLLECTION';
       matchStatus = 'NOT APPLICABLE';
     } else {
@@ -1948,12 +2068,18 @@ function submitStudentFeePayment_(payload) {
       var intent = JSON.parse(rawIntent);
       if (intent.studentId !== student.studentId || intent.schoolKey !== student.schoolKey ||
         intent.className !== quote.className || intent.feeType !== feeType || intent.period !== period ||
-        Number(intent.amount) !== Number(quote.amount) || intent.paymentMethod !== method) {
+        intent.paymentMethod !== method || (feeType === 'monthly' ? Number(intent.baseFee) !== baseFee : Number(intent.amount) !== Number(quote.amount))) {
         throw new Error('The payment request does not match the student, fee period, amount, or payment method.');
       }
       utr = validateUtr_(payload.utr);
       ensureUniqueUtr_(utr, 0);
-      matchStatus = transactionMatchStatus_(utr, quote.amount, getTransactionMatchContext_(), '', student.schoolKey);
+      var transactionContext = getTransactionMatchContext_();
+      if (feeType === 'monthly' && period >= '2027-04') {
+        var bankAmount = studentMonthlyBankAmount_(utr, period, baseFee, student.schoolKey, transactionContext);
+        quote.amount = bankAmount.amount;
+        fine = bankAmount.fine;
+      }
+      matchStatus = transactionMatchStatus_(utr, quote.amount, transactionContext, '', student.schoolKey);
       paymentStatus = 'PENDING VERIFICATION';
     }
     var paymentId = 'FEE-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
@@ -1962,7 +2088,7 @@ function submitStudentFeePayment_(payload) {
       student.rollNumber, student.schoolKey, safeSheetText_(student.schoolName),
       safeSheetText_(student.className), period, feeType, quote.amount,
       safeSheetText_(method), safeSheetText_(paymentReference), safeSheetText_(utr),
-      paymentStatus, matchStatus, '', '', ''
+      paymentStatus, matchStatus, '', '', '', feeType === 'monthly' ? baseFee : '', feeType === 'monthly' ? fine : ''
     ]);
     appendPaymentAudit_(paymentId, 'PUBLIC', 'FEE_PAYMENT_SUBMITTED', 'Payment Status', '', paymentStatus);
     return {
@@ -2101,9 +2227,16 @@ function updateFeePayment_(payload) {
       if (row[11] === 'Cash') {
         if (row[14] !== 'CASH – PENDING COLLECTION') throw new Error('Only a pending cash payment can be confirmed and approved.');
       } else {
-        var matchStatus = transactionMatchStatus_(row[13], row[10], getTransactionMatchContext_(), paymentId, row[5]);
+        var transactionContext = getTransactionMatchContext_();
+        var matchStatus = transactionMatchStatus_(row[13], row[10], transactionContext, paymentId, row[5]);
         if (matchStatus !== 'MATCHED') {
           throw new Error('A single unused credit transaction must match both UTR and exact amount before approval.');
+        }
+        if (row[9] === 'monthly' && row[8] >= '2027-04' && row[19] !== '' && row[20] !== '') {
+          var bankAmount = studentMonthlyBankAmount_(row[13], row[8], Number(row[19]), row[5], transactionContext);
+          if (bankAmount.amount !== Number(row[10]) || bankAmount.fine !== Number(row[20])) {
+            throw new Error('The bank date no longer matches the recorded monthly fee and fine.');
+          }
         }
         row[15] = matchStatus;
       }
@@ -2316,12 +2449,44 @@ function tradingAdmin_(token, config) {
   return admin;
 }
 
+function bookRallyCatalogue_() {
+  var rows = institutionRows_(tradingSheet_(BOOK_RALLY_CONFIG, 'CATALOGUE', BOOK_RALLY_CONFIG.catalogue));
+  var seen = {};
+  var items = rows.filter(function (row) {
+    return row.some(function (value) { return String(value || '').trim(); });
+  }).map(function (row) {
+    var bookId = requiredText_(row[0], 'Book ID', 100);
+    if (!/^[A-Za-z0-9._-]+$/.test(bookId)) throw new Error('The Book Rally catalogue contains an invalid Book ID.');
+    var key = bookId.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(seen, key)) throw new Error('The Book Rally catalogue contains duplicate Book IDs.');
+    seen[key] = true;
+    var quantity = String(row[5] || '').trim();
+    if (!/^\d+$/.test(quantity) || Number(quantity) > 1000000) {
+      throw new Error('The Book Rally catalogue contains an invalid available quantity.');
+    }
+    return {
+      'Book ID': bookId,
+      'Book Name': requiredText_(row[1], 'Book name', 160),
+      Author: String(row[2] || '').trim(),
+      Description: String(row[3] || '').trim(),
+      Rate: '₹' + bookRallyAmount_(row[4], false).toFixed(2),
+      'Available Qty': quantity,
+      'Book Image': String(row[6] || '').trim(),
+      'PDF Link': String(row[7] || '').trim()
+    };
+  });
+  return { ok: true, items: items };
+}
+
 function tradingRecords_(payload, config) {
   tradingAdmin_(payload.token, config);
+  var orderSheet = tradingSheet_(config, 'ORDERS', WEBSITE_REQUEST_HEADERS);
+  var orders = institutionRows_(orderSheet);
+  if (config.school === 'book-rally') orders = refreshBookRallyPaymentStatuses_(orderSheet, orders);
   return {
     ok: true,
     books: institutionRows_(tradingSheet_(config, 'CATALOGUE', config.catalogue)),
-    orders: institutionRows_(tradingSheet_(config, 'ORDERS', WEBSITE_REQUEST_HEADERS)),
+    orders: orders,
     ledger: institutionRows_(tradingSheet_(config, 'LEDGER', BOOK_RALLY_LEDGER_HEADERS))
   };
 }
@@ -2351,8 +2516,12 @@ function tradingUpdateOrder_(payload, config) {
     var orders = tradingSheet_(config, 'ORDERS', WEBSITE_REQUEST_HEADERS);
     var rowNumber = findCellRow_(orders, 1, id);
     if (!rowNumber) throw new Error('Order not found.');
-    var current = orders.getRange(rowNumber, 19).getDisplayValue();
+    var order = orders.getRange(rowNumber, 1, 1, WEBSITE_REQUEST_HEADERS.length).getDisplayValues()[0];
+    var current = order[18];
     if (current === next && ['IN PROGRESS', 'FULFILLED', 'CANCELLED'].indexOf(next) >= 0) return { ok: true, duplicate: true };
+    if (config.school === 'book-rally' && next === 'IN PROGRESS' && order[14] && order[17] !== 'VERIFIED / PAID') {
+      throw new Error('This order cannot be started until its UPI payment is verified.');
+    }
     if (!((current === 'SUBMITTED' && ['IN PROGRESS', 'CANCELLED'].indexOf(next) >= 0) ||
           (current === 'IN PROGRESS' && ['FULFILLED', 'CANCELLED'].indexOf(next) >= 0))) {
       throw new Error('This order cannot be moved to that status.');
@@ -2373,12 +2542,105 @@ function bookRallyAmount_(value, allowZero) {
   return amount;
 }
 
+function bookRallyOrderQuote_(itemId, quantity) {
+  var id = requiredText_(itemId, 'Book ID', 100);
+  var count = Number(quantity);
+  if (!isFinite(count) || count < 1 || count > 50 || Math.floor(count) !== count) {
+    throw new Error('Quantity must be between 1 and 50.');
+  }
+  var matches = institutionRows_(tradingSheet_(BOOK_RALLY_CONFIG, 'CATALOGUE', BOOK_RALLY_CONFIG.catalogue))
+    .filter(function (row) { return String(row[0] || '').trim().toLowerCase() === id.toLowerCase(); });
+  if (matches.length !== 1) throw new Error('This book is no longer available. Return to the catalogue and try again.');
+  var unitPrice = bookRallyAmount_(matches[0][4], false);
+  return {
+    ok: true,
+    itemId: String(matches[0][0]).trim(),
+    itemName: requiredText_(matches[0][1], 'Book name', 160),
+    quantity: count,
+    unitPrice: unitPrice,
+    amount: bookRallyAmount_(Math.round(unitPrice * count * 100) / 100, false)
+  };
+}
+
+function bookRallyPaymentStatus_(matchingStatus) {
+  return matchingStatus === 'MATCHED' ? 'VERIFIED / PAID' : matchingStatus;
+}
+
+function createBookRallyOrderPaymentIntent_(payload) {
+  var quote = bookRallyOrderQuote_(payload.itemId, payload.quantity);
+  var method = requiredText_(payload.paymentMethod, 'Payment method', 30);
+  if (['UPI QR', 'Google Pay', 'PhonePe', 'Paytm'].indexOf(method) < 0) {
+    throw new Error('Choose a valid UPI payment method.');
+  }
+  var upiId = String(readUpiIds_()[SCHOOL_FEE_SOURCES.bokakhat.upiKey] || '').trim();
+  if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
+    throw new Error('The UPI ID for Bokakhat Jatiya Bidyalaya is not configured correctly.');
+  }
+  var paymentReference = 'PAC-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+  CacheService.getScriptCache().put('book-rally-order-intent:' + paymentReference, JSON.stringify({
+    itemId: quote.itemId,
+    itemName: quote.itemName,
+    quantity: quote.quantity,
+    amount: quote.amount,
+    paymentMethod: method
+  }), ADMISSIONS_SESSION_TTL_SECONDS);
+  return {
+    ok: true,
+    itemId: quote.itemId,
+    itemName: quote.itemName,
+    quantity: quote.quantity,
+    unitPrice: quote.unitPrice,
+    amount: quote.amount,
+    sourceName: SCHOOL_FEE_SOURCES.bokakhat.name,
+    upiId: upiId,
+    paymentMethod: method,
+    paymentReference: paymentReference
+  };
+}
+
+function validateBookRallyOrderPaymentIntent_(paymentReference, quote, paymentMethod) {
+  if (!/^PAC-[A-F0-9]{32}$/.test(paymentReference)) throw new Error('Prepare a new Book Rally payment request before submitting.');
+  var raw = CacheService.getScriptCache().get('book-rally-order-intent:' + paymentReference);
+  if (!raw) throw new Error('The payment request has expired. Prepare a new Book Rally payment request.');
+  var intent = JSON.parse(raw);
+  if (intent.itemId !== quote.itemId || intent.itemName !== quote.itemName ||
+      Number(intent.quantity) !== Number(quote.quantity) || Number(intent.amount) !== Number(quote.amount) ||
+      intent.paymentMethod !== paymentMethod) {
+    throw new Error('The payment request does not match the selected book, quantity, amount, or payment method.');
+  }
+}
+
+function refreshBookRallyPaymentStatuses_(sheet, orders) {
+  var pendingRows = orders.some(function (row) { return row[14] && row[16]; });
+  if (!pendingRows) return orders;
+  var context = getTransactionMatchContext_();
+  orders.forEach(function (row, index) {
+    if (!row[14] || !row[16]) return;
+    var matchStatus = transactionMatchStatus_(row[16], row[13], context, row[0], 'bokakhat');
+    var paymentStatus = bookRallyPaymentStatus_(matchStatus);
+    if (row[17] !== paymentStatus) {
+      row[17] = paymentStatus;
+      sheet.getRange(index + 2, 18).setValue(paymentStatus);
+    }
+    if (paymentStatus === 'VERIFIED / PAID') {
+      var key = normalizeUtrValue_(row[16]);
+      if (!context.claimed[key]) context.claimed[key] = [];
+      if (context.claimed[key].indexOf(String(row[0])) < 0) context.claimed[key].push(String(row[0]));
+    }
+  });
+  return orders;
+}
+
 function tradingSaveBook_(payload, config) {
   tradingAdmin_(payload.token, config);
-  var bookId = requiredText_(payload.bookId, 'Book ID', 100);
-  if (config.school === 'amar-pathar' ? /^[=+\-@]/.test(bookId) : !/^[A-Za-z0-9._-]+$/.test(bookId)) {
+  var bookId = config.school === 'book-rally'
+    ? optionalText_(payload.bookId, 'Book ID', 100)
+    : requiredText_(payload.bookId, 'Book ID', 100);
+  if (config.school !== 'book-rally' &&
+      (config.school === 'amar-pathar' ? /^[=+\-@]/.test(bookId) : !/^[A-Za-z0-9._-]+$/.test(bookId))) {
     throw new Error(config.school === 'amar-pathar' ? 'Item ID cannot begin with a formula character.' : 'Book ID may contain only letters, numbers, dots, underscores and hyphens.');
   }
+  if (config.school === 'book-rally' && bookId && !/^[A-Za-z0-9._-]+$/.test(bookId)) bookId = '';
   var name = requiredText_(payload.name, 'Book name', 160);
   var quantity = String(payload.quantity == null ? '' : payload.quantity).trim();
   if (!/^\d+$/.test(quantity) || Number(quantity) > 1000000) throw new Error('Enter a valid available quantity.');
@@ -2391,10 +2653,24 @@ function tradingSaveBook_(payload, config) {
     var sheet = tradingSheet_(config, 'CATALOGUE', config.catalogue);
     var rows = institutionRows_(sheet);
     var index = rows.findIndex(function (row) { return String(row[0]).toLowerCase() === bookId.toLowerCase(); });
+    if (config.school === 'book-rally' && index < 0) {
+      bookId = generateBookRallyBookId_(rows);
+      values[0] = bookId;
+    }
     if (index < 0) sheet.appendRow(values);
     else sheet.getRange(index + 2, 1, 1, values.length).setValues([values]);
     return { ok: true, bookId: bookId };
   } finally { lock.releaseLock(); }
+}
+
+function generateBookRallyBookId_(rows) {
+  var existingIds = {};
+  rows.forEach(function (row) { existingIds[String(row[0] || '').trim().toLowerCase()] = true; });
+  for (var attempt = 0; attempt < 5; attempt += 1) {
+    var bookId = 'BR-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+    if (!existingIds[bookId.toLowerCase()]) return bookId;
+  }
+  throw new Error('Could not generate a unique Book ID. Please try again.');
 }
 
 function tradingRecordEntry_(payload, config) {

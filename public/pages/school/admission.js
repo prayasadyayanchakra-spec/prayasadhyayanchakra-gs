@@ -10,6 +10,10 @@
   const utrField = document.getElementById('utr-field');
   const utrInput = document.getElementById('utr');
   const openUpiButton = document.getElementById('open-upi-button');
+  const qrPanel = document.getElementById('admission-qr');
+  const qrImage = document.getElementById('admission-qr-image');
+  const qrError = document.getElementById('admission-qr-error');
+  const qrPaid = document.getElementById('admission-qr-paid');
   const submitButton = document.getElementById('submit-application');
   const resultPanel = document.getElementById('application-result');
   const progressItems = Array.from(document.querySelectorAll('[data-progress]'));
@@ -17,6 +21,11 @@
   const storageKey = 'pac-admission-draft-v1';
   const feeByClass = new Map();
   let paymentIntent = null;
+  let qrClaim = null;
+  let qrAvailable = false;
+  let paymentBusy = false;
+  let pendingSelection = null;
+  let classRequestNumber = 0;
 
   function showNotice(message, isError) {
     notice.textContent = message;
@@ -39,10 +48,17 @@
   function saveDraft() {
     const values = Object.fromEntries(new FormData(form).entries());
     delete values.aadhaar;
+    const locked = qrClaim || paymentIntent || pendingSelection;
+    if (locked) {
+      values.school = locked.school || locked.source;
+      values.className = locked.className;
+      values.paymentMethod = locked.paymentMethod;
+    }
     const draft = {
       values,
       submissionId: readDraft().submissionId || createSubmissionId(),
-      paymentIntent
+      paymentIntent,
+      qrClaim
     };
     sessionStorage.setItem(storageKey, JSON.stringify(draft));
   }
@@ -65,6 +81,11 @@
       }
     });
     paymentIntent = draft.paymentIntent || null;
+    qrClaim = draft.qrClaim || null;
+    const locked = qrClaim || paymentIntent;
+    if (locked) {
+      form.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => { radio.checked = radio.value === locked.paymentMethod; });
+    }
   }
 
   function updateSummary() {
@@ -79,6 +100,7 @@
   }
 
   async function loadClasses(school, preferredClass) {
+    const requestNumber = ++classRequestNumber;
     classSelect.disabled = true;
     classSelect.replaceChildren(new Option('Loading classes…', ''));
     feeByClass.clear();
@@ -90,6 +112,7 @@
 
     try {
       const result = await window.PACNativeForms.request('admissionOptions', { school });
+      if (requestNumber !== classRequestNumber) return;
       classSelect.replaceChildren(new Option('Select class', ''));
       result.classes.forEach((option) => {
         feeByClass.set(option.className, option);
@@ -103,15 +126,31 @@
         paymentIntent.feeType !== 'admission' ||
         paymentIntent.paymentMethod !== form.elements.paymentMethod.value
       )) {
-        paymentIntent = null;
-        showNotice('Your previous payment request no longer matches this selection. Create a new request before submitting.', true);
+        showNotice('Your saved payment does not match the available school or class. Do not pay again; contact the school.', true);
       }
       updateSummary();
+      togglePaymentPanels();
       saveDraft();
     } catch (error) {
+      if (requestNumber !== classRequestNumber) return;
       classSelect.replaceChildren(new Option('Classes unavailable', ''));
       showNotice(error.message, true);
     }
+  }
+
+  function configureQr() {
+    const filename = window.PACSchoolPaymentQr[schoolSelect.value];
+    qrAvailable = false;
+    qrImage.hidden = true;
+    qrImage.removeAttribute('src');
+    qrError.hidden = Boolean(filename) || !schoolSelect.value;
+    if (filename) {
+      qrImage.alt = schoolSelect.selectedOptions[0].textContent + ' UPI payment QR code';
+      qrImage.src = '../../assets/images/SCHOOLS/' + filename;
+    } else if (schoolSelect.value) {
+      qrError.textContent = 'The school QR code is unavailable. Use a payment app or contact the school.';
+    }
+    togglePaymentPanels();
   }
 
   function buildPaymentUrl(intent) {
@@ -137,6 +176,18 @@
     cashNote.hidden = method !== 'Cash';
     utrField.hidden = !paymentIntent || !['Google Pay', 'PhonePe', 'Paytm'].includes(method);
     utrInput.required = !utrField.hidden;
+    const fee = feeByClass.get(classSelect.value);
+    const validFee = fee && fee.admissionFee != null && Number.isFinite(Number(fee.admissionFee)) && Number(fee.admissionFee) > 0;
+    qrPanel.hidden = Boolean(paymentIntent && !qrClaim);
+    qrImage.hidden = !qrAvailable || !validFee || Boolean(qrClaim);
+    if (qrClaim) qrError.hidden = true;
+    document.getElementById('admission-qr-instructions').textContent = qrClaim
+      ? 'You indicated that you paid by QR. Do not pay again; continue below to submit the UTR.'
+      : "Scan this school's QR code and pay the exact admission fee shown above, then select I paid using QR.";
+    qrPaid.hidden = Boolean(paymentIntent && !qrClaim);
+    qrPaid.disabled = paymentBusy || (!qrClaim && (!qrAvailable || !validFee));
+    qrPaid.textContent = qrClaim ? (paymentIntent ? 'Refresh QR payment request' : 'Continue QR payment') : 'I paid using QR';
+    openUpiButton.disabled = paymentBusy || Boolean(qrClaim);
     document.getElementById('payment-reference').hidden = !paymentIntent;
     if (paymentIntent) {
       document.getElementById('payment-reference').textContent =
@@ -161,6 +212,11 @@
       showNotice('Create the UPI payment request before submitting.', true);
       return false;
     }
+    if (method !== 'Cash' && (paymentIntent.source !== schoolSelect.value || paymentIntent.className !== classSelect.value ||
+        (qrClaim && Number(paymentIntent.amount) !== Number(qrClaim.amount)))) {
+      showNotice('The payment does not match this school, class, or fee. Do not pay again; contact the school.', true);
+      return false;
+    }
     if (method !== 'Cash' && !utrInput.value.trim()) {
       showNotice('Enter the UTR / UPI transaction reference.', true);
       utrInput.focus();
@@ -170,6 +226,7 @@
   }
 
   async function openPaymentApp() {
+    if (paymentBusy || qrClaim) return;
     const method = form.elements.paymentMethod.value;
     if (!method || method === 'Cash') {
       showNotice('Choose Google Pay, PhonePe, or Paytm first.', true);
@@ -183,7 +240,9 @@
       window.location.href = buildPaymentUrl(paymentIntent);
       return;
     }
-    openUpiButton.disabled = true;
+    paymentBusy = true;
+    pendingSelection = { school: schoolSelect.value, className: classSelect.value, paymentMethod: method };
+    togglePaymentPanels();
     openUpiButton.textContent = 'Preparing payment…';
     try {
       paymentIntent = await window.PACNativeForms.request('createPaymentIntent', {
@@ -197,13 +256,53 @@
       window.location.href = buildPaymentUrl(paymentIntent);
     } catch (error) {
       showNotice(error.message, true);
-      openUpiButton.disabled = false;
       openUpiButton.textContent = 'Create payment request and open app';
+    } finally {
+      paymentBusy = false;
+      pendingSelection = null;
+      togglePaymentPanels();
+    }
+  }
+
+  async function continueQrPayment() {
+    if (paymentBusy) return;
+    const method = form.elements.paymentMethod.value;
+    const fee = feeByClass.get(classSelect.value);
+    if (!qrClaim) {
+      if (!['Google Pay', 'PhonePe', 'Paytm'].includes(method) || !qrAvailable || !fee || fee.admissionFee == null ||
+          !Number.isFinite(Number(fee.admissionFee)) || Number(fee.admissionFee) <= 0) {
+        showNotice('Select the school, class, and UPI app and wait for the QR code and fee to load.', true);
+        return;
+      }
+      qrClaim = { school: schoolSelect.value, className: classSelect.value, paymentMethod: method, amount: Number(fee.admissionFee) };
+    }
+    paymentBusy = true;
+    togglePaymentPanels();
+    try {
+      saveDraft();
+      const intent = await window.PACNativeForms.request('createPaymentIntent', {
+        source: qrClaim.school, className: qrClaim.className, feeType: 'admission', paymentMethod: qrClaim.paymentMethod
+      });
+      if (intent.source !== qrClaim.school || intent.className !== qrClaim.className ||
+          intent.feeType !== 'admission' || intent.paymentMethod !== qrClaim.paymentMethod ||
+          Number(intent.amount) !== qrClaim.amount) {
+        throw new Error('The admission fee or payment details have changed. Contact the school before submitting.');
+      }
+      paymentIntent = intent;
+      saveDraft();
+      showNotice('Enter the UTR and submit the application. Payment remains pending verification.', false);
+    } catch (error) {
+      paymentIntent = null;
+      showNotice((error.message || 'Unable to prepare QR payment verification.') + ' Do not pay again; contact the school if the issue persists.', true);
+    } finally {
+      paymentBusy = false;
+      togglePaymentPanels();
     }
   }
 
   function submitApplication(event) {
     event.preventDefault();
+    if (paymentBusy) return;
     if (!validateForm()) return;
 
     saveDraft();
@@ -252,21 +351,39 @@
   }
 
   restoreDraft();
-  const requestedSchool = params.get('school') || schoolSelect.value;
+  const requestedSchool = qrClaim ? qrClaim.school : paymentIntent ? paymentIntent.source : params.get('school') || schoolSelect.value;
   if (['bokakhat', 'brahmaputra', 'mohuramukh'].includes(requestedSchool)) schoolSelect.value = requestedSchool;
   const savedClass = readDraft().values && readDraft().values.className;
-  const preferredClass = params.get('class') || savedClass || form.elements.className.value;
+  const preferredClass = qrClaim ? qrClaim.className : paymentIntent ? paymentIntent.className : params.get('class') || savedClass || form.elements.className.value;
   loadClasses(schoolSelect.value, preferredClass);
+  configureQr();
   togglePaymentPanels();
   updateSummary();
 
   schoolSelect.addEventListener('change', () => {
+    const locked = qrClaim || paymentIntent || pendingSelection;
+    if (locked) {
+      schoolSelect.value = locked.school || locked.source;
+      updateSummary();
+      showNotice('Complete the existing payment before changing school. Do not pay again.', true);
+      saveDraft();
+      return;
+    }
     paymentIntent = null;
     loadClasses(schoolSelect.value, '');
+    configureQr();
     togglePaymentPanels();
     saveDraft();
   });
   classSelect.addEventListener('change', () => {
+    const locked = qrClaim || paymentIntent || pendingSelection;
+    if (locked) {
+      classSelect.value = locked.className;
+      updateSummary();
+      showNotice('Complete the existing payment before changing class. Do not pay again.', true);
+      saveDraft();
+      return;
+    }
     paymentIntent = null;
     updateSummary();
     togglePaymentPanels();
@@ -277,6 +394,13 @@
     saveDraft();
   });
   form.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => radio.addEventListener('change', () => {
+    const locked = qrClaim || paymentIntent || pendingSelection;
+    if (locked) {
+      form.querySelectorAll('input[name="paymentMethod"]').forEach((option) => { option.checked = option.value === locked.paymentMethod; });
+      showNotice('Complete the existing payment before changing method. Do not pay again.', true);
+      saveDraft();
+      return;
+    }
     paymentIntent = null;
     togglePaymentPanels();
     saveDraft();
@@ -284,5 +408,13 @@
   }));
   form.addEventListener('submit', submitApplication);
   openUpiButton.addEventListener('click', openPaymentApp);
+  qrPaid.addEventListener('click', continueQrPayment);
+  qrImage.addEventListener('load', () => { qrAvailable = true; togglePaymentPanels(); });
+  qrImage.addEventListener('error', () => {
+    qrAvailable = false;
+    qrError.textContent = 'The school QR code could not be loaded. Use a payment app or contact the school.';
+    qrError.hidden = false;
+    togglePaymentPanels();
+  });
   form.elements.fullName.addEventListener('input', updateSummary);
 })();

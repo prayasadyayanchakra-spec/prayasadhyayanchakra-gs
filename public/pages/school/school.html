@@ -12,7 +12,7 @@
     <link rel="manifest" href="school.webmanifest">
     <link rel="apple-touch-icon" href="../../assets/images/Prayas/logo.jpg">
     <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
-    <link rel="stylesheet" href="school.css?v=20261201-premium-school-portals-v13">
+    <link rel="stylesheet" href="school.css?v=20261203-nav-logo-cleanup-v16">
 </head>
 <body class="school-page portal-entry-required">
     <dialog id="portal-entry-gate" class="portal-entry-gate" aria-modal="true" aria-labelledby="portal-entry-title" aria-describedby="portal-entry-description">
@@ -37,6 +37,21 @@
             </form>
         </div>
     </dialog>
+    <div hidden aria-hidden="true">
+        <select id="school-select">
+            <option value="">--Select School--</option>
+            <option value="bokakhat">Bokakhat Jatiya Bidyalay</option>
+            <option value="brahmaputra">Brahmaputra Jatiya Bidyalay</option>
+            <option value="mohuramukh">Mohuramukh Jatiya Bidyalay</option>
+        </select>
+        <select id="fee-type-select" disabled>
+            <option value="">--Select Fee Type--</option>
+            <option value="yearly">Yearly Fee</option>
+            <option value="monthly">Monthly Fee</option>
+        </select>
+        <p id="amount-display"></p>
+        <button id="pay-button" type="button" disabled></button>
+    </div>
     <header inert>
         <nav>
             <div class="nav-container">
@@ -53,7 +68,7 @@
                 <ul class="nav-menu" id="nav-menu">
                     <li><a href="#home">Home</a></li>
                     <li><a href="#schools">Schools</a></li>
-                    <li><a href="#fee">Fee</a></li>
+                    <li><a href="student-fees.html">Fee</a></li>
                     <li><a href="#rankers">Rankers</a></li>
                     <li><a href="#about-us">About Us</a></li>
                 </ul>
@@ -67,7 +82,7 @@
             <nav class="mobile-service-switcher" aria-label="Primary services">
                 <a class="mobile-service-tile is-active" href="#home"><span class="mobile-service-icon">⌂</span><strong>Home</strong></a>
                 <a class="mobile-service-tile" href="#schools"><span class="mobile-service-icon">▦</span><strong>Schools</strong></a>
-                <a class="mobile-service-tile" href="#fee"><span class="mobile-service-icon">₹</span><strong>Fees</strong></a>
+                <a class="mobile-service-tile" href="student-fees.html"><span class="mobile-service-icon">₹</span><strong>Fees</strong></a>
                 <a class="mobile-service-tile" href="#rankers"><span class="mobile-service-icon">★</span><strong>Rankers</strong></a>
             </nav>
             <div class="mobile-context-row">
@@ -82,7 +97,7 @@
                 <a class="is-active" href="#home"><span>▣</span><small>Updates</small></a>
                 <a href="#admission-title"><span>✦</span><small>Admissions</small></a>
                 <a href="#gallery"><span>▧</span><small>Gallery</small></a>
-                <a href="#fee"><span>₹</span><small>Payments</small></a>
+                <a href="student-fees.html"><span>₹</span><small>Payments</small></a>
                 <a href="#rankers"><span>★</span><small>Results</small></a>
                 <a href="#about-us"><span>◎</span><small>About</small></a>
             </nav>
@@ -110,14 +125,13 @@
             <div class="admission-actions">
                 <a class="admission-button admission-hero-button" data-selection-required="true" role="button" tabindex="0" aria-label="Select a school and class to continue to the admission form">ADMISSION FORM</a>
                 <div class="fee-action-group">
-                    <a class="top-pay-fee-button" href="#fee">PAY FEE</a>
-                    <a class="fee-arrow-button" href="#fee" aria-label="Go to fee payment"><span aria-hidden="true">→</span></a>
+                    <a class="top-pay-fee-button" href="student-fees.html">Pay Monthly fee</a>
                 </div>
             </div>
             <span id="admission-amount-display" class="admission-amount-display" aria-live="polite">Select class for amount</span>
             <div class="mobile-featured-cards" aria-label="Featured portal shortcuts">
                 <a href="#schools"><span>▦</span><strong>Schools</strong></a>
-                <a href="#fee"><span>₹</span><strong>Fee help</strong></a>
+                <a href="student-fees.html"><span>₹</span><strong>Fee help</strong></a>
                 <a href="#rankers"><span>★</span><strong>Rankers</strong></a>
                 <a href="#gallery"><span>▧</span><strong>Gallery</strong></a>
             </div>
@@ -193,7 +207,7 @@
                 </style>
                 <div class="school-fee-card">
                     <h2 id="school-fee-title">FEE BREAKDOWN</h2>
-                    <div class="school-fee-selectors">
+                    <div class="school-fee-selectors" hidden aria-hidden="true">
                         <label for="school-fee-school">Select School:
                             <select id="school-fee-school">
                                 <option value="">Select a school</option>
@@ -206,7 +220,7 @@
                             <select id="school-fee-class" disabled><option value="">Select a school first</option></select>
                         </label>
                     </div>
-                    <p id="school-fee-status" class="school-fee-status" role="status" aria-live="polite">Select a school to view its fee structure.</p>
+                    <p id="school-fee-status" class="school-fee-status" role="status" aria-live="polite">Choose your school and class in the portal to view the fee breakdown.</p>
                     <div class="school-fee-table-wrap">
                         <table id="school-fee-table" hidden>
                             <caption class="school-fee-caption"></caption>
@@ -222,6 +236,8 @@
                         const section = document.getElementById('school-fee-structure');
                         const school = document.getElementById('school-fee-school');
                         const classSelect = document.getElementById('school-fee-class');
+                        const portalSchool = document.getElementById('portal-entry-school');
+                        const portalClass = document.getElementById('portal-entry-class');
                         const status = document.getElementById('school-fee-status');
                         const table = document.getElementById('school-fee-table');
                         let classes = new Map();
@@ -232,6 +248,34 @@
                             status.classList.toggle('is-error', Boolean(isError));
                         }
 
+                        function showSelectedClass() {
+                            table.hidden = true;
+                            if (!portalClass.value) {
+                                setStatus('Choose a class in the portal to view its fees.');
+                                return;
+                            }
+                            if (classSelect.disabled) {
+                                setStatus('Loading fee breakdown...');
+                                return;
+                            }
+                            const selectedClass = portalClass.value.toUpperCase().replace(/[\s-]+/g, '');
+                            const feeClass = Array.from(classes.keys()).find((name) =>
+                                name.toUpperCase().replace(/[\s-]+/g, '') === selectedClass
+                            );
+                            if (!feeClass) {
+                                setStatus('No fee breakdown is available for the selected class.', true);
+                                return;
+                            }
+                            classSelect.value = feeClass;
+                            classSelect.dispatchEvent(new Event('change'));
+                        }
+
+                        portalSchool.addEventListener('change', () => {
+                            school.value = portalSchool.value;
+                            school.dispatchEvent(new Event('change'));
+                        });
+                        portalClass.addEventListener('change', showSelectedClass);
+
                         school.addEventListener('change', async () => {
                             const selectedSchool = school.value;
                             const request = ++requestNumber;
@@ -240,7 +284,7 @@
                             classSelect.disabled = true;
                             table.hidden = true;
                             section.removeAttribute('aria-busy');
-                            if (!selectedSchool) { setStatus('Select a school to view its fee structure.'); return; }
+                            if (!selectedSchool) { setStatus('Choose your school and class in the portal to view the fee breakdown.'); return; }
                             section.setAttribute('aria-busy', 'true');
                             setStatus('Loading fee structure...');
                             const controller = new AbortController();
@@ -252,12 +296,12 @@
                                 classSelect.replaceChildren(new Option('Select a class', ''));
                                 classes.forEach((rows, name) => classSelect.add(new Option(name, name)));
                                 classSelect.disabled = false;
-                                setStatus('Select a class to view its fees.');
+                                showSelectedClass();
                             } catch (error) {
                                 if (request !== requestNumber) return;
                                 school.value = '';
                                 classSelect.replaceChildren(new Option('Classes unavailable', ''));
-                                setStatus('Unable to load fees. Please select the school again to retry.', true);
+                                setStatus('Unable to load fees for this selection. Change your school in the portal to retry.', true);
                                 console.error('School fee structure:', error);
                             } finally {
                                 clearTimeout(timeout);
@@ -267,7 +311,7 @@
 
                         classSelect.addEventListener('change', () => {
                             table.hidden = true;
-                            if (!classSelect.value) { setStatus('Select a class to view its fees.'); return; }
+                            if (!classSelect.value) { setStatus('Choose a class in the portal to view its fees.'); return; }
                             const rows = classes.get(classSelect.value);
                             const headers = rows[0];
                             const data = rows.slice(1);
@@ -294,54 +338,6 @@
                     }());
                 </script>
             </section>
-        </section>
-
-        <section id="fee">
-            <h3>Fee Payment</h3>
-            <a class="student-fee-portal-button" href="student-fees.html">Open Student Fee Portal <span aria-hidden="true">→</span><small>View verified monthly dues, yearly dues and receipt history</small></a>
-            <div class="fee-payment">
-                <label for="school-select" hidden>Select School:</label>
-                <select id="school-select" hidden aria-hidden="true" tabindex="-1">
-                    <option value="">--Select School--</option>
-                    <option value="bokakhat">Bokakhat Jatiya Bidyalay</option>
-                    <option value="brahmaputra">Brahmaputra Jatiya Bidyalay</option>
-                    <option value="mohuramukh">Mohuramukh Jatiya Bidyalay</option>
-                </select>
-                <label for="fee-type-select">Select Fee Type:</label>
-                <select id="fee-type-select" disabled>
-                    <option value="">--Select Fee Type--</option>
-                    <option value="yearly">Yearly Fee</option>
-                    <option value="monthly">Monthly Fee</option>
-                </select>
-                <p id="amount-display">Amount: </p>
-                <button id="previous-payment-toggle" class="previous-payment-toggle" type="button" aria-expanded="false" aria-controls="previous-payment-panel">Show Verified Previous Payments</button>
-                <div id="previous-payment-panel" class="previous-payment-panel" aria-label="Previous payment lookup" hidden>
-                    <h4>See Your Verified Previous Payments</h4>
-                    <div class="previous-payment-grid">
-                        <div class="previous-payment-field">
-                            <label for="previous-payment-roll">Roll Number:</label>
-                            <input id="previous-payment-roll" type="search" autocomplete="off" placeholder="Roll number">
-                        </div>
-                        <div class="previous-payment-field">
-                            <label for="previous-payment-name">Name:</label>
-                            <input id="previous-payment-name" type="search" autocomplete="off" placeholder="Student name">
-                        </div>
-                        <div class="previous-payment-field">
-                            <label for="previous-payment-father">Father Name:</label>
-                            <input id="previous-payment-father" type="search" autocomplete="off" placeholder="Father name">
-                        </div>
-                    </div>
-                    <div class="previous-payment-actions">
-                        <button id="previous-payment-search" class="previous-payment-button" type="button">Search</button>
-                        <button id="previous-payment-clear" class="previous-payment-button secondary" type="button">Clear</button>
-                    </div>
-                    <div id="previous-payment-status" class="previous-payment-status" aria-live="polite"></div>
-                    <div id="previous-payment-results" class="previous-payment-results" aria-live="polite">
-                        <p class="previous-payment-empty">No payment searched yet.</p>
-                    </div>
-                </div>
-                <button id="pay-button" disabled>Pay</button>
-            </div>
         </section>
 
         <section id="rankers">
@@ -379,7 +375,7 @@
     <nav class="mobile-bottom-nav" aria-label="Mobile navigation" inert>
         <a class="is-active" href="#home"><span>⌂</span><small>Home</small></a>
         <a href="#schools"><span>▦</span><small>Schools</small></a>
-        <a href="#fee"><span>₹</span><small>Fees</small></a>
+        <a href="student-fees.html"><span>₹</span><small>Fees</small></a>
         <a href="#rankers"><span>★</span><small>Rankers</small></a>
     </nav>
 
@@ -469,7 +465,7 @@
     </footer>
 
   <script src="../../assets/js/school-data.js"></script>
-  <script src="../../assets/js/native-forms-api.js?v=secure-session-2"></script>
+  <script src="../../assets/js/native-forms-api.js?v=deployment-v8"></script>
   <script src="school.js?v=20261201-native-admissions-v2"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>

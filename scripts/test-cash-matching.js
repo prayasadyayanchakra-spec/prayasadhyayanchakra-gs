@@ -34,6 +34,7 @@ for (const base of ["pages", "public/pages"]) {
 
     context.Utilities = { formatDate: (date, timezone, format) => format === "yyyy" ? "2026" : "12" };
     context.Session = { getScriptTimeZone: () => "Asia/Kolkata" };
+    context.studentFeeDate_ = () => "2026-12-01";
     context.feeOptionsForSource_ = () => [{ className: "V", monthlyFee: 10, yearlyFee: null }];
     context.getVerifiedPaymentSheet_ = () => ({ getLastRow: () => 1 });
     const dashboard = context.feeDashboardForStudent_({ studentId: "student", schoolKey: "bokakhat", className: "V", admissionDate: "2026-12-01" });
@@ -84,5 +85,33 @@ for (const base of ["pages", "public/pages"]) {
     assert.equal(result.matchingStatus, "NOT APPLICABLE");
     assert.equal(writes[0][0], "VERIFIED / PAID");
     assert.equal(writes[0][6], "NOT APPLICABLE");
+  });
+
+  test(`${base}: monthly UPI approval rechecks the bank-date fine`, () => {
+    const context = backend();
+    const row = Array(21).fill("");
+    Object.assign(row, { 0: "pay", 3: "student", 4: "2", 5: "bokakhat", 7: "V",
+      8: "2027-04", 9: "monthly", 10: 110, 11: "UPI", 13: "123456789012",
+      14: "PENDING VERIFICATION", 19: 100, 20: 10 });
+    const paymentSheet = { getRange: () => ({ getValues: () => [row.slice()], setValues() {} }) };
+    const verifiedRows = [];
+    const verifiedSheet = { appendRow: (values) => verifiedRows.push(values) };
+    context.getFeePaymentSheet_ = () => paymentSheet;
+    context.getVerifiedPaymentSheet_ = () => verifiedSheet;
+    context.getPaymentAuditSheet_ = () => ({});
+    context.appendPaymentAudit_ = () => {};
+    context.findCellRow_ = (sheet) => sheet === paymentSheet ? 2 : 0;
+    context.verifiedFeePeriodExists_ = () => false;
+    context.studentFeeDate_ = () => "2027-06-01";
+    context.Utilities = { getUuid: () => "12345678-1234-1234-1234-123456789abc" };
+    const transaction = { date: "2027-05-02", amount: 11000, type: "credit", school: "bokakhat" };
+    context.getTransactionMatchContext_ = () => ({ byUtr: { "123456789012": [transaction] }, claimed: {} });
+    const request = { token: "test", paymentId: "pay", updateType: "approve-fee-payment" };
+    transaction.date = "2027-05-01";
+    assert.throws(() => context.updateFeePayment_(request), /bank amount does not match/i);
+    assert.equal(verifiedRows.length, 0);
+    transaction.date = "2027-05-02";
+    assert.equal(context.updateFeePayment_(request).paymentStatus, "VERIFIED / PAID");
+    assert.equal(verifiedRows[0][9], 110);
   });
 }

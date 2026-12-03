@@ -45,6 +45,7 @@ async function loadPortal(base, monthlyDues, yearlyDues) {
     document: { getElementById: element, createElement: (tag) => new Element(tag) },
     window: {
       PACNativeForms: { request: async () => data },
+      PACSchoolPaymentQr: { bokakhat: "bokakhatjatiyabidyalayaupiqrcode.jpeg" },
       crypto: { getRandomValues: (bytes) => bytes.fill(1) }
     },
     sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
@@ -63,6 +64,18 @@ const due = (feeType, period, status, amount) => ({ feeType, period, status, amo
 const cardTitle = (card) => card.children[0].children[0].children[0].textContent;
 
 for (const base of ["pages", "public/pages"]) {
+  test(`${base}: monthly cards and payment dialog explain the late fine`, async () => {
+    const element = await loadPortal(base,
+      [{ ...due("monthly", "2027-04", "DUE", 110), baseFee: 100, lateFine: 10, lateDays: 2 }],
+      []);
+    const card = element("monthly-dues").children[0];
+    assert.match(card.children.find((child) => child.tag === "small").textContent, /₹100\.00.*₹10\.00.*2 days/);
+    card.children.find((child) => child.tag === "button").click();
+    assert.equal(element("payment-amount").textContent, "₹110.00");
+    assert.match(element("payment-fine-note").textContent, /bank transaction date.*statement must be imported/);
+    assert.equal(element("payment-fine-note").hidden, false);
+  });
+
   test(`${base}: March has distinct monthly and yearly payment cards`, async () => {
     const element = await loadPortal(base,
       [due("monthly", "2027-03", "DUE", 50)],
