@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PRAYAS Admin</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../assets/css/advanced-theme.css?v=statement-upload-1">
   <link rel="stylesheet" href="../assets/css/admissions-admin.css?v=3">
 </head>
@@ -14,12 +15,19 @@
       <span>Prayas Admin</span>
     </a>
     <ul class="nav-links">
-      <li><a href="../index.html">Public Home</a></li>
-      <li><a href="#applied-students-section">Admission</a></li>
-      <li><a href="#fee-payments-section" data-admin-protected-target>Payment</a></li>
-      <li><a href="#applied-students-section">Students</a></li>
-      <li><a href="#admin-statement-upload-section" data-admin-protected-target>Statement</a></li>
-      <li><button id="adminLoginLink" class="nav-login-link admin-nav-login" type="button">Admin</button></li>
+      <li><a href="../index.html"><i class="fas fa-home"></i> Public Home</a></li>
+      <li><a href="#applied-students-section"><i class="fas fa-clipboard-list"></i> Admission</a></li>
+      <li><a href="#fee-payments-section" data-admin-protected-target><i class="fas fa-credit-card"></i> Payment</a></li>
+      <li><a href="#applied-students-section"><i class="fas fa-users"></i> Students</a></li>
+      <li><a href="#admin-statement-upload-section" data-admin-protected-target><i class="fas fa-file-invoice-dollar"></i> Statement</a></li>
+      <li id="chitrakala-admin-nav" hidden><a href="#chitrakala-admin-section"><i class="fas fa-paintbrush"></i> Chitrakala</a></li>
+      <li id="book-rally-admin-nav" hidden><a href="#book-rally-admin-section"><i class="fas fa-book"></i> Book Rally</a></li>
+      <li id="computer-admin-nav" hidden><a href="#computer-admin-section"><i class="fas fa-computer"></i> Computer</a></li>
+      <li id="sangeet-admin-nav" hidden><a href="#sangeet-admin-section"><i class="fas fa-music"></i> Sangeet</a></li>
+      <li id="publications-admin-nav" hidden><a href="#publications-admin-section"><i class="fas fa-newspaper"></i> Publications</a></li>
+      <li id="amar-pathar-admin-nav" hidden><a href="#amar-pathar-admin-section"><i class="fas fa-bookmark"></i> Amar Pathar</a></li>
+      <li id="kabya-admin-nav" hidden><a href="#kabya-admin-section"><i class="fas fa-pen-fancy"></i> Kabya Kanan</a></li>
+      <li><button id="adminLoginLink" class="nav-login-link admin-nav-login" type="button"><i class="fas fa-lock"></i> Admin</button></li>
     </ul>
   </nav>
 
@@ -55,6 +63,7 @@
     <section id="admin-analytics-section" class="admin-analytics-section" aria-hidden="true" hidden>
       <div class="admin-analytics-header">
         <div>
+          <div class="section-logo-container"><i class="fas fa-chart-line"></i></div>
           <p class="eyebrow">Super Admin</p>
           <h2>Student &amp; Balance Analytics</h2>
           <p id="admin-analytics-status">Analytics are locked until Super Admin login.</p>
@@ -94,6 +103,7 @@
     <section id="admin-student-details-section" class="admin-student-details-section" aria-hidden="true" hidden>
       <div class="admin-student-header">
         <div>
+          <div class="section-logo-container"><i class="fas fa-user-graduate"></i></div>
           <h2>Student Details</h2>
           <p id="admin-student-access-message">Login as an admin to view student records.</p>
         </div>
@@ -123,7 +133,12 @@
     </section>
     <section id="applied-students-section" class="applied-students-section">
       <div class="applied-students-header">
-        <div><p class="eyebrow">Admissions</p><h2>Applied Students</h2><p>Review applications and verify payment records for authorised schools.</p></div>
+        <div>
+          <div class="section-logo-container"><i class="fas fa-file-alt"></i></div>
+          <p class="eyebrow">Admissions</p>
+          <h2>Applied Students</h2>
+          <p>Review applications and verify payment records for authorised schools.</p>
+        </div>
         <button id="admissions-logout" type="button" class="applied-secondary" hidden>Sign out</button>
       </div>
       <p id="admissions-status" class="applied-status" role="status" aria-live="polite">Checking secure admissions access…</p>
@@ -146,12 +161,12 @@
       </div>
       <div id="applied-students-tools" hidden>
         <form id="school-admin-form" class="school-admin-form" hidden>
-          <h3>Create school admin</h3>
-          <label>School<select name="school" required><option value="">Select school</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option></select></label>
+          <h3>Create institution admin</h3>
+          <label>Institution<select name="school" required><option value="">Select institution</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option><option value="chitrakala">Bokakhat Chitrakala Bidyalay</option><option value="book-rally">Prayas Book Rally</option><option value="computer">Computer Education Center</option><option value="sangeet">Sangeet Kala Academy</option><option value="publications">Publications</option><option value="amar-pathar">Amar Pathar</option><option value="kabya">Prayas Kabya Kanan</option></select></label>
           <label>Display name<input name="displayName" maxlength="80" required></label>
           <label>Username<input name="username" minlength="3" maxlength="64" required></label>
           <label>Temporary password (12+ characters)<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
-          <button type="submit" class="applied-secondary">Create school admin</button>
+          <button type="submit" class="applied-secondary">Create admin</button>
         </form>
         <form id="applied-students-filters" class="applied-filters">
           <label>Search<input name="search" type="search" placeholder="Name, application ID, phone or UTR"></label>
@@ -178,16 +193,257 @@
         <div id="application-actions" class="application-actions"></div>
       </dialog>
     </section>
+    <section id="chitrakala-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-paintbrush"></i></div>
+          <p class="eyebrow">Chitrakala</p>
+          <h2>Cash admissions and payments</h2>
+          <p>Approve only after receiving cash. Approved admissions move to the student register.</p>
+        </div>
+        <button id="chitrakala-admin-reload" class="applied-secondary" type="button">Refresh</button>
+      </div>
+      <p id="chitrakala-admin-status" class="applied-status" role="status" aria-live="polite"></p>
+      <h3>Admission applications</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Application</th><th>Date</th><th>Name</th><th>Phone</th><th>Class</th><th>Amount</th><th>Status</th><th>Review</th></tr></thead><tbody id="chitrakala-admin-applications"></tbody></table></div>
+      <h3>Student cash payments</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Payment</th><th>Roll</th><th>Class</th><th>Fee</th><th>Period</th><th>Amount</th><th>Status</th><th>Review</th></tr></thead><tbody id="chitrakala-admin-payments"></tbody></table></div>
+      <h3>Approved students</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Student ID</th><th>Roll</th><th>Name</th><th>Phone</th><th>Class</th><th>Admission date</th></tr></thead><tbody id="chitrakala-admin-students"></tbody></table></div>
+    </section>
+    <section id="book-rally-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-book"></i></div>
+          <p class="eyebrow">Prayas Book Rally</p>
+          <h2>Catalogue, orders and balances</h2>
+          <p>This catalogue is separate from the existing public catalogue. Stock quantities are updated manually.</p>
+          <p><a href="book-rally/bookrally.html?admin=superadmin#publication-party-balances" target="_blank" rel="noopener">View existing public catalogue and published party balances</a></p>
+        </div>
+        <button id="book-rally-reload" class="applied-secondary" type="button">Refresh</button>
+      </div>
+      <p id="book-rally-status" class="applied-status" role="status" aria-live="polite"></p>
+      <form id="book-rally-book-form" class="school-admin-form">
+        <h3>Add or update a book</h3>
+        <label>Book ID<input name="bookId" maxlength="100" required></label>
+        <label>Book name<input name="name" maxlength="160" required></label>
+        <label>Author<input name="author" maxlength="160"></label>
+        <label>Description<input name="description" maxlength="500"></label>
+        <label>Rate (₹)<input name="rate" type="number" min="0" max="100000000" step="0.01" required></label>
+        <label>Available quantity<input name="quantity" type="number" min="0" max="1000000" step="1" required></label>
+        <label>Image URL<input name="image" type="url" maxlength="500"></label>
+        <label>PDF URL<input name="pdf" type="url" maxlength="500"></label>
+        <button type="submit" class="applied-secondary">Save book</button>
+      </form>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Book ID</th><th>Name</th><th>Author</th><th>Rate</th><th>Quantity</th><th></th></tr></thead><tbody id="book-rally-books"></tbody></table></div>
+      <h3>Website orders</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Book</th><th>Quantity</th><th>Customer</th><th>Phone</th><th>Address</th><th>Status</th><th>Action</th></tr></thead><tbody id="book-rally-orders"></tbody></table></div>
+      <form id="book-rally-ledger-form" class="school-admin-form">
+        <h3>Record a sale, supplier charge or payment</h3>
+        <label>Entry type<select name="type" required><option value="">Select type</option><option value="customer-sale">Customer sale (increases amount owed to us)</option><option value="customer-payment">Customer payment (reduces amount owed to us)</option><option value="supplier-charge">Publisher charge (increases amount we owe)</option><option value="supplier-payment">Publisher payment (reduces amount we owe)</option></select></label>
+        <label>Customer or publisher name<input name="party" maxlength="160" required></label>
+        <label>Description (include book and quantity for sales)<input name="description" maxlength="500" required></label>
+        <label>Amount (₹)<input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label>
+        <button type="submit" class="applied-secondary">Record entry</button>
+      </form>
+      <h3>Party balances</h3>
+      <p>Balances are calculated from entries recorded here; existing published balances are not imported. Negative balances represent an advance or overpayment.</p>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Type</th><th>Party</th><th>Balance (₹)</th></tr></thead><tbody id="book-rally-balances"></tbody></table></div>
+      <h3>Ledger</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Description</th><th>Amount</th><th>Recorded by</th></tr></thead><tbody id="book-rally-ledger"></tbody></table></div>
+    </section>
+    <section id="publications-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-newspaper"></i></div>
+          <p class="eyebrow">Publications</p>
+          <h2>Catalogue, orders and customer balances</h2>
+          <p>This catalogue is separate from the existing public catalogue. Stock quantities are updated manually.</p>
+          <p><a href="publications/publications.html" target="_blank" rel="noopener">View existing public catalogue</a></p>
+        </div>
+        <button id="publications-reload" class="applied-secondary" type="button">Refresh</button>
+      </div>
+      <p id="publications-status" class="applied-status" role="status" aria-live="polite"></p>
+      <form id="publications-book-form" class="school-admin-form">
+        <h3>Add or update a book</h3>
+        <label>Book ID<input name="bookId" maxlength="100" required></label>
+        <label>Book name<input name="name" maxlength="160" required></label>
+        <label>Author<input name="author" maxlength="160"></label>
+        <label>Description<input name="description" maxlength="500"></label>
+        <label>Rate (₹)<input name="rate" type="number" min="0" max="100000000" step="0.01" required></label>
+        <label>Available quantity<input name="quantity" type="number" min="0" max="1000000" step="1" required></label>
+        <label>Image URL<input name="image" type="url" maxlength="500"></label>
+        <label>PDF URL<input name="pdf" type="url" maxlength="500"></label>
+        <button type="submit" class="applied-secondary">Save book</button>
+      </form>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Book ID</th><th>Name</th><th>Author</th><th>Rate</th><th>Quantity</th><th></th></tr></thead><tbody id="publications-books"></tbody></table></div>
+      <h3>Website orders</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Book</th><th>Quantity</th><th>Customer</th><th>Phone</th><th>Address</th><th>Status</th><th>Action</th></tr></thead><tbody id="publications-orders"></tbody></table></div>
+      <form id="publications-ledger-form" class="school-admin-form">
+        <h3>Record a customer sale or payment</h3>
+        <label>Entry type<select name="type" required><option value="">Select type</option><option value="customer-sale">Customer sale (increases amount owed to us)</option><option value="customer-payment">Customer payment (reduces amount owed to us)</option></select></label>
+        <label>Customer name<input name="party" maxlength="160" required></label>
+        <label>Description (include book and quantity for sales)<input name="description" maxlength="500" required></label>
+        <label>Amount (₹)<input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label>
+        <button type="submit" class="applied-secondary">Record entry</button>
+      </form>
+      <h3>Customer balances</h3>
+      <p>Balances use entries recorded here and start at zero. Negative balances represent an advance or overpayment.</p>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Type</th><th>Customer</th><th>Balance (₹)</th></tr></thead><tbody id="publications-balances"></tbody></table></div>
+      <h3>Ledger</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Date</th><th>Type</th><th>Customer</th><th>Description</th><th>Amount</th><th>Recorded by</th></tr></thead><tbody id="publications-ledger"></tbody></table></div>
+    </section>
+    <section id="amar-pathar-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-bookmark"></i></div>
+          <p class="eyebrow">Amar Pathar</p>
+          <h2>Items, orders and balances</h2>
+          <p>The public catalogue uses these items. Stock quantities are updated manually.</p>
+          <p><a href="amar-pathar/amarpathar.html" target="_blank" rel="noopener">View public catalogue</a></p>
+        </div>
+        <button id="amar-pathar-reload" class="applied-secondary" type="button">Refresh</button>
+      </div>
+      <p id="amar-pathar-status" class="applied-status" role="status" aria-live="polite"></p>
+      <form id="amar-pathar-book-form" class="school-admin-form">
+        <h3>Add or update an item</h3>
+        <label>Item ID<input name="bookId" maxlength="100" required></label>
+        <label>Item name<input name="name" maxlength="160" required></label>
+        <label>Category<input name="author" maxlength="160"></label>
+        <label>Description<input name="description" maxlength="500"></label>
+        <label>Rate (₹)<input name="rate" type="number" min="0" max="100000000" step="0.01" required></label>
+        <label>Available quantity<input name="quantity" type="number" min="0" max="1000000" step="1" required></label>
+        <label>Image URL<input name="image" type="url" maxlength="500"></label>
+        <label>Detail URL<input name="pdf" type="url" maxlength="500"></label>
+        <button type="submit" class="applied-secondary">Save item</button>
+      </form>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Item ID</th><th>Name</th><th>Category</th><th>Rate</th><th>Quantity</th><th></th></tr></thead><tbody id="amar-pathar-books"></tbody></table></div>
+      <h3>Website orders</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Item</th><th>Quantity</th><th>Customer</th><th>Phone</th><th>Address</th><th>Status</th><th>Action</th></tr></thead><tbody id="amar-pathar-orders"></tbody></table></div>
+      <form id="amar-pathar-ledger-form" class="school-admin-form">
+        <h3>Record a sale, supplier charge or payment</h3>
+        <label>Entry type<select name="type" required><option value="">Select type</option><option value="customer-sale">Customer sale (increases amount owed to us)</option><option value="customer-payment">Customer payment (reduces amount owed to us)</option><option value="supplier-charge">Supplier charge (increases amount we owe)</option><option value="supplier-payment">Supplier payment (reduces amount we owe)</option></select></label>
+        <label>Customer or supplier name<input name="party" maxlength="160" required></label>
+        <label>Description (include item and quantity for sales)<input name="description" maxlength="500" required></label>
+        <label>Amount (₹)<input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label>
+        <button type="submit" class="applied-secondary">Record entry</button>
+      </form>
+      <h3>Party balances</h3>
+      <p>Balances use entries recorded here and start at zero. Existing published balances are not imported. Negative balances represent an advance or overpayment.</p>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Type</th><th>Party</th><th>Balance (₹)</th></tr></thead><tbody id="amar-pathar-balances"></tbody></table></div>
+      <h3>Ledger</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Date</th><th>Type</th><th>Party</th><th>Description</th><th>Amount</th><th>Recorded by</th></tr></thead><tbody id="amar-pathar-ledger"></tbody></table></div>
+    </section>
+    <section id="computer-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-desktop"></i></div>
+          <p class="eyebrow">Computer Education Center</p>
+          <h2>Admissions and cash fees</h2>
+          <p>Only the dedicated Computer Education admin can approve cash. Super Admin has read-only access.</p>
+        </div>
+        <button id="computer-admin-reload" class="applied-secondary" type="button">Refresh</button>
+      </div>
+      <p id="computer-admin-status" class="applied-status" role="status" aria-live="polite"></p>
+      <h3>Courses and current fees</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Course</th><th>Admission fee</th><th>Monthly fee</th></tr></thead><tbody id="computer-admin-courses"></tbody></table></div>
+      <h3>Admission applications</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Application</th><th>Date</th><th>Name</th><th>Phone</th><th>Course</th><th>Admission fee</th><th>Status</th><th>Review</th></tr></thead><tbody id="computer-admin-applications"></tbody></table></div>
+      <h3>Approved students</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Student ID</th><th>Name</th><th>Phone</th><th>Course</th><th>Admission date</th></tr></thead><tbody id="computer-admin-students"></tbody></table></div>
+      <form id="computer-payment-form" class="school-admin-form" hidden>
+        <h3>Confirm a monthly cash payment</h3>
+        <label>Student<select name="studentId" required><option value="">Select student</option></select></label>
+        <label>Fee month<input name="period" type="month" required></label>
+        <p id="computer-payment-amount">Select a student to see the current fee.</p>
+        <button type="submit" class="applied-secondary">Confirm cash and record payment</button>
+      </form>
+      <h3>Approved cash payments</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Payment</th><th>Student ID</th><th>Course</th><th>Fee type</th><th>Month</th><th>Amount</th><th>Date</th><th>Approved by</th></tr></thead><tbody id="computer-admin-payments"></tbody></table></div>
+    </section>
+    <section id="sangeet-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-music"></i></div>
+          <p class="eyebrow">Sangeet Kala Academy</p>
+          <h2>Classes, admissions and cash fees</h2>
+          <p>Only the dedicated Sangeet admin can approve cash and manage classes. Super Admin has read-only access.</p>
+        </div>
+        <button id="sangeet-admin-reload" class="applied-secondary" type="button">Refresh</button>
+      </div>
+      <p id="sangeet-admin-status" class="applied-status" role="status" aria-live="polite"></p>
+      <form id="sangeet-class-form" class="school-admin-form" hidden>
+        <h3>Add or update class and instrument fees</h3>
+        <label>Class<input name="className" maxlength="80" required></label>
+        <label>Instrument<input name="instrument" maxlength="80" required></label>
+        <label>Admission fee (₹)<input name="admissionFee" type="number" min="0" max="100000000" step="0.01" required></label>
+        <label>Monthly fee (₹)<input name="monthlyFee" type="number" min="0.01" max="100000000" step="0.01" required></label>
+        <button type="submit" class="applied-secondary">Save class and instrument</button>
+      </form>
+      <h3>Classes and current fees</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Class and instrument</th><th>Admission fee</th><th>Monthly fee</th></tr></thead><tbody id="sangeet-admin-courses"></tbody></table></div>
+      <h3>Admission applications</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Application</th><th>Date</th><th>Name</th><th>Phone</th><th>Class and instrument</th><th>Admission fee</th><th>Status</th><th>Review</th></tr></thead><tbody id="sangeet-admin-applications"></tbody></table></div>
+      <h3>Approved students</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Student ID</th><th>Name</th><th>Phone</th><th>Class and instrument</th><th>Admission date</th></tr></thead><tbody id="sangeet-admin-students"></tbody></table></div>
+      <form id="sangeet-payment-form" class="school-admin-form" hidden>
+        <h3>Confirm a monthly cash payment</h3>
+        <label>Student<select name="studentId" required><option value="">Select student</option></select></label>
+        <label>Fee month<input name="period" type="month" required></label>
+        <p id="sangeet-payment-amount">Select a student to see the current fee.</p>
+        <button type="submit" class="applied-secondary">Confirm cash and record payment</button>
+      </form>
+      <h3>Approved cash payments</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Payment</th><th>Student ID</th><th>Class and instrument</th><th>Fee type</th><th>Month</th><th>Amount</th><th>Date</th><th>Approved by</th></tr></thead><tbody id="sangeet-admin-payments"></tbody></table></div>
+    </section>
+    <section id="kabya-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-pen-fancy"></i></div>
+          <p class="eyebrow">Prayas Kabya Kanan</p>
+          <h2>Classes, admissions and cash fees</h2>
+          <p>No admission fee. Only the dedicated Kabya Kanan admin can review admissions, manage classes and confirm monthly cash. Super Admin has read-only access.</p>
+        </div>
+        <button id="kabya-admin-reload" class="applied-secondary" type="button">Refresh</button>
+      </div>
+      <p id="kabya-admin-status" class="applied-status" role="status" aria-live="polite"></p>
+      <form id="kabya-class-form" class="school-admin-form" hidden>
+        <h3>Add or update a class</h3>
+        <label>Class<input name="className" maxlength="80" required></label>
+        <label>Monthly fee (₹)<input name="monthlyFee" type="number" min="0.01" max="100000000" step="0.01" required></label>
+        <button type="submit" class="applied-secondary">Save class</button>
+      </form>
+      <h3>Classes and current fees</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Class</th><th>Admission fee</th><th>Monthly fee</th></tr></thead><tbody id="kabya-admin-courses"></tbody></table></div>
+      <h3>Admission applications</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Application</th><th>Date</th><th>Name</th><th>Phone</th><th>Class</th><th>Admission fee</th><th>Status</th><th>Review</th></tr></thead><tbody id="kabya-admin-applications"></tbody></table></div>
+      <h3>Approved students</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Student ID</th><th>Name</th><th>Phone</th><th>Class</th><th>Admission date</th></tr></thead><tbody id="kabya-admin-students"></tbody></table></div>
+      <form id="kabya-payment-form" class="school-admin-form" hidden>
+        <h3>Confirm a monthly cash payment</h3>
+        <label>Student<select name="studentId" required><option value="">Select student</option></select></label>
+        <label>Fee month<input name="period" type="month" required></label>
+        <p id="kabya-payment-amount">Select a student to see the current fee.</p>
+        <button type="submit" class="applied-secondary">Confirm cash and record payment</button>
+      </form>
+      <h3>Approved cash payments</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Payment</th><th>Student ID</th><th>Class</th><th>Fee type</th><th>Month</th><th>Amount</th><th>Date</th><th>Approved by</th></tr></thead><tbody id="kabya-admin-payments"></tbody></table></div>
+    </section>
     <section id="fee-payments-section" class="applied-students-section" hidden>
       <div class="applied-students-header">
-        <div><p class="eyebrow">Payments</p><h2>Student Fee Payments</h2><p>Match UTR and exact amount; confirm collection and approve each payment.</p></div>
+        <div>
+          <div class="section-logo-container"><i class="fas fa-credit-card"></i></div>
+          <p class="eyebrow">Payments</p>
+          <h2>Student Fee Payments</h2>
+          <p>Match UTR and exact amount; confirm collection and approve each payment.</p>
+        </div>
       </div>
       <form id="fee-payments-filters" class="applied-filters">
         <label>Search<input name="search" type="search" placeholder="Student, roll, payment ID or UTR"></label>
         <label>School<select name="school"><option value="">All authorised schools</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option></select></label>
         <label>Class<input name="className" type="search" placeholder="Any class"></label>
         <label>Payment status<select name="paymentStatus"><option value="">All</option><option>PENDING VERIFICATION</option><option>CASH – PENDING COLLECTION</option><option>VERIFIED / PAID</option><option>REJECTED</option></select></label>
-        <label>Transaction match<select name="matchingStatus"><option value="">All</option><option>MATCHED</option><option>NOT MATCHED</option><option>DUPLICATE TRANSACTION</option><option>PENDING VERIFICATION</option></select></label>
+        <label>Transaction match<select name="matchingStatus"><option value="">All</option><option>MATCHED</option><option>NOT MATCHED</option><option>DUPLICATE TRANSACTION</option><option>PENDING VERIFICATION</option><option>NOT APPLICABLE</option></select></label>
         <div class="applied-filter-actions"><button type="submit" class="applied-primary">Search</button><button type="button" id="fee-payments-reload" class="applied-secondary">Reload</button><button type="button" id="fee-payments-export" class="applied-secondary">Export Excel</button></div>
       </form>
       <p id="fee-payments-status" class="applied-status" role="status" aria-live="polite">Fee payments are locked.</p>
@@ -203,6 +459,7 @@
     <section id="admin-statement-upload-section" class="admin-statement-upload-section" aria-hidden="true" hidden>
       <div class="admin-statement-header">
         <div>
+          <div class="section-logo-container"><i class="fas fa-file-invoice-dollar"></i></div>
           <p class="eyebrow">Authorised Admin</p>
           <h2>Bank Statement Importer</h2>
           <p>Import PDF, Excel, or CSV statements. Preview rows before deduplication and saving to TRANSACTIONS.</p>
@@ -260,15 +517,18 @@
 
   <footer class="home-footer"><div class="footer-bottom-container"><p>© 2026 PRAYAS ADHYAYAN CHAKRA</p><a href="../index.html">Return to public website</a></div></footer>
 
-  <script src="../assets/js/native-forms-api.js?v=secure-session-2"></script>
+  <script src="../assets/js/native-forms-api.js?v=kabya-1"></script>
   <script src="../assets/js/responsive-site.js"></script>
   <script src="../assets/js/main-nav.js?v=secure-session-1"></script>
-  <script src="../assets/js/admissions-admin.js?v=secure-session-2"></script>
+  <script src="../assets/js/chitrakala-admin.js?v=1"></script>
+  <script src="../assets/js/trading-institution-admin.js?v=1"></script>
+  <script src="../assets/js/cash-institution-admin.js?v=2"></script>
+  <script src="../assets/js/admissions-admin.js?v=chitrakala-1"></script>
   <script src="../assets/js/admin-student-details.js"></script>
   <script src="../assets/js/admin-analytics.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="../assets/js/bank-statement-pdf.js?v=statement-pdf-parser-5"></script>
-  <script src="../assets/js/admin-statement-upload.js?v=statement-upload-8"></script>
+  <script src="../assets/js/admin-statement-upload.js?v=chitrakala-1"></script>
 </body>
 </html>

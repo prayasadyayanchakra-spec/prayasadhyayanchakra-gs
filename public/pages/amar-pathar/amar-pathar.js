@@ -4,7 +4,6 @@
 
 const AmarPatharManager = {
   // Google Sheets CSV Export URL
-  SHEET_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRk9uGPXJ5Sk1xwwncu-fINcadotK6k00ZIb-LgqP3v-UwQeTrMz3zTMgTX6I4AC-CGsLazpMXOAfr0/pub?gid=0&single=true&output=csv',
   BALANCE_SHEET_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRk9uGPXJ5Sk1xwwncu-fINcadotK6k00ZIb-LgqP3v-UwQeTrMz3zTMgTX6I4AC-CGsLazpMXOAfr0/pub?gid=1878695735&single=true&output=csv',
 
   // Placeholder image
@@ -206,7 +205,7 @@ const AmarPatharManager = {
 
         <div class="item-rate">${this.escapeHTML(itemRate)}</div>
 
-        <a href="${this.escapeHTML(orderLink)}" class="item-btn-order">Order Now</a>
+        ${qty > 0 ? `<a href="${this.escapeHTML(orderLink)}" class="item-btn-order">Order Now</a>` : '<button type="button" class="item-btn-order" disabled>Out of stock</button>'}
       </div>
     `;
 
@@ -354,7 +353,7 @@ const AmarPatharManager = {
   init: async function() {
     try {
       const [itemsData, balancesData] = await Promise.all([
-        this.fetchSheetData(this.SHEET_URL),
+        window.PACNativeForms.request('amarPatharCatalogue', {}).then((result) => result.items),
         this.fetchSheetData(this.BALANCE_SHEET_URL)
       ]);
       const itemsLoading = document.getElementById('items-loading');

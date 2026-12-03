@@ -194,6 +194,10 @@ a {
   gap: 16px;
 }
 
+.kabya-admission-form { display: grid; gap: 16px; }
+.kabya-admission-form input { width: 100%; min-height: 48px; padding: 12px 14px; border: 1px solid rgba(184, 0, 0, 0.2); border-radius: var(--kb-radius); font: inherit; }
+.kabya-admission-form button:disabled { opacity: .6; cursor: not-allowed; }
+
 .field-group {
   display: grid;
   gap: 8px;

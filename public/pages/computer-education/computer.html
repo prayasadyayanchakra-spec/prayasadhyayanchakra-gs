@@ -460,6 +460,12 @@
       }
     }
 
+    .computer-admission-form { display: grid; gap: 14px; margin-top: 18px; }
+    .computer-admission-form label { display: grid; gap: 4px; font-weight: 700; }
+    .computer-admission-form input, .computer-admission-form select { min-height: 44px; padding: 8px; border: 1px solid #bba; border-radius: 6px; font: inherit; }
+    .computer-admission-form button { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--pc-red-800); color: white; font: inherit; cursor: pointer; }
+    .computer-admission-form button:disabled { opacity: .6; cursor: not-allowed; }
+
     @media (prefers-reduced-motion: reduce) {
       *,
       *::before,
@@ -561,6 +567,19 @@
         </article>
       </section>
 
+      <h2 class="section-title">Apply for admission</h2>
+      <section class="card">
+        <p>Submit an application and pay the admission fee in cash at the center. Admission is confirmed only after the dedicated admin approves it.</p>
+        <form id="computer-admission-form" class="computer-admission-form" data-cash-admission="computer">
+          <label>Full name<input name="fullName" maxlength="120" required></label>
+          <label>Phone number<input name="phone" type="tel" inputmode="tel" pattern="(\+91)?[6-9][0-9]{9}" maxlength="16" required></label>
+          <label>Course<select name="course" required disabled><option value="">Loading courses...</option></select></label>
+          <p id="computer-admission-fee"></p>
+          <button type="submit" disabled>Submit application</button>
+        </form>
+        <p id="computer-admission-status" role="status" aria-live="polite"></p>
+      </section>
+
       <h2 class="section-title">Development Roadmap</h2>
       <section class="roadmap">
         <div class="roadmap-item">
@@ -584,6 +603,8 @@
       </section>
     </main>
   </div>
+  <script src="../../assets/js/native-forms-api.js?v=computer-1"></script>
+  <script src="../../assets/js/cash-institution-admission.js?v=1"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
 </body>

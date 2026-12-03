@@ -1,18 +1,4 @@
-/* ============================================================
-   BOKAKHAT CHITRAKALA BIDYALAY - SHEET-DRIVEN FEE PAYMENT
-
-   Google Sheet schema:
-   Class | Monthly Fee | Admission Fee
-
-   Publish the sheet as CSV:
-   File > Share > Publish to web > choose sheet tab > CSV
-   Then paste the CSV URL in CONFIG.sheetCsvUrl below.
-   ============================================================ */
-
-const CONFIG = {
-  // Live Chitrakala fee sheet. If you change the sheet, publish it as CSV and replace this URL.
-  sheetCsvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTQvEWGbxPuu0kLUlqMhJTxUca_XTEaGO_vtnADLBvbLrBvIzdJ9yzL2URnnWgl0j3mwPRfPD4PHAZQ/pub?gid=0&single=true&output=csv"
-};
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTQvEWGbxPuu0kLUlqMhJTxUca_XTEaGO_vtnADLBvbLrBvIzdJ9yzL2URnnWgl0j3mwPRfPD4PHAZQ/pub?gid=0&single=true&output=csv";
 
 const state = {
   rows: [],
@@ -27,6 +13,8 @@ const elements = {};
 document.addEventListener("DOMContentLoaded", () => {
   cacheElements();
   bindEvents();
+  initializeCashForms();
+  initializeFeeTable();
   initializeFeePage();
 });
 
@@ -52,42 +40,44 @@ function bindEvents() {
 }
 
 async function initializeFeePage() {
-  setStatus("Loading fee structure...", "loading");
+  setStatus("Loading payment options...", "loading");
   resetSelections();
 
   try {
     const rows = await loadFeeRows();
     applyRows(rows);
-    setStatus("Fee structure loaded. Select a fee type to continue.", "success");
+    setStatus("Payment options loaded. Select a fee type to continue.", "success");
+  } catch (error) {
+    console.error("Chitrakala payment options could not be loaded:", error);
+    clearFeeData();
+    setStatus(`Payment options unavailable: ${error.message || "Please contact the site administrator."}`, "error");
+  }
+}
+
+async function initializeFeeTable() {
+  try {
+    const response = await fetch(SHEET_CSV_URL, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Sheet request failed with status ${response.status}.`);
+    const table = parseCSV(await response.text());
+    if (table.length < 2) throw new Error("Sheet is empty or missing data rows.");
+    renderFeeTable(normalizeSheetRows(table));
   } catch (error) {
     console.error("Chitrakala fee sheet could not be loaded:", error);
-    clearFeeData();
-    setStatus("Fee structure could not be loaded from Google Sheets. Please check the published sheet URL.", "error");
+    elements.feeSheetTable.textContent = "Unable to load the fee structure. Use the published fee sheet link below.";
   }
 }
 
 async function loadFeeRows() {
-  if (!CONFIG.sheetCsvUrl || CONFIG.sheetCsvUrl.includes("PASTE_YOUR")) {
-    throw new Error("Google Sheet CSV URL is not configured.");
-  }
-
-  const response = await fetch(CONFIG.sheetCsvUrl, {
-    method: "GET",
-    headers: { Accept: "text/csv" }
+  const result = await window.PACNativeForms.request("chitrakalaFees", {});
+  const select = document.getElementById("chitrakala-student-class");
+  select.replaceChildren(new Option("Select class", ""));
+  return result.classes.map((item) => {
+    select.add(new Option(item.className, item.className));
+    return { className: item.className, fees: {
+      monthly: item.monthlyFee == null ? "" : String(item.monthlyFee),
+      admission: item.admissionFee == null ? "" : String(item.admissionFee)
+    } };
   });
-
-  if (!response.ok) {
-    throw new Error(`Sheet request failed with status ${response.status}`);
-  }
-
-  const csvText = await response.text();
-  const table = parseCSV(csvText);
-
-  if (table.length < 2) {
-    throw new Error("Sheet is empty or missing data rows.");
-  }
-
-  return normalizeSheetRows(table);
 }
 
 function applyRows(rows) {
@@ -95,8 +85,6 @@ function applyRows(rows) {
   state.feeTypes = extractFeeTypes(rows);
 
   renderFeeTypeOptions();
-  renderFeeTable();
-
   elements.feeType.disabled = state.feeTypes.length === 0;
   elements.feeType.innerHTML = state.feeTypes.length
     ? '<option value="">-- Select Fee Type --</option>' + state.feeTypes.map((type) => optionHTML(type.key, type.label)).join("")
@@ -123,12 +111,12 @@ function clearFeeData() {
   elements.feeType.innerHTML = '<option value="">Fee data unavailable</option>';
   elements.classType.disabled = true;
   elements.classType.innerHTML = '<option value="">-- Select Class --</option>';
-  elements.feeSheetTable.innerHTML = '<p class="error-message">Unable to load fee data from Google Sheets.</p>';
+  document.getElementById("chitrakala-student-class").replaceChildren(new Option("Classes unavailable", ""));
   hideAmountAndPayment();
 }
 
 function normalizeSheetRows(table) {
-  const headers = table[0].map((header) => header.trim()).filter(Boolean);
+  const headers = table[0].map((header) => header.trim());
   const classIndex = headers.findIndex((header) => normalizeKey(header) === "class");
 
   if (classIndex === -1) {
@@ -137,7 +125,12 @@ function normalizeSheetRows(table) {
 
   const feeColumns = headers
     .map((header, index) => ({ label: header, key: normalizeKey(header), index }))
-    .filter((column) => column.index !== classIndex);
+    .filter((column) => column.index !== classIndex && column.key);
+
+  if (!feeColumns.some((column) => column.key === "monthly") ||
+      !feeColumns.some((column) => column.key === "admission")) {
+    throw new Error('Sheet must include "Monthly Fee" and "Admission Fee" columns.');
+  }
 
   const rows = table.slice(1).map((row) => {
     const className = (row[classIndex] || "").trim();
@@ -195,19 +188,20 @@ function renderClassOptions(feeTypeKey) {
   }
 }
 
-function renderFeeTable() {
-  if (state.rows.length === 0 || state.feeTypes.length === 0) {
+function renderFeeTable(rows) {
+  const feeTypes = extractFeeTypes(rows);
+  if (rows.length === 0 || feeTypes.length === 0) {
     elements.feeSheetTable.innerHTML = '<p class="error-message">No fee data available.</p>';
     return;
   }
 
   const headerCells = [
     "<th>Class</th>",
-    ...state.feeTypes.map((feeType) => `<th>${escapeHTML(feeType.label)}</th>`)
+    ...feeTypes.map((feeType) => `<th>${escapeHTML(feeType.label)}</th>`)
   ].join("");
 
-  const bodyRows = state.rows.map((row) => {
-    const feeCells = state.feeTypes.map((feeType) => {
+  const bodyRows = rows.map((row) => {
+    const feeCells = feeTypes.map((feeType) => {
       const value = row.fees[feeType.key];
       return `<td>${escapeHTML(formatAmount(value))}</td>`;
     }).join("");
@@ -224,6 +218,7 @@ function renderFeeTable() {
 }
 
 function handleFeeTypeChange() {
+  document.getElementById("chitrakala-admission").hidden = true;
   state.selectedFeeType = elements.feeType.value;
   state.selectedClass = "";
   state.selectedAmount = "";
@@ -242,6 +237,7 @@ function handleFeeTypeChange() {
 }
 
 function handleClassChange() {
+  document.getElementById("chitrakala-admission").hidden = true;
   state.selectedClass = elements.classType.value;
   state.selectedAmount = "";
   hideAmountAndPayment();
@@ -290,12 +286,151 @@ function hideAmountAndPayment() {
 
 function handleAdmissionClick() {
   if (!hasSelection()) return;
-  openNativeFeeRequest("admission");
+  document.getElementById("chitrakala-admission-selection").textContent =
+    `Class: ${state.selectedClass} · Admission fee: ${formatAmount(state.selectedAmount)} · Cash`;
+  const section = document.getElementById("chitrakala-admission");
+  section.hidden = false;
+  section.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function handlePaymentClick() {
   if (!hasSelection()) return;
-  openNativeFeeRequest(getPaymentFeeTypeValue());
+  document.getElementById("chitrakala-student-class").value = state.selectedClass;
+  document.getElementById("chitrakala-student").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function initializeCashForms() {
+  const admissionForm = document.getElementById("chitrakala-admission-form");
+  const admissionStatus = document.getElementById("chitrakala-admission-status");
+  const lookup = document.getElementById("chitrakala-lookup-form");
+  const studentStatus = document.getElementById("chitrakala-student-status");
+  const dashboard = document.getElementById("chitrakala-dashboard");
+  const paymentForm = document.getElementById("chitrakala-payment-form");
+  const classSelect = document.getElementById("chitrakala-student-class");
+  const roll = document.getElementById("chitrakala-roll");
+  const type = document.getElementById("chitrakala-payment-type");
+  const periodSelect = document.getElementById("chitrakala-payment-period");
+  let student = null;
+  let dues = [];
+
+  function renderPeriods() {
+    periodSelect.replaceChildren(new Option("Select period", ""));
+    dues.filter((due) => due.feeType === type.value && (due.status === "DUE" || due.status === "UPCOMING")).forEach((due) => {
+      periodSelect.add(new Option(`${due.period} · ${formatAmount(due.amount)} · ${due.status}`, due.period));
+    });
+  }
+
+  function submissionId(key) {
+    let id = sessionStorage.getItem(key);
+    if (!id) {
+      if (!window.crypto || !window.crypto.getRandomValues) throw new Error("Secure random IDs are unavailable.");
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      sessionStorage.setItem(key, id);
+    }
+    return id;
+  }
+
+  async function loadStudent() {
+    dashboard.hidden = true;
+    student = null;
+    studentStatus.textContent = "Loading student payments...";
+    const className = classSelect.value;
+    const rollNumber = roll.value.trim();
+    const result = await window.PACNativeForms.request("chitrakalaStudentDashboard", { className, rollNumber });
+    if (classSelect.value !== className || roll.value.trim() !== rollNumber) throw new Error("Student selection changed. Search again.");
+    student = result.student;
+    document.getElementById("chitrakala-student-name").textContent =
+      `${student.name} · Class ${student.className} · Roll ${student.rollNumber}`;
+    dues = result.dues;
+    document.getElementById("chitrakala-outstanding").textContent = `Outstanding due: ${formatAmount(result.outstanding)} (December–November school year)`;
+    const duesBody = document.getElementById("chitrakala-dues");
+    duesBody.replaceChildren();
+    dues.forEach((due) => {
+      const row = duesBody.insertRow();
+      [due.feeType, due.period, formatAmount(due.amount), due.status].forEach((value) => { row.insertCell().textContent = value; });
+    });
+    if (!dues.length) {
+      const cell = duesBody.insertRow().insertCell();
+      cell.colSpan = 4;
+      cell.textContent = "No fees are configured.";
+    }
+    renderPeriods();
+    const history = document.getElementById("chitrakala-history");
+    history.replaceChildren();
+    result.history.forEach((payment) => {
+      const row = history.insertRow();
+      [payment.feeType, payment.period, formatAmount(payment.amount), payment.paidAt, payment.receipt].forEach((value) => {
+        row.insertCell().textContent = value || "—";
+      });
+    });
+    if (!result.history.length) {
+      const cell = history.insertRow().insertCell();
+      cell.colSpan = 5;
+      cell.textContent = "No verified payments yet.";
+    }
+    document.getElementById("chitrakala-pending").textContent = result.pending.length
+      ? "Pending cash payments: " + result.pending.map((item) => `${item.feeType} ${item.period}`).join(", ")
+      : "No pending cash payments.";
+    dashboard.hidden = false;
+    studentStatus.textContent = "Only approved payments are shown in history.";
+  }
+
+  admissionForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!hasSelection() || state.selectedFeeType !== "admission") {
+      admissionStatus.textContent = "Select an admission fee and class first.";
+      return;
+    }
+    const button = admissionForm.querySelector('button[type="submit"]');
+    const key = "prayas-chitrakala-admission-draft";
+    button.disabled = true;
+    try {
+      const data = new FormData(admissionForm);
+      const result = await window.PACNativeForms.request("chitrakalaSubmitAdmission", {
+        submissionId: submissionId(key), className: state.selectedClass,
+        fullName: data.get("fullName"), phone: data.get("phone")
+      });
+      sessionStorage.removeItem(key);
+      admissionStatus.textContent = `Application ${result.applicationId}: ${result.status}. Pay cash at Chitrakala for review.`;
+      admissionForm.reset();
+    } catch (error) {
+      admissionStatus.textContent = error.message;
+    } finally { button.disabled = false; }
+  });
+
+  lookup.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = lookup.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try { await loadStudent(); } catch (error) { studentStatus.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+  [classSelect, roll].forEach((field) => field.addEventListener("input", () => {
+    student = null;
+    dashboard.hidden = true;
+  }));
+  type.addEventListener("change", renderPeriods);
+  paymentForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!student) return;
+    const period = periodSelect.value;
+    const key = `prayas-chitrakala-payment:${student.className}:${student.rollNumber}:${type.value}:${period}`;
+    const button = paymentForm.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await window.PACNativeForms.request("chitrakalaSubmitPayment", {
+        submissionId: submissionId(key), className: student.className, rollNumber: student.rollNumber,
+        feeType: type.value, period: period
+      });
+      sessionStorage.removeItem(key);
+      await loadStudent();
+      studentStatus.textContent = `Payment ${result.paymentId}: ${result.status}. Pay cash at Chitrakala for review.`;
+    } catch (error) {
+      studentStatus.textContent = error.message;
+    } finally { button.disabled = false; }
+  });
 }
 
 function hasSelection() {
@@ -304,19 +439,6 @@ function hasSelection() {
     return false;
   }
   return true;
-}
-
-function openNativeFeeRequest(feeType) {
-  const url = new URL("../native-request.html", window.location.href);
-  url.searchParams.set("source", "chitrakala");
-  url.searchParams.set("class", state.selectedClass);
-  url.searchParams.set("feeType", feeType);
-  window.location.assign(url.toString());
-}
-
-function getPaymentFeeTypeValue() {
-  const label = getFeeTypeLabel(state.selectedFeeType).toLowerCase();
-  return label.includes("admission") ? "admission" : "monthly";
 }
 
 function resetSelections() {

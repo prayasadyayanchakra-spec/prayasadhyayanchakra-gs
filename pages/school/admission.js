@@ -234,14 +234,19 @@
     window.PACNativeForms.request('submitAdmission', payload).then((result) => {
       sessionStorage.removeItem(storageKey);
       submitButton.textContent = 'Application submitted';
-      form.querySelectorAll('input, select, textarea, button').forEach((field) => { field.disabled = true; });
+      form.style.display = 'none';
       resultPanel.hidden = false;
       resultPanel.innerHTML = '';
       const heading = document.createElement('h3');
       heading.textContent = 'Application submitted';
       const details = document.createElement('p');
       details.textContent = `${result.studentName}’s application (${result.applicationId}) was received. Payment status: ${result.paymentStatus}. Application status: ${result.applicationStatus}.`;
-      resultPanel.append(heading, details);
+      const closeButton = document.createElement('button');
+      closeButton.type = 'button';
+      closeButton.textContent = 'Close';
+      closeButton.className = 'primary-button';
+      closeButton.addEventListener('click', () => window.location.href = '../../index.html');
+      resultPanel.append(heading, details, closeButton);
       showNotice('Your application has been saved successfully.', false);
       resultPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }).catch((error) => {

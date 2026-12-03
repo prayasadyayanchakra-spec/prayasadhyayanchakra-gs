@@ -21,17 +21,22 @@
     </section>
 
     <form id="student-lookup-form" class="student-lookup">
-      <label for="student-roll">Roll number</label>
-      <input id="student-roll" name="rollNumber" type="text" autocomplete="off" maxlength="32" required>
-      <label for="student-school">School <span>(only needed if roll numbers overlap)</span></label>
+      <label for="student-school">School</label>
       <select id="student-school" name="school">
-        <option value="">Detect from roll number</option>
+        <option value="">Select your school</option>
         <option value="bokakhat">Bokakhat</option>
         <option value="brahmaputra">Brahmaputra</option>
         <option value="mohuramukh">Mohuramukh</option>
       </select>
+      <label for="student-class">Class</label>
+      <select id="student-class" name="class" aria-describedby="student-class-status" disabled>
+        <option value="">Any class</option>
+      </select>
+      <label for="student-roll">Roll number</label>
+      <input id="student-roll" name="rollNumber" type="text" autocomplete="off" maxlength="32" required>
       <button type="submit" id="student-lookup-button">View fees</button>
     </form>
+    <p id="student-class-status" class="fees-status" role="status" aria-live="polite" hidden></p>
     <p id="student-fee-status" class="fees-status" role="status" aria-live="polite">Your fees are looked up securely from the verified student register.</p>
 
     <section id="student-fee-dashboard" class="student-fee-dashboard" hidden>
@@ -44,8 +49,9 @@
         <div class="outstanding-card"><span>Outstanding due</span><strong id="student-outstanding">₹0</strong><small>Past and current unpaid periods</small></div>
       </div>
       <section class="dues-section">
-        <div class="dues-heading"><div><p class="fees-eyebrow">Monthly</p><h2>Monthly dues</h2></div><p>School fee cycle: December–November</p></div>
+        <div class="dues-heading"><div><p class="fees-eyebrow">Fees</p><h2>Monthly and March yearly dues</h2></div><p>School fee cycle: April–March from 2027</p></div>
         <div id="monthly-dues" class="dues-grid"></div>
+        <button id="monthly-dues-more" class="dues-more" type="button" aria-controls="monthly-dues yearly-dues" hidden>Show more months</button>
       </section>
       <section id="yearly-dues-section" class="dues-section" hidden>
         <div class="dues-heading"><div><p class="fees-eyebrow">Annual</p><h2>Yearly dues</h2></div></div>
@@ -70,6 +76,12 @@
         <button id="payment-dialog-close" type="button" aria-label="Close payment dialog">×</button>
       </div>
       <p class="payable-amount">Exact payable amount <strong id="payment-amount">₹0</strong></p>
+      <label id="utr-field" class="utr-field" for="fee-payment-utr">Already paid? Enter your UTR / UPI transaction reference
+        <input id="fee-payment-utr" name="utr" inputmode="text" autocomplete="off" maxlength="30" pattern="[A-Za-z0-9\x2D]{8,30}">
+      </label>
+      <div id="existing-utr-actions" class="payment-dialog-actions">
+        <button id="submit-existing-utr" type="button">Submit UTR for verification</button>
+      </div>
       <fieldset class="payment-methods">
         <legend>Choose payment method</legend>
         <label><input type="radio" name="paymentMethod" value="Google Pay" required><span class="method-icon gpay">G</span><span>Google Pay</span></label>
@@ -77,10 +89,13 @@
         <label><input type="radio" name="paymentMethod" value="Paytm"><span class="method-icon paytm">P</span><span>Paytm</span></label>
         <label><input type="radio" name="paymentMethod" value="Cash"><span class="method-icon cash">₹</span><span>Cash at school</span></label>
       </fieldset>
+      <section id="school-qr-payment" class="school-qr-payment" aria-label="School UPI QR payment">
+        <p id="school-qr-instructions">Select the UPI app you will use, scan the QR and pay the exact amount above. Then select I paid using QR.</p>
+        <img id="school-qr-image" alt="">
+        <p id="school-qr-error" class="fees-status is-error" role="status" hidden></p>
+        <button id="school-qr-paid" type="button" disabled>I paid using QR</button>
+      </section>
       <p id="upi-payment-note" class="payment-note" hidden>After paying, return to this page and enter the UTR. Returning from a payment app does not confirm payment.</p>
-      <label id="utr-field" class="utr-field" for="fee-payment-utr" hidden>UTR / UPI transaction reference
-        <input id="fee-payment-utr" name="utr" inputmode="text" autocomplete="off" maxlength="30" pattern="[A-Za-z0-9-]{8,30}">
-      </label>
       <p id="fee-payment-dialog-status" class="fees-status" role="status" aria-live="polite"></p>
       <div class="payment-dialog-actions">
         <button id="fee-payment-submit" type="submit" disabled>Choose a payment method</button>
@@ -90,6 +105,7 @@
   </dialog>
 
   <script src="../../assets/js/native-forms-api.js?v=secure-session-2"></script>
+  <script src="fee-structure.js"></script>
   <script src="student-fees.js"></script>
 </body>
 </html>

@@ -260,6 +260,11 @@ a:focus-visible {
   border-radius: var(--ck-radius);
 }
 
+.fee-sheet-display a {
+  color: var(--ck-red-800);
+  text-decoration: underline;
+}
+
 .fee-sheet-table {
   width: 100%;
   min-width: 560px;
@@ -759,3 +764,10 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+.fee-box[hidden], #chitrakala-dashboard[hidden] { display: none !important; }
+#chitrakala-admission, #chitrakala-student { display: block; margin-top: 20px; }
+#chitrakala-admission form, #chitrakala-student form { display: grid; gap: 14px; margin: 16px 0; }
+#chitrakala-admission input, #chitrakala-student input, #chitrakala-student select {
+  width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #d5c6c6; border-radius: 8px; font: inherit;
+}
+

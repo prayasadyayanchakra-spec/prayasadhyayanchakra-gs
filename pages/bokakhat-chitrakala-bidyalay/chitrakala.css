@@ -260,6 +260,11 @@ a:focus-visible {
   border-radius: var(--ck-radius);
 }
 
+.fee-sheet-display a {
+  color: var(--ck-red-800);
+  text-decoration: underline;
+}
+
 .fee-sheet-table {
   width: 100%;
   min-width: 560px;
@@ -765,4 +770,3 @@ a:focus-visible {
 #chitrakala-admission input, #chitrakala-student input, #chitrakala-student select {
   width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #d5c6c6; border-radius: 8px; font: inherit;
 }
-

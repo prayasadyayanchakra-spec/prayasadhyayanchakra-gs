@@ -23,8 +23,7 @@
           <p class="kicker">Music, Culture, Discipline</p>
           <h1>Sangeet Kala Academy Fee Structure</h1>
           <p>
-            View the live Google Sheet fee structure, select a class, choose the available
-            fee type, and see the correct amount instantly.
+            View the current class and instrument fees and apply for admission.
           </p>
         </div>
       </section>
@@ -32,47 +31,28 @@
       <section class="fee-panel" aria-labelledby="fee-title">
         <div class="panel-header">
           <div>
-            <h2 id="fee-title">Live Fee Details</h2>
-            <p>Data is loaded directly from the published Google Sheet.</p>
-          </div>
-          <div id="sheetStatus" class="sheet-status" role="status" aria-live="polite">
-            Loading sheet...
+            <h2 id="fee-title">Cash admissions and fees</h2>
+            <p>Pay cash at the academy. The dedicated admin confirms admission and monthly payments.</p>
           </div>
         </div>
-
-        <div class="fee-controls">
-          <div class="field-group">
-            <label for="classSelect">Select Class</label>
-            <select id="classSelect" disabled>
-              <option value="">Loading classes...</option>
-            </select>
-          </div>
-
-          <div class="field-group">
-            <label for="feeTypeSelect">Select Fee Type</label>
-            <select id="feeTypeSelect" disabled>
-              <option value="">Select class first</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="amountCard" class="amount-card" hidden>
-          <p id="selectionSummary"></p>
-          <strong id="feeAmount"></strong>
-          <button id="payButton" class="pay-button" type="button" hidden>
-            Proceed to Payment
-          </button>
-        </div>
-
         <div class="sheet-card">
-          <h2>Google Sheet View</h2>
-          <div id="sheetTable" class="sheet-table-container" aria-live="polite"></div>
+          <h2>Current classes and instruments</h2>
+          <div class="sheet-table-container"><table class="fee-table"><thead><tr><th>Class</th><th>Instrument</th><th>Admission fee</th><th>Monthly fee</th></tr></thead><tbody id="sangeet-course-list"></tbody></table></div>
         </div>
+        <form id="sangeet-admission-form" class="sangeet-admission-form" data-cash-admission="sangeet">
+          <div class="field-group"><label for="sangeet-name">Full name</label><input id="sangeet-name" name="fullName" maxlength="120" required></div>
+          <div class="field-group"><label for="sangeet-phone">Phone number</label><input id="sangeet-phone" name="phone" type="tel" inputmode="tel" pattern="(\+91)?[6-9][0-9]{9}" maxlength="16" required></div>
+          <div class="field-group"><label for="sangeet-course">Class and instrument</label><select id="sangeet-course" name="course" required disabled><option value="">Loading classes...</option></select></div>
+          <p id="sangeet-admission-fee"></p>
+          <button class="pay-button" type="submit" disabled>Submit cash admission application</button>
+        </form>
+        <p id="sangeet-admission-status" role="status" aria-live="polite"></p>
       </section>
     </main>
   </div>
 
-  <script src="sangeet.js"></script>
+  <script src="../../assets/js/native-forms-api.js?v=sangeet-1"></script>
+  <script src="../../assets/js/cash-institution-admission.js?v=1"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
 </body>

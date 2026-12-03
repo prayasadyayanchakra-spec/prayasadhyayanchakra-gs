@@ -53,6 +53,10 @@
     return window.PACNativeForms.request(action, payload);
   }
 
+  function matchingStatus(record) {
+    return record['Payment Method'] === 'Cash' ? 'NOT APPLICABLE' : record['Transaction Matching Status'];
+  }
+
   function renderApplications(records) {
     applications = records;
     results.replaceChildren();
@@ -70,7 +74,7 @@
       [
         application['Application ID'], application['Application Date'], application['School Name'],
         application['Student Full Name'], application['Admission Class'], application['Admission Fee'],
-        application['Payment Status'], application['Transaction Matching Status'], application['Application Status']
+        application['Payment Status'], matchingStatus(application), application['Application Status']
       ].forEach((value) => { row.insertCell().textContent = value || '—'; });
       const actionCell = row.insertCell();
       const button = document.createElement('button');
@@ -109,7 +113,7 @@
       const term = document.createElement('dt');
       term.textContent = label;
       const definition = document.createElement('dd');
-      definition.textContent = value || '—';
+      definition.textContent = (label === 'Transaction Matching Status' ? matchingStatus(application) : value) || '—';
       item.append(term, definition);
       list.appendChild(item);
     });
@@ -338,7 +342,7 @@
         payment['Payment ID'], payment['Student Name'], payment['School Name'],
         payment.Class, payment['Fee Period'], payment.Amount,
         `${payment['Payment Method'] || '—'}${payment['UTR Reference Number'] ? ` · ${payment['UTR Reference Number']}` : ''}`,
-        payment['Payment Status'], payment['Transaction Matching Status']
+        payment['Payment Status'], matchingStatus(payment)
       ].forEach((value) => { row.insertCell().textContent = value || '—'; });
       const actionCell = row.insertCell();
       if (payment['Payment Status'] !== 'VERIFIED / PAID' && payment['Payment Status'] !== 'REJECTED') {

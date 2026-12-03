@@ -1,3 +1,5 @@
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTQvEWGbxPuu0kLUlqMhJTxUca_XTEaGO_vtnADLBvbLrBvIzdJ9yzL2URnnWgl0j3mwPRfPD4PHAZQ/pub?gid=0&single=true&output=csv";
+
 const state = {
   rows: [],
   feeTypes: [],
@@ -12,6 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
   cacheElements();
   bindEvents();
   initializeCashForms();
+  initializeFeeTable();
   initializeFeePage();
 });
 
@@ -37,17 +40,30 @@ function bindEvents() {
 }
 
 async function initializeFeePage() {
-  setStatus("Loading fee structure...", "loading");
+  setStatus("Loading payment options...", "loading");
   resetSelections();
 
   try {
     const rows = await loadFeeRows();
     applyRows(rows);
-    setStatus("Fee structure loaded. Select a fee type to continue.", "success");
+    setStatus("Payment options loaded. Select a fee type to continue.", "success");
+  } catch (error) {
+    console.error("Chitrakala payment options could not be loaded:", error);
+    clearFeeData();
+    setStatus(`Payment options unavailable: ${error.message || "Please contact the site administrator."}`, "error");
+  }
+}
+
+async function initializeFeeTable() {
+  try {
+    const response = await fetch(SHEET_CSV_URL, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Sheet request failed with status ${response.status}.`);
+    const table = parseCSV(await response.text());
+    if (table.length < 2) throw new Error("Sheet is empty or missing data rows.");
+    renderFeeTable(normalizeSheetRows(table));
   } catch (error) {
     console.error("Chitrakala fee sheet could not be loaded:", error);
-    clearFeeData();
-    setStatus(error.message || "Fee structure could not be loaded.", "error");
+    elements.feeSheetTable.textContent = "Unable to load the fee structure. Use the published fee sheet link below.";
   }
 }
 
@@ -69,8 +85,6 @@ function applyRows(rows) {
   state.feeTypes = extractFeeTypes(rows);
 
   renderFeeTypeOptions();
-  renderFeeTable();
-
   elements.feeType.disabled = state.feeTypes.length === 0;
   elements.feeType.innerHTML = state.feeTypes.length
     ? '<option value="">-- Select Fee Type --</option>' + state.feeTypes.map((type) => optionHTML(type.key, type.label)).join("")
@@ -97,12 +111,12 @@ function clearFeeData() {
   elements.feeType.innerHTML = '<option value="">Fee data unavailable</option>';
   elements.classType.disabled = true;
   elements.classType.innerHTML = '<option value="">-- Select Class --</option>';
-  elements.feeSheetTable.innerHTML = '<p class="error-message">Unable to load fee data from Google Sheets.</p>';
+  document.getElementById("chitrakala-student-class").replaceChildren(new Option("Classes unavailable", ""));
   hideAmountAndPayment();
 }
 
 function normalizeSheetRows(table) {
-  const headers = table[0].map((header) => header.trim()).filter(Boolean);
+  const headers = table[0].map((header) => header.trim());
   const classIndex = headers.findIndex((header) => normalizeKey(header) === "class");
 
   if (classIndex === -1) {
@@ -111,7 +125,12 @@ function normalizeSheetRows(table) {
 
   const feeColumns = headers
     .map((header, index) => ({ label: header, key: normalizeKey(header), index }))
-    .filter((column) => column.index !== classIndex);
+    .filter((column) => column.index !== classIndex && column.key);
+
+  if (!feeColumns.some((column) => column.key === "monthly") ||
+      !feeColumns.some((column) => column.key === "admission")) {
+    throw new Error('Sheet must include "Monthly Fee" and "Admission Fee" columns.');
+  }
 
   const rows = table.slice(1).map((row) => {
     const className = (row[classIndex] || "").trim();
@@ -169,19 +188,20 @@ function renderClassOptions(feeTypeKey) {
   }
 }
 
-function renderFeeTable() {
-  if (state.rows.length === 0 || state.feeTypes.length === 0) {
+function renderFeeTable(rows) {
+  const feeTypes = extractFeeTypes(rows);
+  if (rows.length === 0 || feeTypes.length === 0) {
     elements.feeSheetTable.innerHTML = '<p class="error-message">No fee data available.</p>';
     return;
   }
 
   const headerCells = [
     "<th>Class</th>",
-    ...state.feeTypes.map((feeType) => `<th>${escapeHTML(feeType.label)}</th>`)
+    ...feeTypes.map((feeType) => `<th>${escapeHTML(feeType.label)}</th>`)
   ].join("");
 
-  const bodyRows = state.rows.map((row) => {
-    const feeCells = state.feeTypes.map((feeType) => {
+  const bodyRows = rows.map((row) => {
+    const feeCells = feeTypes.map((feeType) => {
       const value = row.fees[feeType.key];
       return `<td>${escapeHTML(formatAmount(value))}</td>`;
     }).join("");
@@ -373,8 +393,21 @@ function initializeCashForms() {
         fullName: data.get("fullName"), phone: data.get("phone")
       });
       sessionStorage.removeItem(key);
-      admissionStatus.textContent = `Application ${result.applicationId}: ${result.status}. Pay cash at Chitrakala for review.`;
-      admissionForm.reset();
+      admissionForm.style.display = "none";
+      const section = document.getElementById("chitrakala-admission");
+      admissionStatus.innerHTML = "";
+      const heading = document.createElement("h3");
+      heading.textContent = "Application submitted";
+      const details = document.createElement("p");
+      details.textContent = `Application ${result.applicationId}: ${result.status}. Pay cash at Chitrakala for review.`;
+      const closeButton = document.createElement("button");
+      closeButton.type = "button";
+      closeButton.textContent = "Close";
+      closeButton.className = "pay-btn";
+      closeButton.addEventListener("click", () => {
+        section.hidden = true;
+      });
+      admissionStatus.append(heading, details, closeButton);
     } catch (error) {
       admissionStatus.textContent = error.message;
     } finally { button.disabled = false; }

@@ -30,7 +30,7 @@
       if (target && target.hidden) {
         event.preventDefault();
         section.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        setStatus('Sign in to access this section.');
+        setStatus(user ? 'This section is not available to your account.' : 'Sign in to access this section.', user ? 'error' : undefined);
       }
     });
   });
@@ -53,6 +53,10 @@
     return window.PACNativeForms.request(action, payload);
   }
 
+  function matchingStatus(record) {
+    return record['Payment Method'] === 'Cash' ? 'NOT APPLICABLE' : record['Transaction Matching Status'];
+  }
+
   function renderApplications(records) {
     applications = records;
     results.replaceChildren();
@@ -70,7 +74,7 @@
       [
         application['Application ID'], application['Application Date'], application['School Name'],
         application['Student Full Name'], application['Admission Class'], application['Admission Fee'],
-        application['Payment Status'], application['Transaction Matching Status'], application['Application Status']
+        application['Payment Status'], matchingStatus(application), application['Application Status']
       ].forEach((value) => { row.insertCell().textContent = value || '—'; });
       const actionCell = row.insertCell();
       const button = document.createElement('button');
@@ -109,7 +113,7 @@
       const term = document.createElement('dt');
       term.textContent = label;
       const definition = document.createElement('dd');
-      definition.textContent = value || '—';
+      definition.textContent = (label === 'Transaction Matching Status' ? matchingStatus(application) : value) || '—';
       item.append(term, definition);
       list.appendChild(item);
     });
@@ -237,6 +241,9 @@
   }
 
   function showAuthenticated(response) {
+    if (!response || !response.token || !response.user || !response.user.username || !response.user.role) {
+      throw new Error('The server returned an invalid admin session.');
+    }
     token = response.token;
     user = response.user;
     let sessionSaved = true;
@@ -247,16 +254,19 @@
       console.error('Could not retain the admin session in this tab:', error);
     }
     document.getElementById('admissions-auth').hidden = true;
-    tools.hidden = false;
+    const schoolAccess = user.role === 'superadmin' || user.role === 'school-admin';
+    tools.hidden = !schoolAccess;
     logoutButton.hidden = false;
     schoolAdminForm.hidden = user.role !== 'superadmin';
     if (user.role !== 'superadmin') filterForm.elements.school.disabled = true;
     if (user.role !== 'superadmin') feeFilterForm.elements.school.disabled = true;
-    feeSection.hidden = false;
-    document.querySelectorAll('[data-secure-admin-link]').forEach((link) => { link.hidden = false; });
+    feeSection.hidden = !schoolAccess;
+    document.querySelectorAll('[data-secure-admin-link]').forEach((link) => { link.hidden = !schoolAccess; });
     document.dispatchEvent(new CustomEvent('prayas:secure-admin-session', { detail: { token: token, user: user } }));
-    loadApplications();
-    loadFeePayments();
+    if (schoolAccess) {
+      loadApplications();
+      loadFeePayments();
+    }
     return sessionSaved;
   }
 
@@ -332,7 +342,7 @@
         payment['Payment ID'], payment['Student Name'], payment['School Name'],
         payment.Class, payment['Fee Period'], payment.Amount,
         `${payment['Payment Method'] || '—'}${payment['UTR Reference Number'] ? ` · ${payment['UTR Reference Number']}` : ''}`,
-        payment['Payment Status'], payment['Transaction Matching Status']
+        payment['Payment Status'], matchingStatus(payment)
       ].forEach((value) => { row.insertCell().textContent = value || '—'; });
       const actionCell = row.insertCell();
       if (payment['Payment Status'] !== 'VERIFIED / PAID' && payment['Payment Status'] !== 'REJECTED') {
@@ -434,6 +444,7 @@
       }
     } catch (error) {
       console.error('Could not restore the secure admin session:', error);
+      document.getElementById('admissions-auth').hidden = false;
       if (savedToken && error.message.includes('session expired')) {
         try {
           window.PACNativeForms.clearAdminSessionToken();
@@ -488,7 +499,7 @@
     try {
       const response = await send('createSchoolAdmin', { ...Object.fromEntries(new FormData(schoolAdminForm).entries()), token });
       schoolAdminForm.reset();
-      setStatus(`School admin ${response.username} created. Share the temporary password securely.`, 'success');
+      setStatus(`Institution admin ${response.username} created. Share the temporary password securely.`, 'success');
     } catch (error) {
       setStatus(error.message, 'error');
     } finally {

@@ -22,47 +22,35 @@
         <div>
           <p class="kicker">Literature, Recitation, Expression</p>
           <h1>Kabya Kanan Fee Structure</h1>
-          <p>Select a class to view the monthly fee loaded from the published Google Sheet.</p>
+          <p>View current class fees and apply for admission. Monthly fees are paid in cash.</p>
         </div>
       </section>
 
       <section class="fee-panel" aria-labelledby="fee-title">
         <div class="panel-header">
           <div>
-            <h2 id="fee-title">Monthly Fee Details</h2>
-            <p>Class and fee data is loaded directly from the live sheet.</p>
-          </div>
-          <div id="sheetStatus" class="sheet-status" role="status" aria-live="polite">
-            Loading sheet...
+            <h2 id="fee-title">Admissions and monthly fees</h2>
+            <p>There is no admission fee. Monthly cash payments are confirmed by the dedicated admin.</p>
           </div>
         </div>
-
-        <div class="fee-controls">
-          <div class="field-group">
-            <label for="classSelect">Select Class</label>
-            <select id="classSelect" disabled>
-              <option value="">Loading classes...</option>
-            </select>
-          </div>
-        </div>
-
-        <div id="amountCard" class="amount-card" hidden>
-          <p id="selectionSummary"></p>
-          <strong id="feeAmount"></strong>
-          <button id="payButton" class="pay-button" type="button" hidden>
-            Proceed to Payment
-          </button>
-        </div>
-
         <div class="sheet-card">
-          <h2>Google Sheet View</h2>
-          <div id="sheetTable" class="sheet-table-container" aria-live="polite"></div>
+          <h2>Current classes</h2>
+          <div class="sheet-table-container"><table class="fee-table"><thead><tr><th>Class</th><th>Monthly fee</th></tr></thead><tbody id="kabya-course-list"></tbody></table></div>
         </div>
+        <form id="kabya-admission-form" class="kabya-admission-form" data-cash-admission="kabya">
+          <div class="field-group"><label for="kabya-name">Full name</label><input id="kabya-name" name="fullName" maxlength="120" required></div>
+          <div class="field-group"><label for="kabya-phone">Phone number</label><input id="kabya-phone" name="phone" type="tel" inputmode="tel" pattern="(\+91)?[6-9][0-9]{9}" maxlength="16" required></div>
+          <div class="field-group"><label for="kabya-course">Class</label><select id="kabya-course" name="course" required disabled><option value="">Loading classes...</option></select></div>
+          <p id="kabya-admission-fee"></p>
+          <button class="pay-button" type="submit" disabled>Submit admission application</button>
+        </form>
+        <p id="kabya-admission-status" role="status" aria-live="polite"></p>
       </section>
     </main>
   </div>
 
-  <script src="kabya-kanan.js"></script>
+  <script src="../../assets/js/native-forms-api.js?v=kabya-1"></script>
+  <script src="../../assets/js/cash-institution-admission.js?v=2"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
 </body>

@@ -253,9 +253,20 @@
       const result = await window.PACNativeForms.request('submitWebsiteRequest', payload);
       sessionStorage.removeItem(storageKey);
       submitButton.textContent = isOrder ? 'Order request submitted' : 'Fee request submitted';
-      form.querySelectorAll('input, select, textarea, button').forEach((field) => { field.disabled = true; });
+      form.style.display = 'none';
       resultPanel.hidden = false;
-      resultPanel.textContent = `${isOrder ? 'Order request' : 'Fee request'} ${result.requestId} submitted. Payment status: ${result.paymentStatus}.`;
+      const requestType = isOrder ? 'Order request' : 'Fee request';
+      resultPanel.innerHTML = '';
+      const heading = document.createElement('h3');
+      heading.textContent = `${requestType} submitted`;
+      const details = document.createElement('p');
+      details.textContent = `${requestType} ${result.requestId} submitted. Payment status: ${result.paymentStatus}.`;
+      const closeButton = document.createElement('button');
+      closeButton.type = 'button';
+      closeButton.textContent = 'Close';
+      closeButton.className = 'primary-button';
+      closeButton.addEventListener('click', () => window.close());
+      resultPanel.append(heading, details, closeButton);
       showNotice('Your request was recorded successfully.', false);
     } catch (error) {
       showNotice(error.message, true);

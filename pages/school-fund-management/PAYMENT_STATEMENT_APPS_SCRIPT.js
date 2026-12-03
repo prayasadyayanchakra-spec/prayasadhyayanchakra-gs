@@ -1278,6 +1278,15 @@ function transactionMatchStatus_(utr, amount, context, ownerId, schoolKey) {
   return 'MATCHED';
 }
 
+function createTransactionMatcher_() {
+  var context;
+  return function (method, utr, amount, ownerId, schoolKey) {
+    if (method === 'Cash') return 'NOT APPLICABLE';
+    if (!context) context = getTransactionMatchContext_();
+    return transactionMatchStatus_(utr, amount, context, ownerId, schoolKey);
+  };
+}
+
 function classKey_(value) {
   return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -1345,9 +1354,12 @@ function recordAdmissionPayment_(row, studentId, rollNumber, admin) {
     return SCHOOL_FEE_SOURCES[key].name === String(row[2] || '');
   });
   var receiptId = 'RCP-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+  var admission = yearMonth_(row[1]);
+  var admissionYear = admission && admission.year * 12 + admission.month >= 2027 * 12 + 3
+    ? studentAdmissionYearStart_({ admissionDate: row[1] }) : null;
   sheet.appendRow([
     paymentId, receiptId, studentId, rollNumber, schoolKey || '',
-    row[2], row[10], schoolYearLabel_(new Date()), 'admission', Number(row[14]) || 0,
+    row[2], row[10], admissionYear == null ? schoolYearLabel_(new Date()) : admissionYear + '-' + (admissionYear + 1), 'admission', Number(row[14]) || 0,
     row[15], row[16], getTimestamp(), admin.username, applicationId
   ]);
 }
@@ -1420,7 +1432,7 @@ function submitAdmissionApplication_(payload) {
       'XXXX-XXXX-' + aadhaar.slice(-4), safeSheetText_(caste), safeSheetText_(quote.className),
       safeSheetText_(phone), safeSheetText_(email), safeSheetText_(address), quote.amount,
       safeSheetText_(paymentMethod), safeSheetText_(utr), paymentStatus, 'SUBMITTED', '', '',
-      safeSheetText_(paymentReference), safeSheetText_(submissionId), 'PENDING VERIFICATION', '', ''
+      safeSheetText_(paymentReference), safeSheetText_(submissionId), paymentMethod === 'Cash' ? 'NOT APPLICABLE' : 'PENDING VERIFICATION', '', ''
     ];
     sheet.appendRow(values);
     appendAdmissionAudit_(applicationId, 'PUBLIC', 'APPLICATION_SUBMITTED', 'Application Status', '', 'SUBMITTED');
@@ -1517,9 +1529,10 @@ function submitWebsiteRequest_(payload) {
   }
 }
 
-function findVerifiedStudentByRoll_(rollNumber, schoolKey) {
+function findVerifiedStudentByRoll_(rollNumber, schoolKey, className, studentId) {
   var roll = String(rollNumber || '').trim().toUpperCase();
   var requestedSchool = String(schoolKey || '').trim().toLowerCase();
+  var requestedClass = classKey_(className);
   if (!roll) throw new Error('Enter your roll number.');
   if (requestedSchool && !SCHOOL_FEE_SOURCES[requestedSchool]) throw new Error('Choose a valid school.');
   var sheet = getVerifiedStudentSheet_();
@@ -1528,7 +1541,8 @@ function findVerifiedStudentByRoll_(rollNumber, schoolKey) {
     : [];
   var matches = rows.filter(function (row) {
     return String(row[1] || '').trim().toUpperCase() === roll &&
-      (!requestedSchool || row[2] === requestedSchool);
+      (!requestedSchool || row[2] === requestedSchool) &&
+      (!requestedClass || classKey_(row[11]) === requestedClass);
   }).map(function (row) {
     return {
       studentId: row[0],
@@ -1541,7 +1555,17 @@ function findVerifiedStudentByRoll_(rollNumber, schoolKey) {
     };
   });
   if (matches.length > 1) {
-    return { ambiguousSchools: matches.map(function (student) { return { schoolKey: student.schoolKey, schoolName: student.schoolName }; }) };
+    var schools = {};
+    matches.forEach(function (student) { schools[student.schoolKey] = student.schoolName; });
+    var schoolKeys = Object.keys(schools);
+    if (schoolKeys.length > 1) {
+      return { ambiguousSchools: schoolKeys.map(function (key) { return { schoolKey: key, schoolName: schools[key] }; }) };
+    }
+    if (!requestedClass) return { ambiguousClasses: true };
+    throw new Error('Multiple verified students have the same school, class, and roll number. Contact your school.');
+  }
+  if (matches.length && studentId && String(studentId).trim() !== String(matches[0].studentId).trim()) {
+    throw new Error('The student record has changed. Look up the student again before paying.');
   }
   return { student: matches[0] || null };
 }
@@ -1566,8 +1590,40 @@ function monthPeriod_(year, month) {
 
 function studentAdmissionYearStart_(student) {
   var admitted = yearMonth_(student.admissionDate);
-  if (!admitted) return currentSchoolYearStart_();
+  if (!admitted) return studentFeeDueYearStart_();
+  if (admitted.year * 12 + admitted.month >= 2027 * 12 + 3) {
+    return admitted.month >= 3 ? admitted.year : admitted.year - 1;
+  }
   return admitted.month >= 12 ? admitted.year : admitted.year - 1;
+}
+
+function studentFeeDueYearStart_() {
+  var year = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
+  var month = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
+  if (year * 12 + month >= 2027 * 12 + 3) return month >= 3 ? year : year - 1;
+  return currentSchoolYearStart_();
+}
+
+function studentMonthlyStart_(student, fallbackYear) {
+  var admitted = yearMonth_(student.admissionDate) || { year: fallbackYear, month: fallbackYear >= 2027 ? 4 : 12 };
+  var start = admitted.year * 12 + admitted.month;
+  return admitted.month === 3 && admitted.year >= 2027 ? start + 1 : start;
+}
+
+function studentMonthlyEnd_() {
+  var year = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
+  var month = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
+  if (year * 12 + month >= 2027 * 12 + 3) {
+    var sessionStart = month >= 3 ? year : year - 1;
+    return (sessionStart + 1) * 12 + 3;
+  }
+  return (currentSchoolYearStart_() + 1) * 12 + 11;
+}
+
+function admissionCoversFirstStudentSession_(student, schoolYearStart) {
+  var admitted = yearMonth_(student.admissionDate);
+  return Boolean(admitted && admitted.year * 12 + admitted.month >= 2027 * 12 + 3 &&
+    schoolYearStart === studentAdmissionYearStart_(student));
 }
 
 function studentPeriodExists_(student, feeType, period) {
@@ -1598,15 +1654,14 @@ function studentPeriodExists_(student, feeType, period) {
 function validateStudentFeePeriod_(student, feeType, period) {
   var nowYear = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
   var nowMonth = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
-  var currentStart = currentSchoolYearStart_();
+  var currentStart = studentFeeDueYearStart_();
   var firstYear = studentAdmissionYearStart_(student);
   if (feeType === 'monthly') {
     var month = yearMonth_(period);
     if (!month || month.year < 2000 || month.year > nowYear + 1) throw new Error('Choose a valid monthly fee period.');
     var periodNumber = month.year * 12 + month.month;
-    var admission = yearMonth_(student.admissionDate) || { year: firstYear, month: 12 };
-    var admissionNumber = admission.year * 12 + admission.month;
-    var endNumber = (currentStart + 1) * 12 + 11;
+    var admissionNumber = studentMonthlyStart_(student, firstYear);
+    var endNumber = studentMonthlyEnd_();
     if (periodNumber < admissionNumber || periodNumber > endNumber) {
       throw new Error('That monthly fee period is outside the student’s current fee cycle.');
     }
@@ -1620,6 +1675,7 @@ function validateStudentFeePeriod_(student, feeType, period) {
     if (!match || Number(match[2]) !== Number(match[1]) + 1) throw new Error('Choose a valid yearly fee period.');
     var startYear = Number(match[1]);
     if (startYear < firstYear || startYear > currentStart) throw new Error('That yearly fee period is not currently payable.');
+    if (admissionCoversFirstStudentSession_(student, startYear)) throw new Error('The admission fee covers the first session; no yearly fee is due.');
     return;
   }
   throw new Error('Choose a monthly or yearly fee period.');
@@ -1629,14 +1685,12 @@ function feeDashboardForStudent_(student) {
   var feeOptions = feeOptionsForSource_(SCHOOL_FEE_SOURCES[student.schoolKey]);
   var classFee = feeOptions.find(function (option) { return classKey_(option.className) === classKey_(student.className); });
   if (!classFee) throw new Error('The student’s class is not configured in the school fee structure.');
-  var currentStart = currentSchoolYearStart_();
+  var currentStart = studentFeeDueYearStart_();
   var nowYear = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy'));
   var nowMonth = Number(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M'));
   var currentMonthNumber = nowYear * 12 + nowMonth;
-  var endYear = currentStart + 1;
-  var admission = yearMonth_(student.admissionDate) || { year: currentStart, month: 12 };
-  var firstPeriod = admission.year * 12 + admission.month;
-  var lastPeriod = endYear * 12 + 11;
+  var firstPeriod = studentMonthlyStart_(student, currentStart);
+  var lastPeriod = studentMonthlyEnd_();
   var verifiedRows = getVerifiedPaymentSheet_().getLastRow() > 1
     ? getVerifiedPaymentSheet_().getRange(2, 1, getVerifiedPaymentSheet_().getLastRow() - 1, VERIFIED_PAYMENT_HEADERS.length).getDisplayValues()
     : [];
@@ -1647,15 +1701,14 @@ function feeDashboardForStudent_(student) {
   verifiedRows.forEach(function (row) {
     if (row[2] === student.studentId) paid[row[8] + '|' + row[7]] = row;
   });
-  var transactionContext = getTransactionMatchContext_();
+  var matchTransaction = createTransactionMatcher_();
   var pending = {};
   paymentRows.forEach(function (row) {
     if (row[3] !== student.studentId || ['REJECTED', 'REFUNDED'].indexOf(row[14]) >= 0) return;
-    var matchStatus = transactionMatchStatus_(row[13], row[10], transactionContext, row[0], row[5]);
     if (row[14] !== 'VERIFIED / PAID') {
       pending[row[9] + '|' + row[8]] = {
         status: row[14],
-        matchingStatus: row[11] === 'Cash' ? 'PENDING VERIFICATION' : matchStatus
+        matchingStatus: matchTransaction(row[11], row[13], row[10], row[0], row[5])
       };
     }
   });
@@ -1680,7 +1733,7 @@ function feeDashboardForStudent_(student) {
   var yearlyDues = [];
   if (classFee.yearlyFee != null && classFee.yearlyFee > 0) {
     var firstYear = studentAdmissionYearStart_(student);
-    for (var schoolYearStart = firstYear; schoolYearStart <= currentStart; schoolYearStart += 1) {
+    for (var schoolYearStart = firstYear; schoolYearStart <= currentStart + 1; schoolYearStart += 1) {
       var schoolYear = schoolYearStart + '-' + (schoolYearStart + 1);
       var annualKey = 'yearly|' + schoolYear;
       var admissionKey = 'admission|' + schoolYear;
@@ -1688,11 +1741,12 @@ function feeDashboardForStudent_(student) {
       var admissionCoversYearly = admissionPayment && Math.round((Number(admissionPayment[9]) || 0) * 100) === Math.round(classFee.yearlyFee * 100);
       var isAnnualPaid = Boolean(paid[annualKey] || admissionCoversYearly);
       var annualPending = pending[annualKey];
+      if (admissionCoversFirstStudentSession_(student, schoolYearStart) && !paid[annualKey] && !annualPending) continue;
       yearlyDues.push({
         period: schoolYear,
         feeType: 'yearly',
         amount: classFee.yearlyFee,
-        status: isAnnualPaid ? 'PAID' : annualPending ? annualPending.status : 'DUE',
+        status: isAnnualPaid ? 'PAID' : annualPending ? annualPending.status : schoolYearStart > currentStart ? 'UPCOMING' : 'DUE',
         matchingStatus: annualPending ? annualPending.matchingStatus : ''
       });
     }
@@ -1728,8 +1782,9 @@ function feeDashboardForStudent_(student) {
 }
 
 function studentFeeDashboard_(payload) {
-  var match = findVerifiedStudentByRoll_(payload.rollNumber, payload.school);
+  var match = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className);
   if (match.ambiguousSchools) return { ok: true, ambiguousSchools: match.ambiguousSchools };
+  if (match.ambiguousClasses) return { ok: true, ambiguousClasses: true };
   if (!match.student) return { ok: true, found: false, message: 'Student not found or not yet verified.' };
   var result = feeDashboardForStudent_(match.student);
   result.found = true;
@@ -1737,8 +1792,8 @@ function studentFeeDashboard_(payload) {
 }
 
 function createStudentFeePaymentIntent_(payload) {
-  var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school);
-  if (studentResult.ambiguousSchools) throw new Error('Select your school to distinguish students with the same roll number.');
+  var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className, payload.studentId);
+  if (studentResult.ambiguousSchools || studentResult.ambiguousClasses) throw new Error('Select your school and class to distinguish students with the same roll number.');
   var student = studentResult.student;
   if (!student) throw new Error('Student not found or not yet verified.');
   var feeType = String(payload.feeType || '').trim().toLowerCase();
@@ -1746,7 +1801,7 @@ function createStudentFeePaymentIntent_(payload) {
   validateStudentFeePeriod_(student, feeType, period);
   if (studentPeriodExists_(student, feeType, period)) throw new Error('A payment is already recorded or pending for this fee period.');
   var method = String(payload.paymentMethod || '').trim();
-  if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(method) < 0) throw new Error('Choose Google Pay, PhonePe, or Paytm for a UPI payment.');
+  if (['Google Pay', 'PhonePe', 'Paytm', 'UPI'].indexOf(method) < 0) throw new Error('Choose a valid UPI payment method.');
   var quote = quoteNativeFee_(student.schoolKey, student.className, feeType);
   var ids = readUpiIds_();
   var upiId = String(ids[SCHOOL_FEE_SOURCES[student.schoolKey].upiKey] || '').trim();
@@ -1785,8 +1840,8 @@ function submitStudentFeePayment_(payload) {
       var existing = sheet.getRange(existingRow, 1, 1, FEE_PAYMENT_HEADERS.length).getDisplayValues()[0];
       return { ok: true, duplicate: true, paymentId: existing[0], paymentStatus: existing[14] };
     }
-    var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school);
-    if (studentResult.ambiguousSchools) throw new Error('Select your school to distinguish students with the same roll number.');
+    var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className, payload.studentId);
+    if (studentResult.ambiguousSchools || studentResult.ambiguousClasses) throw new Error('Select your school and class to distinguish students with the same roll number.');
     var student = studentResult.student;
     if (!student) throw new Error('Student not found or not yet verified.');
     var feeType = String(payload.feeType || '').trim().toLowerCase();
@@ -1801,8 +1856,9 @@ function submitStudentFeePayment_(payload) {
     var matchStatus = 'PENDING VERIFICATION';
     if (method === 'Cash') {
       paymentStatus = 'CASH – PENDING COLLECTION';
+      matchStatus = 'NOT APPLICABLE';
     } else {
-      if (['Google Pay', 'PhonePe', 'Paytm'].indexOf(method) < 0) throw new Error('Choose a valid payment method.');
+      if (['Google Pay', 'PhonePe', 'Paytm', 'UPI'].indexOf(method) < 0) throw new Error('Choose a valid payment method.');
       paymentReference = requiredText_(payload.paymentReference, 'Payment reference', 40);
       if (!/^PAC-[A-F0-9]{32}$/.test(paymentReference)) throw new Error('Start a new payment request before submitting.');
       var rawIntent = CacheService.getScriptCache().get('student-fee-intent:' + paymentReference);
@@ -1858,7 +1914,7 @@ function verifiedStudentNames_() {
 function listFeePayments_(payload) {
   var admin = admissionAdminForToken_(payload.token);
   var sheet = getFeePaymentSheet_();
-  var transactionContext = getTransactionMatchContext_();
+  var matchTransaction = createTransactionMatcher_();
   var names = verifiedStudentNames_();
   var rows = sheet.getLastRow() > 1
     ? sheet.getRange(2, 1, sheet.getLastRow() - 1, FEE_PAYMENT_HEADERS.length).getDisplayValues()
@@ -1872,9 +1928,7 @@ function listFeePayments_(payload) {
     if (!row[0]) return false;
     if (admin.role !== 'superadmin' && row[5] !== admin.school) return false;
     if (admin.role === 'superadmin' && schoolFilter && row[5] !== schoolFilter) return false;
-    var matchStatus = row[11] === 'Cash'
-      ? 'PENDING VERIFICATION'
-      : transactionMatchStatus_(row[13], row[10], transactionContext, row[0], row[5]);
+    var matchStatus = matchTransaction(row[11], row[13], row[10], row[0], row[5]);
     var name = names[row[3]] || '';
     var searchable = [row[0], row[3], row[4], name, row[13], row[8]].join(' ').toLowerCase();
     return (!statusFilter || String(row[14]).toLowerCase() === statusFilter) &&
@@ -1885,9 +1939,7 @@ function listFeePayments_(payload) {
     var record = {};
     FEE_PAYMENT_HEADERS.forEach(function (header, index) { record[header] = row[index] || ''; });
     record['Student Name'] = names[row[3]] || '';
-    record['Transaction Matching Status'] = row[11] === 'Cash'
-      ? 'PENDING VERIFICATION'
-      : transactionMatchStatus_(row[13], row[10], transactionContext, row[0], row[5]);
+    record['Transaction Matching Status'] = matchTransaction(row[11], row[13], row[10], row[0], row[5]);
     return record;
   }).reverse();
   return { ok: true, payments: payments.slice(0, 1000), truncated: payments.length > 1000 };
@@ -1988,7 +2040,7 @@ function updateFeePayment_(payload) {
     row[16] = getTimestamp();
     row[17] = safeSheetText_(admin.username);
     row[18] = receiptId;
-    if (row[11] === 'Cash') row[15] = 'PENDING VERIFICATION';
+    if (row[11] === 'Cash') row[15] = 'NOT APPLICABLE';
     sheet.getRange(rowNumber, 15, 1, 5).setValues([row.slice(14, 19)]);
     appendPaymentAudit_(paymentId, admin.username, action, 'Payment Status', oldStatus, row[14]);
     return { ok: true, paymentId: paymentId, paymentStatus: row[14], receiptId: receiptId };
@@ -2391,16 +2443,14 @@ function chitrakalaReview_(payload) {
 function listAdmissionApplications_(payload) {
   var admin = admissionAdminForToken_(payload.token);
   var sheet = getAdmissionSheet_();
-  var transactionContext = getTransactionMatchContext_();
+  var matchTransaction = createTransactionMatcher_();
   var values = sheet.getDataRange().getDisplayValues();
   var headers = values[0] || ADMISSIONS_HEADERS;
   var records = values.slice(1).filter(function (row) { return row[0]; }).map(function (row) {
     var record = {};
     headers.forEach(function (header, index) { record[header] = row[index] || ''; });
     var schoolKey = Object.keys(SCHOOL_FEE_SOURCES).find(function (key) { return SCHOOL_FEE_SOURCES[key].name === record['School Name']; });
-    record['Transaction Matching Status'] = record['Payment Method'] === 'Cash'
-      ? 'PENDING VERIFICATION'
-      : transactionMatchStatus_(record['UTR Reference Number'], record['Admission Fee'], transactionContext, record['Application ID'], schoolKey);
+    record['Transaction Matching Status'] = matchTransaction(record['Payment Method'], record['UTR Reference Number'], record['Admission Fee'], record['Application ID'], schoolKey);
     return record;
   });
   if (admin.role !== 'superadmin') {
@@ -2500,9 +2550,8 @@ function updateAdmissionApplication_(payload) {
     var newValue = '';
     var field = '';
     var timestamp = getTimestamp();
-    var matchContext = getTransactionMatchContext_();
     var schoolKey = Object.keys(SCHOOL_FEE_SOURCES).find(function (key) { return SCHOOL_FEE_SOURCES[key].name === String(row[2] || ''); });
-    var matchStatus = transactionMatchStatus_(row[16], row[14], matchContext, applicationId, schoolKey);
+    var matchStatus = createTransactionMatcher_()(row[15], row[16], row[14], applicationId, schoolKey);
 
     if (action === 'verify-payment') {
       if (row[17] === 'VERIFIED / PAID') return { ok: true, unchanged: true, paymentStatus: row[17], matchingStatus: matchStatus };
@@ -2529,7 +2578,7 @@ function updateAdmissionApplication_(payload) {
       row[17] = newValue;
       row[19] = timestamp;
       row[20] = safeSheetText_(admin.username);
-      row[23] = 'PENDING VERIFICATION';
+      row[23] = 'NOT APPLICABLE';
       sheet.getRange(rowNumber, 18, 1, 7).setValues([row.slice(17, 24)]);
     } else if (action === 'approve-admission') {
       if (row[18] === 'APPROVED') {
@@ -2557,7 +2606,7 @@ function updateAdmissionApplication_(payload) {
       newValue = 'APPROVED';
       field = 'Application Status';
       row[18] = newValue;
-      row[23] = row[15] === 'Cash' ? 'PENDING VERIFICATION' : matchStatus;
+      row[23] = matchStatus;
       row[24] = student.studentId;
       row[25] = student.rollNumber;
       sheet.getRange(rowNumber, 18, 1, 9).setValues([row.slice(17, 26)]);

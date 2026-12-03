@@ -1,5 +1,10 @@
 (function () {
   const DRAFT_KEY = "prayasStudentFeePaymentDraftV1";
+  const SCHOOL_QR_IMAGES = {
+    bokakhat: "bokakhatjatiyabidyalayaupiqrcode.jpeg",
+    brahmaputra: "bhahmaputrajatiyabidyalayaupiqrcode.jpeg",
+    mohuramukh: "mohuramukhjatiyabidyalayaupiqrcode.jpeg"
+  };
   const lookupForm = document.getElementById("student-lookup-form");
   const status = document.getElementById("student-fee-status");
   const dashboard = document.getElementById("student-fee-dashboard");
@@ -9,6 +14,11 @@
   let activeDue = null;
   let activePayment = null;
   let busy = false;
+  let classRequestNumber = 0;
+  let monthlyDues = [];
+  let yearlyDues = [];
+  let visibleUpcomingMonths = 4;
+  let qrAvailable = false;
 
   function setStatus(message, state) {
     status.textContent = message;
@@ -65,6 +75,7 @@
     const select = document.getElementById("student-school");
     select.replaceChildren(new Option("Choose your school", ""));
     schools.forEach((school) => select.add(new Option(school.schoolName, school.schoolKey)));
+    loadAvailableClasses("");
   }
 
   function createDueCard(due) {
@@ -74,7 +85,7 @@
     top.className = "due-card-top";
     const details = document.createElement("div");
     const heading = document.createElement("h3");
-    heading.textContent = due.feeType === "yearly" ? due.period : new Date(due.period + "-01T00:00:00").toLocaleDateString("en", { month: "long", year: "numeric" });
+    heading.textContent = due.feeType === "yearly" ? "Yearly fee · " + due.period : new Date(due.period + "-01T00:00:00").toLocaleDateString("en", { month: "long", year: "numeric" });
     const amount = document.createElement("div");
     amount.className = "due-card-amount";
     amount.textContent = money(due.amount);
@@ -88,12 +99,18 @@
     top.append(details, badge);
     article.appendChild(top);
 
-    if (due.matchingStatus && due.status.indexOf("PENDING") >= 0) {
+    if (due.matchingStatus && due.matchingStatus !== "NOT APPLICABLE" &&
+        due.status.indexOf("PENDING") >= 0 && due.status.indexOf("CASH") !== 0) {
       const match = document.createElement("small");
       match.textContent = "Transaction match: " + due.matchingStatus;
       article.appendChild(match);
     }
-    if (due.status === "DUE" || due.status === "UPCOMING") {
+    if (due.feeType === "yearly" && due.status === "UPCOMING") {
+      const note = document.createElement("small");
+      const startYear = Number(due.period.split("-")[0]);
+      note.textContent = "Based on the current class fee; payable from " + (startYear >= 2027 ? "March " : "December ") + startYear + ".";
+      article.appendChild(note);
+    } else if (due.status === "DUE" || due.status === "UPCOMING") {
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = "Pay Now · " + money(due.amount);
@@ -125,19 +142,49 @@
     });
   }
 
+  function renderMonthlyDues() {
+    const monthly = document.getElementById("monthly-dues");
+    const yearly = document.getElementById("yearly-dues");
+    const pairedYears = new Set();
+    let upcomingCount = 0;
+    monthly.replaceChildren();
+    monthlyDues.forEach((due) => {
+      if (due.status === "UPCOMING") {
+        upcomingCount += 1;
+        if (upcomingCount > visibleUpcomingMonths) return;
+      }
+      const month = /^(\d{4})-03$/.exec(due.period);
+      const startYear = month && Number(month[1]);
+      const annual = startYear >= 2027 && yearlyDues.find((item) => item.period === startYear + "-" + (startYear + 1));
+      if (annual) {
+        const pair = document.createElement("div");
+        pair.className = "march-fee-pair";
+        pair.setAttribute("role", "group");
+        pair.setAttribute("aria-label", "March " + startYear + " monthly and yearly fees");
+        pair.append(createDueCard(due), createDueCard(annual));
+        monthly.appendChild(pair);
+        pairedYears.add(annual.period);
+      } else {
+        monthly.appendChild(createDueCard(due));
+      }
+    });
+    document.getElementById("monthly-dues-more").hidden = upcomingCount <= visibleUpcomingMonths;
+    yearly.replaceChildren();
+    const remainingYearly = yearlyDues.filter((due) => !pairedYears.has(due.period));
+    remainingYearly.forEach((due) => yearly.appendChild(createDueCard(due)));
+    document.getElementById("yearly-dues-section").hidden = !remainingYearly.length;
+  }
+
   function renderDashboard(data) {
     currentStudent = data.student;
     document.getElementById("student-name").textContent = data.student.fullName;
     document.getElementById("student-detail").textContent =
       `${data.student.schoolName} · Class ${data.student.className} · Roll ${data.student.rollNumber} · Student ID ${data.student.studentId}`;
     document.getElementById("student-outstanding").textContent = money(data.outstandingAmount);
-    const monthly = document.getElementById("monthly-dues");
-    monthly.replaceChildren();
-    (data.monthlyDues || []).forEach((due) => monthly.appendChild(createDueCard(due)));
-    const yearly = document.getElementById("yearly-dues");
-    yearly.replaceChildren();
-    (data.yearlyDues || []).forEach((due) => yearly.appendChild(createDueCard(due)));
-    document.getElementById("yearly-dues-section").hidden = !(data.yearlyDues || []).length;
+    monthlyDues = data.monthlyDues || [];
+    yearlyDues = data.yearlyDues || [];
+    visibleUpcomingMonths = 4;
+    renderMonthlyDues();
     renderHistory(data.paymentHistory || []);
     dashboard.hidden = false;
   }
@@ -146,21 +193,38 @@
     const formData = new FormData(lookupForm);
     const rollNumber = String(formData.get("rollNumber") || "").trim();
     const school = String(formData.get("school") || "");
+    const className = String(formData.get("class") || "").trim();
     if (!rollNumber) return;
+    if (school && document.getElementById("student-class").disabled) {
+      setStatus("Wait for the school's classes to load before looking up a student.", "error");
+      return;
+    }
     const button = document.getElementById("student-lookup-button");
     button.disabled = true;
     dashboard.hidden = true;
-    setStatus("Looking up verified student and fee records...");
+    setStatus("Looking up verified student from VERIFIED_STUDENTS sheet...");
     try {
-      const result = await request("studentFeeDashboard", { rollNumber: rollNumber, school: school });
+      const result = await request("studentFeeDashboard", {
+        rollNumber: rollNumber,
+        school: school,
+        className: className
+      });
       if (result.ambiguousSchools) {
         showSchoolChoices(result.ambiguousSchools);
-        setStatus("More than one student has this roll number. Select your school and search again.", "error");
+        setStatus("More than one verified student has this roll number. Select your school and search again.", "error");
+        return;
+      }
+      if (result.ambiguousClasses) {
+        setStatus("More than one student has this roll number. Select the school and class and search again.", "error");
         return;
       }
       if (!result.found) {
-        setStatus(result.message || "Student not found or not yet verified.", "error");
+        setStatus(result.message || "Student not found in verified records. Contact your school if recently admitted with CASH.", "error");
         return;
+      }
+      if ((school && result.student.schoolKey !== school) ||
+          (className && String(result.student.className || "").trim().toLowerCase().replace(/\s+/g, " ") !== className.toLowerCase().replace(/\s+/g, " "))) {
+        throw new Error("The returned student does not match the selected school and class. Contact your school.");
       }
       renderDashboard(result);
       setStatus("Fee details loaded. Only verified payments count as paid.", "success");
@@ -172,12 +236,52 @@
     }
   }
 
+  function updateQrControls() {
+    const method = activePayment ? activePayment.paymentMethod : "";
+    const isUpi = ["Google Pay", "PhonePe", "Paytm"].includes(method);
+    const claimed = Boolean(activePayment && activePayment.qrPaymentClaimed);
+    const hasReference = Boolean(activePayment && activePayment.paymentReference);
+    document.getElementById("school-qr-payment").hidden = method === "Cash" || Boolean(activePayment && activePayment.alreadyPaid) || (hasReference && !claimed);
+    document.getElementById("school-qr-image").hidden = !qrAvailable || claimed || hasReference;
+    if (claimed) document.getElementById("school-qr-error").hidden = true;
+    document.getElementById("school-qr-instructions").textContent = claimed
+      ? "You indicated that you paid by QR. Do not pay again; continue below to submit the UTR."
+      : "Select the UPI app you will use, scan the QR and pay the exact amount above. Then select I paid using QR.";
+    const button = document.getElementById("school-qr-paid");
+    button.hidden = hasReference;
+    button.disabled = !isUpi || (!qrAvailable && !claimed) || busy;
+    button.textContent = activePayment && activePayment.qrPaymentClaimed ? "Continue QR payment" : "I paid using QR";
+  }
+
+  function configureSchoolQr(student) {
+    const image = document.getElementById("school-qr-image");
+    const error = document.getElementById("school-qr-error");
+    const filename = SCHOOL_QR_IMAGES[student.schoolKey];
+    qrAvailable = false;
+    image.hidden = true;
+    image.removeAttribute("src");
+    error.hidden = Boolean(filename);
+    if (filename) {
+      image.alt = student.schoolName + " UPI payment QR code";
+      image.src = "../../assets/images/SCHOOLS/" + filename;
+    } else {
+      error.textContent = "The school QR code is unavailable. Use a payment app or contact the school.";
+    }
+    updateQrControls();
+  }
+
   function openPayment(due) {
     if (!currentStudent) return;
+    if (readDraft()) {
+      setStatus("A saved payment request already exists. Reload to restore it or contact your school before starting another.", "error");
+      return;
+    }
     activeDue = due;
     activePayment = {
+      studentId: currentStudent.studentId,
       rollNumber: currentStudent.rollNumber,
       school: currentStudent.schoolKey,
+      className: currentStudent.className,
       feeType: due.feeType,
       period: due.period,
       amount: Number(due.amount),
@@ -190,9 +294,15 @@
       (due.feeType === "yearly" ? "Yearly" : "Monthly") + " fee · " + due.period;
     document.getElementById("payment-amount").textContent = money(due.amount);
     paymentForm.reset();
-    document.getElementById("utr-field").hidden = true;
+    configureSchoolQr(currentStudent);
+    document.getElementById("utr-field").hidden = false;
+    document.getElementById("fee-payment-utr").disabled = false;
+    document.getElementById("fee-payment-utr").required = false;
+    document.getElementById("existing-utr-actions").hidden = false;
+    document.getElementById("submit-existing-utr").disabled = false;
     document.getElementById("upi-payment-note").hidden = true;
     document.getElementById("fee-payment-submit").disabled = true;
+    document.getElementById("fee-payment-submit").hidden = false;
     document.getElementById("fee-payment-submit").textContent = "Choose a payment method";
     setDialogStatus("");
     paymentDialog.showModal();
@@ -217,6 +327,13 @@
 
   function updateMethod(method) {
     if (!activePayment) return;
+    if ((activePayment.paymentReference || activePayment.qrPaymentClaimed || activePayment.alreadyPaid) && activePayment.paymentMethod !== method) {
+      paymentForm.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
+        radio.checked = radio.value === activePayment.paymentMethod;
+      });
+      setDialogStatus("Complete the existing payment request before changing payment method.", "error");
+      return;
+    }
     activePayment.paymentMethod = method;
     paymentForm.querySelectorAll(".payment-methods label").forEach((label) => {
       label.classList.toggle("is-selected", label.querySelector("input").value === method);
@@ -224,11 +341,15 @@
     const utrField = document.getElementById("utr-field");
     const note = document.getElementById("upi-payment-note");
     const button = document.getElementById("fee-payment-submit");
-    const isUpi = ["Google Pay", "PhonePe", "Paytm"].includes(method);
+    const isUpi = ["Google Pay", "PhonePe", "Paytm", "UPI"].includes(method);
     note.hidden = !isUpi || !activePayment.paymentReference;
-    utrField.hidden = !isUpi || !activePayment.paymentReference;
+    utrField.hidden = method === "Cash";
+    document.getElementById("fee-payment-utr").disabled = method === "Cash";
     document.getElementById("fee-payment-utr").required = isUpi && Boolean(activePayment.paymentReference);
-    button.disabled = !method || busy;
+    document.getElementById("existing-utr-actions").hidden = method === "Cash" || (Boolean(activePayment.paymentReference) && method !== "UPI");
+    document.getElementById("submit-existing-utr").disabled = busy;
+    button.hidden = method === "UPI";
+    button.disabled = !method || busy || ((activePayment.qrPaymentClaimed || activePayment.alreadyPaid) && !activePayment.paymentReference);
     button.textContent = !method
       ? "Choose a payment method"
       : method === "Cash"
@@ -236,22 +357,30 @@
         : activePayment.paymentReference
           ? "Submit UTR for verification"
           : "Open " + method;
+    updateQrControls();
     try {
       saveDraft();
     } catch (error) {
       setDialogStatus(error.message, "error");
       button.disabled = true;
+      document.getElementById("school-qr-paid").disabled = true;
+      document.getElementById("submit-existing-utr").disabled = true;
     }
   }
 
-  async function createIntentAndOpenApp() {
+  async function createPaymentIntent(openApp) {
     const result = await request("createStudentFeePaymentIntent", {
+      studentId: activePayment.studentId,
       rollNumber: activePayment.rollNumber,
       school: activePayment.school,
+      className: activePayment.className,
       feeType: activePayment.feeType,
       period: activePayment.period,
       paymentMethod: activePayment.paymentMethod
     });
+    if (!openApp && Number(result.amount) !== Number(activePayment.amount)) {
+      throw new Error("The fee amount has changed. Contact the school before submitting this payment.");
+    }
     activePayment.paymentReference = result.paymentReference;
     activePayment.amount = Number(result.amount);
     document.getElementById("payment-amount").textContent = money(result.amount);
@@ -259,91 +388,234 @@
     document.getElementById("utr-field").hidden = false;
     document.getElementById("fee-payment-utr").required = true;
     document.getElementById("fee-payment-submit").textContent = "Submit UTR for verification";
-    setDialogStatus("The app request is ready. Payment is not confirmed until the bank transaction is matched and approved.", "success");
+    setDialogStatus("Enter the UTR. Payment is not confirmed until the bank transaction is matched and approved.", "success");
     saveDraft();
-    window.location.href = buildPaymentUrl(result);
+    updateQrControls();
+    if (openApp) window.location.href = buildPaymentUrl(result);
   }
 
-  async function submitPayment(event) {
+  async function continueQrPayment() {
+    if (!activePayment || busy || !["Google Pay", "PhonePe", "Paytm"].includes(activePayment.paymentMethod)) return;
+    activePayment.qrPaymentClaimed = true;
+    busy = true;
+    paymentForm.querySelector(".payment-methods").disabled = true;
+    document.getElementById("fee-payment-submit").disabled = true;
+    updateQrControls();
+    try {
+      saveDraft();
+      await createPaymentIntent(false);
+    } catch (error) {
+      setDialogStatus((error.message || "Unable to prepare QR payment verification.") + " Do not pay again; contact the school if the issue persists.", "error");
+    } finally {
+      busy = false;
+      paymentForm.querySelector(".payment-methods").disabled = false;
+      updateMethod(activePayment.paymentMethod);
+    }
+  }
+
+  async function submitPayment(event, existingUtr) {
     event.preventDefault();
     if (!activePayment || busy) return;
-    const method = paymentForm.elements.paymentMethod.value;
+    const method = existingUtr ? (activePayment.paymentMethod || "UPI") : paymentForm.elements.paymentMethod.value;
+    if (existingUtr) {
+      const utr = document.getElementById("fee-payment-utr").value.trim();
+      if (method === "Cash" || !/^[A-Za-z0-9-]{8,30}$/.test(utr)) {
+        setDialogStatus("Enter a valid UTR of 8–30 letters, digits, or hyphens.", "error");
+        return;
+      }
+      activePayment.utr = utr;
+      if (!activePayment.paymentReference) {
+        activePayment.paymentMethod = method;
+        activePayment.alreadyPaid = true;
+        busy = true;
+        paymentForm.querySelector(".payment-methods").disabled = true;
+        document.getElementById("fee-payment-submit").disabled = true;
+        document.getElementById("submit-existing-utr").disabled = true;
+        updateQrControls();
+        let prepared = false;
+        try {
+          saveDraft();
+          await createPaymentIntent(false);
+          prepared = true;
+        } catch (error) {
+          setDialogStatus((error.message || "Unable to prepare payment verification.") + " Do not pay again; contact the school if the issue persists.", "error");
+        } finally {
+          busy = false;
+          paymentForm.querySelector(".payment-methods").disabled = false;
+          updateMethod(method);
+        }
+        if (!prepared) return;
+      }
+    }
     if (!method) {
       setDialogStatus("Choose a payment method.", "error");
       return;
     }
     activePayment.paymentMethod = method;
+    if (method !== "Cash" && activePayment.qrPaymentClaimed && !activePayment.paymentReference) {
+      setDialogStatus("Continue QR payment verification. Do not pay again.", "error");
+      return;
+    }
     if (method !== "Cash" && !activePayment.paymentReference) {
       busy = true;
+      paymentForm.querySelector(".payment-methods").disabled = true;
       document.getElementById("fee-payment-submit").disabled = true;
+      updateQrControls();
       try {
-        await createIntentAndOpenApp();
+        await createPaymentIntent(true);
       } catch (error) {
         setDialogStatus(error.message || "Unable to create the payment request.", "error");
       } finally {
         busy = false;
+        paymentForm.querySelector(".payment-methods").disabled = false;
         document.getElementById("fee-payment-submit").disabled = false;
+        updateQrControls();
       }
       return;
     }
     if (method !== "Cash") {
       activePayment.utr = document.getElementById("fee-payment-utr").value.trim();
       if (!/^[A-Za-z0-9-]{8,30}$/.test(activePayment.utr)) {
-        setDialogStatus("Enter a valid UTR of 8–30 letters or digits.", "error");
+        setDialogStatus("Enter a valid UTR of 8–30 letters, digits, or hyphens.", "error");
         return;
       }
     }
     busy = true;
+    paymentForm.querySelector(".payment-methods").disabled = true;
+    document.getElementById("submit-existing-utr").disabled = true;
+    updateQrControls();
     const button = document.getElementById("fee-payment-submit");
     button.disabled = true;
     button.textContent = "Submitting...";
     try {
+      saveDraft();
       const result = await request("submitStudentFeePayment", {
         ...activePayment,
         paymentMethod: method
       });
       clearDraft();
-      paymentDialog.close();
-      setStatus(method === "Cash"
-        ? `Cash payment request ${result.paymentId} submitted. Status: CASH – PENDING COLLECTION.`
-        : `Payment request ${result.paymentId} submitted. Status: PENDING VERIFICATION; transaction match: ${result.matchingStatus}.`, "success");
-      await loadDashboard();
+      
+      // Show success message based on payment status
+      if (result.status === 'VERIFIED') {
+        setDialogStatus("✓ Payment verified automatically!", "success");
+        button.textContent = "✓ Payment verified";
+        setTimeout(() => {
+          paymentDialog.close();
+          loadDashboard();
+        }, 1500);
+      } else if (method === 'Cash') {
+        setDialogStatus("Payment submitted. Waiting for admin approval.", "success");
+        button.textContent = "✓ Submitted (awaiting approval)";
+        setTimeout(() => {
+          paymentDialog.close();
+          loadDashboard();
+        }, 1500);
+      } else {
+        setDialogStatus("Payment submitted for verification. Transaction match: " + (result.matchingStatus || "pending"), "success");
+        button.textContent = "✓ Submitted";
+        setTimeout(() => {
+          paymentDialog.close();
+          loadDashboard();
+        }, 1500);
+      }
     } catch (error) {
       setDialogStatus(error.message || "Unable to submit the payment request.", "error");
       button.disabled = false;
       button.textContent = method === "Cash" ? "Submit cash payment request" : "Submit UTR for verification";
     } finally {
       busy = false;
+      paymentForm.querySelector(".payment-methods").disabled = false;
+      document.getElementById("submit-existing-utr").disabled = false;
     }
   }
 
   function restoreDraftForStudent(draft) {
-    if (!draft || draft.rollNumber !== currentStudent.rollNumber || draft.school !== currentStudent.schoolKey) return;
+    if (!draft || !draft.studentId || draft.studentId !== currentStudent.studentId ||
+        draft.rollNumber !== currentStudent.rollNumber || draft.school !== currentStudent.schoolKey) {
+      setStatus("The saved payment draft could not be matched to this student. Contact your school before paying again.", "error");
+      return;
+    }
+    draft.className = currentStudent.className;
     activePayment = draft;
     activeDue = { feeType: draft.feeType, period: draft.period, amount: draft.amount };
+    configureSchoolQr(currentStudent);
     document.getElementById("payment-dialog-title").textContent =
       (draft.feeType === "yearly" ? "Yearly" : "Monthly") + " fee · " + draft.period;
     document.getElementById("payment-amount").textContent = money(draft.amount);
     paymentDialog.showModal();
     const selected = Array.from(paymentForm.elements.paymentMethod).find((radio) => radio.value === draft.paymentMethod);
     if (selected) selected.checked = true;
+    document.getElementById("fee-payment-utr").value = draft.utr || "";
     if (draft.paymentReference) {
       document.getElementById("upi-payment-note").hidden = false;
       document.getElementById("utr-field").hidden = false;
       document.getElementById("fee-payment-utr").required = true;
-      document.getElementById("fee-payment-utr").value = draft.utr || "";
     }
     updateMethod(draft.paymentMethod);
-    setDialogStatus(draft.paymentReference
-      ? "Return from your UPI app and submit the transaction reference. A return does not confirm payment."
-      : "Your payment details have been restored.", "success");
+    setDialogStatus(draft.alreadyPaid || draft.qrPaymentClaimed
+      ? "You reported an existing payment. Do not pay again; submit the UTR for verification."
+      : draft.paymentReference
+        ? "Return from your UPI app and submit the transaction reference. A return does not confirm payment."
+        : "Your payment details have been restored.", "success");
+  }
+
+  async function loadAvailableClasses(school, selectedClass) {
+    const classSelect = document.getElementById("student-class");
+    const classStatus = document.getElementById("student-class-status");
+    const requestNumber = ++classRequestNumber;
+    classSelect.disabled = true;
+    classSelect.replaceChildren(new Option(school ? "Loading classes..." : "Any class", ""));
+    classStatus.hidden = true;
+    if (!school) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const classes = await window.PACSchoolFeeStructure.load(school, controller.signal);
+      if (requestNumber !== classRequestNumber) return;
+      classSelect.replaceChildren(new Option("Any class", ""));
+      classes.forEach((rows, name) => classSelect.add(new Option(name, name)));
+      if (selectedClass && classes.has(selectedClass)) classSelect.value = selectedClass;
+      classSelect.disabled = false;
+    } catch (error) {
+      if (requestNumber !== classRequestNumber) return;
+      classSelect.replaceChildren(new Option("Error loading classes", ""));
+      classStatus.textContent = "Unable to load the school's fee structure. Select the school again to retry.";
+      classStatus.className = "fees-status is-error";
+      classStatus.hidden = false;
+      document.getElementById("student-school").value = "";
+      console.error("School fee structure:", error);
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   lookupForm.addEventListener("submit", (event) => {
     event.preventDefault();
     loadDashboard();
   });
+  document.getElementById("monthly-dues-more").addEventListener("click", () => {
+    visibleUpcomingMonths += 4;
+    renderMonthlyDues();
+  });
+  document.getElementById("student-school").addEventListener("change", (event) => {
+    loadAvailableClasses(event.target.value);
+  });
   paymentForm.addEventListener("submit", submitPayment);
+  document.getElementById("submit-existing-utr").addEventListener("click", (event) => submitPayment(event, true));
+  document.getElementById("school-qr-paid").addEventListener("click", continueQrPayment);
+  document.getElementById("school-qr-image").addEventListener("load", (event) => {
+    qrAvailable = true;
+    event.target.hidden = false;
+    updateQrControls();
+  });
+  document.getElementById("school-qr-image").addEventListener("error", (event) => {
+    qrAvailable = false;
+    event.target.hidden = true;
+    const error = document.getElementById("school-qr-error");
+    error.textContent = "The school QR code could not be loaded. Use a payment app or contact the school.";
+    error.hidden = false;
+    updateQrControls();
+  });
   paymentForm.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
     radio.addEventListener("change", () => updateMethod(radio.value));
   });
@@ -366,6 +638,17 @@
   if (savedDraft) {
     document.getElementById("student-roll").value = savedDraft.rollNumber || "";
     document.getElementById("student-school").value = savedDraft.school || "";
-    loadDashboard({ restoreDraft: savedDraft });
+    if (savedDraft.school) {
+      loadAvailableClasses(savedDraft.school, savedDraft.className).then(() => {
+        if (document.getElementById("student-school").value !== savedDraft.school ||
+            (savedDraft.className && document.getElementById("student-class").value !== savedDraft.className)) {
+          setStatus("The saved payment draft could not be restored. Contact your school before paying again.", "error");
+          return;
+        }
+        loadDashboard({ restoreDraft: savedDraft });
+      });
+    } else {
+      loadDashboard({ restoreDraft: savedDraft });
+    }
   }
 })();
