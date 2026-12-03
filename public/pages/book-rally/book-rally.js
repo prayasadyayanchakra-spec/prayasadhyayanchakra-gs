@@ -432,52 +432,53 @@ const BookRallyManager = {
    * Initialize items - fetch and render data
    */
   init: async function() {
+    const itemsLoading = document.getElementById('items-loading');
+    const itemsError = document.getElementById('items-error');
+    const itemsGrid = document.getElementById('items-grid');
+    const catalogueStatus = document.getElementById('admin-catalogue-status');
+    const publishedItemsPromise = this.fetchSheetData(this.SHEET_URL);
+    const balancesSection = document.getElementById('publication-party-balances');
+    let adminItems = [];
+    let catalogueFailed = false;
+
+    if (balancesSection && !balancesSection.hidden) {
+      this.fetchSheetData(this.BALANCE_SHEET_URL).then(data => {
+        if (data) this.renderPublicationBalances(data);
+        else this.showBalanceError();
+      });
+    }
+
     try {
-      const [itemsData, balancesData] = await Promise.all([
-        this.fetchSheetData(this.SHEET_URL),
-        this.fetchSheetData(this.BALANCE_SHEET_URL)
-      ]);
-      const itemsLoading = document.getElementById('items-loading');
-      const itemsError = document.getElementById('items-error');
-      const itemsGrid = document.getElementById('items-grid');
-      const catalogueStatus = document.getElementById('admin-catalogue-status');
-      let adminItems = [];
-
-      if (balancesData) {
-        this.renderPublicationBalances(balancesData);
-      } else {
-        this.showBalanceError();
-      }
-
-      try {
-        const catalogue = await window.PACNativeForms.request('bookRallyCatalogue', {});
-        if (!Array.isArray(catalogue.items)) throw new Error('The Book Rally catalogue returned an invalid response.');
-        adminItems = catalogue.items;
-        if (adminItems.length === 0) {
-          catalogueStatus.textContent = 'No books are currently in the admin catalogue. Published listings below are for reference.';
-          catalogueStatus.hidden = false;
-        }
-      } catch (error) {
-        console.error('Error fetching admin-managed books:', error);
-        catalogueStatus.textContent = 'Admin-managed books could not be loaded. Online ordering is available only for books saved in the admin catalogue.';
+      const catalogue = await window.PACNativeForms.request('bookRallyCatalogue', {});
+      if (!Array.isArray(catalogue.items)) throw new Error('The Book Rally catalogue returned an invalid response.');
+      adminItems = catalogue.items;
+      if (adminItems.length === 0) {
+        catalogueStatus.textContent = 'No books are currently in the admin catalogue. Published listings below are for reference.';
         catalogueStatus.hidden = false;
       }
-
-      const items = this.mergeCatalogueItems(itemsData || [], adminItems);
-      if (items.length > 0) {
-        itemsLoading.style.display = 'none';
-        itemsError.style.display = 'none';
-        this.renderItems(items, 'items-grid');
-      } else {
-        itemsLoading.style.display = 'none';
-        itemsError.style.display = 'block';
-      }
     } catch (error) {
-      console.error('Error initializing items:', error);
-      this.showBalanceError();
-      document.getElementById('items-loading').style.display = 'none';
-      document.getElementById('items-error').style.display = 'block';
+      catalogueFailed = true;
+      console.error('Error fetching admin-managed books:', error);
+      catalogueStatus.textContent = 'Admin-managed books could not be loaded. Online ordering is available only for books saved in the admin catalogue.';
+      catalogueStatus.hidden = false;
     }
+
+    const renderBooks = publishedItems => {
+      const items = this.mergeCatalogueItems(publishedItems || [], adminItems);
+      itemsLoading.style.display = 'none';
+      if (catalogueFailed && items.length === 0) {
+        itemsGrid.replaceChildren();
+        itemsError.style.display = 'block';
+        return;
+      }
+      itemsError.style.display = 'none';
+      this.renderItems(items, 'items-grid');
+    };
+
+    renderBooks([]);
+    publishedItemsPromise.then(publishedItems => {
+      if (publishedItems) renderBooks(publishedItems);
+    });
   }
 };
 

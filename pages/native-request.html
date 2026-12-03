@@ -79,12 +79,12 @@
           <button id="book-rally-create-payment" class="secondary-button" type="button">Prepare QR payment</button>
           <section id="book-rally-qr-panel" class="book-rally-qr" hidden>
             <img src="../assets/images/SCHOOLS/bokakhatjatiyabidyalayaupiqrcode.jpeg" alt="Bokakhat Jatiya Bidyalaya UPI QR code">
-            <p>Scan the QR code and pay the exact total shown above. Then continue and enter the UTR from your payment app.</p>
-            <button id="book-rally-qr-paid" class="secondary-button" type="button">I paid using QR</button>
+            <p>Scan the QR code and pay the exact total shown above, then enter the UTR from your payment app below.</p>
           </section>
           <label id="book-rally-utr-field" hidden>UTR / UPI transaction reference *
             <input id="book-rally-utr" name="orderUtr" minlength="8" maxlength="30" pattern="[A-Za-z0-9\x2D]{8,30}" autocomplete="off">
           </label>
+          <button id="book-rally-qr-paid" class="secondary-button" type="button" hidden>I paid using QR</button>
           <p id="book-rally-payment-reference" class="muted" hidden></p>
         </div>
       </section>
@@ -92,7 +92,7 @@
       <div id="request-result" class="request-result" hidden role="status" aria-live="polite"></div>
     </form>
   </main>
-  <script src="../assets/js/native-forms-api.js?v=deployment-v8"></script>
-  <script src="native-request.js?v=book-rally-payment-1"></script>
+  <script src="../assets/js/native-forms-api.js?v=deployment-v8.1"></script>
+  <script src="native-request.js?v=book-rally-payment-2"></script>
 </body>
 </html>

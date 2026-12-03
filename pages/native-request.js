@@ -162,9 +162,10 @@
     createButton.disabled = paymentBusy || !orderQuote;
     createButton.textContent = prepared ? 'Open selected UPI app' : qrMode ? 'Prepare QR payment' : 'Create payment request and open app';
     qrPanel.hidden = !prepared || !qrMode;
+    qrPaid.hidden = !prepared || !qrMode;
     qrPaid.disabled = paymentBusy || qrClaim;
     qrPaid.textContent = qrClaim ? 'QR payment noted' : 'I paid using QR';
-    utrField.hidden = !prepared || (qrMode && !qrClaim);
+    utrField.hidden = !prepared;
     utrInput.required = !utrField.hidden;
     reference.hidden = !prepared;
     reference.textContent = prepared
@@ -173,7 +174,7 @@
     instructions.textContent = !orderQuote
       ? 'Loading the current book price…'
       : prepared && qrMode
-        ? qrClaim ? 'Enter the UTR from your payment app. Payment is verified against the imported Bokakhat bank statement.' : 'Scan and pay the exact total shown above, then select I paid using QR.'
+        ? qrClaim ? 'Payment noted. The UTR is checked against the imported Bokakhat bank statement.' : 'Scan and pay the exact total shown above, enter the UTR below, then select I paid using QR.'
         : prepared ? 'Complete payment in the selected app, return here, and enter the UTR.' : 'Prepare a payment request to confirm the amount and reference before paying.';
   }
 
@@ -239,7 +240,7 @@
       saveDraft();
       updateBookRallyPaymentPanels();
       if (method === 'UPI QR') {
-        showNotice('The QR payment is ready. Pay the exact total, then select I paid using QR.', false);
+        showNotice('The QR payment is ready. Pay the exact total, enter the UTR below, then select I paid using QR.', false);
         document.getElementById('book-rally-qr-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else {
         location.href = orderPaymentUrl(intent);
@@ -372,7 +373,7 @@
     if (isBookRallyOrder && (!orderIntentMatches(orderMethod) || (orderMethod === 'UPI QR' && !qrClaim) ||
         !form.elements.orderUtr.value.trim())) {
       showNotice(orderMethod === 'UPI QR' && !qrClaim
-        ? 'Prepare the QR payment, pay the exact total, and select I paid using QR before ordering.'
+        ? 'Prepare the QR payment, pay the exact total, enter the UTR, and select I paid using QR before ordering.'
         : 'Prepare the UPI payment and enter its UTR before ordering.', true);
       return;
     }

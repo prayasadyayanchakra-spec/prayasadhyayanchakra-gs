@@ -7,7 +7,7 @@ const backendPaths = [
   path.join(__dirname, '..', 'pages', 'school-fund-management', 'PAYMENT_STATEMENT_APPS_SCRIPT.js'),
   path.join(__dirname, '..', 'public', 'pages', 'school-fund-management', 'PAYMENT_STATEMENT_APPS_SCRIPT.js')
 ];
-const expectedEndpoint = 'https://script.google.com/macros/s/AKfycbzMobk7bshyxfC1OiZnXUgsndagAA9WtXcpT95928vtZYncU213VRlSQsCyb9guBK7pQA/exec';
+const expectedEndpoint = 'https://script.google.com/macros/s/AKfycbwH4aIV5DKwuoOLxuv2i8r7tvlfjshUCwLg2cFhwMEDgrswIRMqUmFzyvzzzHmyuWObTw/exec';
 
 for (const backendPath of backendPaths) {
   const source = fs.readFileSync(backendPath, 'utf8');
