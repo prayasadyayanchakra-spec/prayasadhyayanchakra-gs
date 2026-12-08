@@ -1,6 +1,6 @@
 (function () {
-  const ENDPOINT = "https://script.google.com/macros/s/AKfycbwH4aIV5DKwuoOLxuv2i8r7tvlfjshUCwLg2cFhwMEDgrswIRMqUmFzyvzzzHmyuWObTw/exec";
-  const REQUIRED_VERSION = "statement-admissions-v8";
+  const ENDPOINT = "https://script.google.com/macros/s/AKfycbz2eCdyRGE8mwZCb--H442EbU8xkNrtWIPBJ7OPcOAFtExwK7HA0NlS5TknvhkgZDzUiw/exec";
+  const REQUIRED_VERSION = "statement-admissions-v10";
   const ADMIN_SESSION_KEY = "prayasSecureAdminToken";
   let versionCheck = null;
 
@@ -69,7 +69,7 @@
     async request(action, payload) {
       if (action !== "bookRallyCatalogue") await ensureBackend();
       const timeoutMs = action === "bookRallyCatalogue" ? 15000 :
-        ["submitAdmission", "submitWebsiteRequest", "bookRallyOrderQuote", "createBookRallyOrderPaymentIntent", "chitrakalaSubmitAdmission", "chitrakalaSubmitPayment", "chitrakalaReview", "computerSubmitAdmission", "computerReviewAdmission", "computerRecordPayment", "sangeetSubmitAdmission", "sangeetReviewAdmission", "sangeetRecordPayment", "kabyaSubmitAdmission", "kabyaReviewAdmission", "kabyaRecordPayment"].includes(action) ? 60000 : null;
+        ["submitAdmission", "submitWebsiteRequest", "submitPublicationPrintRequest", "bookRallyOrderQuote", "createBookRallyOrderPaymentIntent", "publicationsOrderQuote", "createPublicationsOrderPaymentIntent", "uploadBankStatement", "chitrakalaSubmitAdmission", "chitrakalaSubmitPayment", "chitrakalaReview", "computerSubmitAdmission", "computerReviewAdmission", "computerRecordPayment", "sangeetSubmitAdmission", "sangeetFindStudent", "sangeetReviewAdmission", "sangeetReviewPayment", "sangeetRecordPayment", "kabyaSubmitAdmission", "kabyaReviewAdmission", "kabyaRecordPayment"].includes(action) ? 60000 : null;
       return post({ ...payload, action }, timeoutMs);
     }
   };

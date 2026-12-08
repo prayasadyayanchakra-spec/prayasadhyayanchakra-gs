@@ -34,6 +34,7 @@ const state = {
   rows: [],
   feeTypes: [],
   selectedClass: "",
+  selectedInstrument: "",
   selectedFeeType: ""
 };
 
@@ -41,6 +42,7 @@ const elements = {};
 
 document.addEventListener("DOMContentLoaded", () => {
   elements.classSelect = document.getElementById("classSelect");
+  elements.instrumentSelect = document.getElementById("instrumentSelect");
   elements.feeTypeSelect = document.getElementById("feeTypeSelect");
   elements.sheetStatus = document.getElementById("sheetStatus");
   elements.sheetTable = document.getElementById("sheetTable");
@@ -48,10 +50,28 @@ document.addEventListener("DOMContentLoaded", () => {
   elements.selectionSummary = document.getElementById("selectionSummary");
   elements.feeAmount = document.getElementById("feeAmount");
   elements.payButton = document.getElementById("payButton");
+  elements.paymentInstructions = document.getElementById("paymentInstructions");
+  elements.admissionPanel = document.getElementById("admissionPanel");
+  elements.admissionForm = document.getElementById("admissionForm");
+  elements.admissionSelection = document.getElementById("admissionSelection");
+  elements.admissionStatus = document.getElementById("admissionStatus");
+  elements.monthlyPanel = document.getElementById("monthlyPanel");
+  elements.monthlyLookupForm = document.getElementById("monthlyLookupForm");
+  elements.matchingStudent = document.getElementById("matchingStudent");
+  elements.previousPayments = document.getElementById("previousPayments");
+  elements.previousPaymentsList = document.getElementById("previousPaymentsList");
+  elements.upcomingPayments = document.getElementById("upcomingPayments");
+  elements.upcomingPaymentsList = document.getElementById("upcomingPaymentsList");
+  elements.monthlyPayButton = document.getElementById("monthlyPayButton");
+  elements.monthlyStatus = document.getElementById("monthlyStatus");
 
   elements.classSelect.addEventListener("change", handleClassChange);
+  elements.instrumentSelect.addEventListener("change", handleInstrumentChange);
   elements.feeTypeSelect.addEventListener("change", handleFeeTypeChange);
   elements.payButton.addEventListener("click", handlePaymentClick);
+  elements.admissionForm.addEventListener("submit", submitAdmission);
+  elements.monthlyLookupForm.addEventListener("submit", findStudent);
+  elements.monthlyPayButton.addEventListener("click", submitMonthlyPayment);
 
   loadSheet();
 });
@@ -72,6 +92,7 @@ async function loadSheet() {
     elements.classSelect.innerHTML = '<option value="">Unable to load classes</option>';
     elements.feeTypeSelect.innerHTML = '<option value="">Unavailable</option>';
     elements.classSelect.disabled = true;
+    elements.instrumentSelect.disabled = true;
     elements.feeTypeSelect.disabled = true;
     elements.sheetTable.innerHTML = '<p class="error-message">Unable to load Sangeet fee data from Google Sheets.</p>';
     setStatus("Could not load Google Sheet.", "error");
@@ -141,12 +162,14 @@ function renderClassOptions() {
   });
 
   elements.classSelect.disabled = classNames.length === 0;
+  elements.instrumentSelect.disabled = true;
+  elements.instrumentSelect.innerHTML = '<option value="">Select class first</option>';
   elements.feeTypeSelect.disabled = true;
   elements.feeTypeSelect.innerHTML = '<option value="">Select class first</option>';
 }
 
 function renderFeeTypeOptions() {
-  const rowsForClass = state.rows.filter((row) => row.className === state.selectedClass);
+  const rowsForClass = state.rows.filter((row) => row.className === state.selectedClass && row.instrument === state.selectedInstrument);
   const availableTypes = state.feeTypes.filter((feeType) => {
     return rowsForClass.some((row) => hasAmount(row.fees[feeType.key]));
   });
@@ -157,6 +180,15 @@ function renderFeeTypeOptions() {
   });
 
   elements.feeTypeSelect.disabled = availableTypes.length === 0;
+}
+
+function renderInstrumentOptions() {
+  const instruments = [...new Set(state.rows.filter((row) => row.className === state.selectedClass).map((row) => row.instrument).filter(Boolean))];
+  elements.instrumentSelect.innerHTML = '<option value="">-- Select Instrument --</option>';
+  instruments.forEach((instrument) => elements.instrumentSelect.insertAdjacentHTML("beforeend", optionHTML(instrument, instrument)));
+  elements.instrumentSelect.disabled = instruments.length === 0;
+  elements.feeTypeSelect.disabled = true;
+  elements.feeTypeSelect.innerHTML = '<option value="">Select instrument first</option>';
 }
 
 function renderTable(table) {
@@ -178,16 +210,28 @@ function renderTable(table) {
 
 function handleClassChange() {
   state.selectedClass = elements.classSelect.value;
+  state.selectedInstrument = "";
   state.selectedFeeType = "";
   hideAmount();
 
   if (!state.selectedClass) {
+    elements.instrumentSelect.disabled = true;
+    elements.instrumentSelect.innerHTML = '<option value="">Select class first</option>';
     elements.feeTypeSelect.disabled = true;
     elements.feeTypeSelect.innerHTML = '<option value="">Select class first</option>';
     setStatus("Select a class.", "success");
     return;
   }
 
+  renderInstrumentOptions();
+  setStatus("Now select an instrument.", "success");
+}
+
+function handleInstrumentChange() {
+  state.selectedInstrument = elements.instrumentSelect.value;
+  state.selectedFeeType = "";
+  hideAmount();
+  if (!state.selectedInstrument) return;
   renderFeeTypeOptions();
   setStatus("Now select a fee type.", "success");
 }
@@ -198,7 +242,7 @@ function handleFeeTypeChange() {
 
   if (!state.selectedClass || !state.selectedFeeType) return;
 
-  const rowsForClass = state.rows.filter((row) => row.className === state.selectedClass);
+  const rowsForClass = state.rows.filter((row) => row.className === state.selectedClass && row.instrument === state.selectedInstrument);
   const amounts = [...new Set(rowsForClass.map((row) => row.fees[state.selectedFeeType]).filter(hasAmount))];
   const instruments = rowsForClass.map((row) => row.instrument).filter(Boolean);
 
@@ -211,33 +255,145 @@ function handleFeeTypeChange() {
   const amountText = amounts.length === 1 ? formatAmount(amounts[0]) : amounts.map(formatAmount).join(" / ");
   const instrumentText = instruments.length ? ` Instruments: ${[...new Set(instruments)].join(", ")}.` : "";
 
-  elements.selectionSummary.textContent = `Class: ${state.selectedClass}. Fee Type: ${feeTypeLabel}.${instrumentText}`;
+  elements.selectionSummary.textContent = `Class: ${state.selectedClass}. Instrument: ${state.selectedInstrument}. Fee Type: ${feeTypeLabel}.`;
   elements.feeAmount.textContent = amountText;
   elements.amountCard.hidden = false;
   elements.payButton.hidden = false;
+  elements.payButton.textContent = state.selectedFeeType === "admission" ? "Apply for admission" : "See cash payment instructions";
+  elements.paymentInstructions.textContent = state.selectedFeeType === "admission"
+    ? "Submit an admission request, then pay the admission fee in cash at the academy."
+    : "Monthly fees are collected in cash by the academy after admission.";
   setStatus("Amount found.", "success");
 }
 
 function hideAmount() {
   elements.amountCard.hidden = true;
   elements.payButton.hidden = true;
+  elements.paymentInstructions.textContent = "";
+  elements.admissionPanel.hidden = true;
+  elements.monthlyPanel.hidden = true;
+  elements.monthlyPayButton.hidden = true;
+  elements.matchingStudent.hidden = true;
+  elements.previousPayments.hidden = true;
+  elements.previousPaymentsList.replaceChildren();
+  elements.upcomingPayments.hidden = true;
+  elements.upcomingPaymentsList.replaceChildren();
   elements.selectionSummary.textContent = "";
   elements.feeAmount.textContent = "";
 }
 
 function handlePaymentClick() {
-  if (!state.selectedClass || !state.selectedFeeType) {
-    setStatus("Please select class and fee type before payment.", "error");
+  if (!state.selectedClass || !state.selectedInstrument || !state.selectedFeeType) {
+    setStatus("Please select class, instrument and fee type before continuing.", "error");
     return;
   }
 
-  const label = state.selectedFeeType.toLowerCase();
-  const feeType = label.includes("admission") ? "admission" : label.includes("year") || label.includes("annual") ? "yearly" : "monthly";
-  const paymentUrl = new URL("../native-request.html", window.location.href);
-  paymentUrl.searchParams.set("source", "sangeet");
-  paymentUrl.searchParams.set("class", state.selectedClass);
-  paymentUrl.searchParams.set("feeType", feeType);
-  window.location.assign(paymentUrl.toString());
+  if (state.selectedFeeType !== "admission") {
+    elements.monthlyPanel.hidden = false;
+    elements.monthlyStatus.textContent = "";
+    elements.monthlyLookupForm.reset();
+    elements.monthlyPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+  elements.admissionPanel.hidden = false;
+  elements.admissionForm.elements.namedItem("className").value = state.selectedClass;
+  elements.admissionForm.elements.namedItem("instrument").value = state.selectedInstrument;
+  elements.admissionSelection.textContent = `Class: ${state.selectedClass} · Instrument: ${state.selectedInstrument} · Admission fee: ${elements.feeAmount.textContent}`;
+  elements.admissionPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+async function submitAdmission(event) {
+  event.preventDefault();
+  if (!window.PACNativeForms) {
+    elements.admissionStatus.textContent = "Admission service is unavailable. Please try again later.";
+    return;
+  }
+  const course = state.rows.find((row) => row.className === state.selectedClass && row.instrument === state.selectedInstrument);
+  const submitButton = elements.admissionForm.querySelector("button[type=submit]");
+  submitButton.disabled = true;
+  elements.admissionStatus.textContent = "Submitting admission request...";
+  try {
+    const result = await window.PACNativeForms.request("sangeetSubmitAdmission", {
+      submissionId: window.crypto && crypto.randomUUID ? crypto.randomUUID() : `SG-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      fullName: elements.admissionForm.elements.fullName.value.trim(),
+      fatherName: elements.admissionForm.elements.fatherName.value.trim(),
+      motherName: elements.admissionForm.elements.motherName.value.trim(),
+      dob: elements.admissionForm.elements.dob.value,
+      gender: elements.admissionForm.elements.gender.value,
+      aadhar: elements.admissionForm.elements.aadhar.value.trim(),
+      caste: elements.admissionForm.elements.caste.value.trim(),
+      className: state.selectedClass,
+      phone: elements.admissionForm.elements.phone.value.trim(),
+      email: elements.admissionForm.elements.email.value.trim(),
+      address: elements.admissionForm.elements.address.value.trim(),
+      instrument: state.selectedInstrument
+    });
+    elements.admissionStatus.textContent = `Request ${result.applicationId} submitted. Status: ${result.status}. Pay ${elements.feeAmount.textContent} in cash at the academy.`;
+    elements.admissionForm.reset();
+  } catch (error) {
+    elements.admissionStatus.textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+async function findStudent(event) {
+  event.preventDefault();
+  elements.monthlyPayButton.hidden = true;
+  elements.matchingStudent.hidden = true;
+  elements.monthlyStatus.textContent = "Searching verified students...";
+  try {
+    const result = await window.PACNativeForms.request("sangeetFindStudent", {
+      className: state.selectedClass,
+      instrument: state.selectedInstrument,
+      rollNumber: elements.monthlyLookupForm.elements.rollNumber.value.trim()
+    });
+    state.monthlyStudent = result.student;
+    state.monthlyFee = result.monthlyFee;
+    elements.matchingStudent.textContent = `Verified student: ${result.student.fullName} · Roll ${result.student.rollNumber} · Monthly fee ₹${result.monthlyFee}`;
+    elements.matchingStudent.hidden = false;
+    elements.previousPaymentsList.replaceChildren();
+    result.payments.forEach((payment) => {
+      const item = document.createElement("li");
+      item.textContent = `${payment[6] || "payment"} · ${payment[7] || "—"} · ₹${payment[8]} · ${payment[10]}`;
+      elements.previousPaymentsList.append(item);
+    });
+    elements.previousPayments.hidden = result.payments.length === 0;
+    elements.monthlyPayButton.hidden = false;
+    elements.upcomingPaymentsList.replaceChildren();
+    (result.upcomingPayments || []).forEach((payment) => {
+      const item = document.createElement("li");
+      item.textContent = `${payment.period}: ${payment.status}`;
+      elements.upcomingPaymentsList.append(item);
+    });
+    elements.upcomingPayments.hidden = (result.upcomingPayments || []).length === 0;
+    elements.monthlyStatus.textContent = "Upcoming payment schedule loaded.";
+  } catch (error) {
+    elements.monthlyStatus.textContent = error.message;
+  }
+}
+
+async function submitMonthlyPayment() {
+  if (!state.monthlyStudent) return;
+  elements.monthlyPayButton.disabled = true;
+  elements.monthlyStatus.textContent = "Submitting cash payment request...";
+  try {
+    const result = await window.PACNativeForms.request("sangeetRecordPayment", {
+      submissionId: window.crypto && crypto.randomUUID ? crypto.randomUUID() : `SG-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      studentId: state.monthlyStudent.studentId,
+      className: state.selectedClass,
+      instrument: state.selectedInstrument,
+      rollNumber: state.monthlyStudent.rollNumber,
+      period: elements.monthlyLookupForm.elements.period.value,
+      expectedAmount: state.monthlyFee
+    });
+    elements.monthlyStatus.textContent = `Payment request ${result.paymentId} submitted. Status: ${result.status}. Pay ₹${result.amount} in cash at the academy.`;
+    elements.monthlyPayButton.hidden = true;
+  } catch (error) {
+    elements.monthlyStatus.textContent = error.message;
+  } finally {
+    elements.monthlyPayButton.disabled = false;
+  }
 }
 
 function setStatus(message, type) {

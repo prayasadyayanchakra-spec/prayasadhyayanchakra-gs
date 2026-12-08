@@ -8,7 +8,8 @@
   const SCHOOL_NAMES = {
     bokakhat: "Bokakhat Jatiya Bidyalaya",
     brahmaputra: "Brahmaputra Jatiya Bidyalaya",
-    mohuramukh: "Mohuramukh Jatiya Bidyalaya"
+    mohuramukh: "Mohuramukh Jatiya Bidyalaya",
+    publications: "Prayas Publications"
   };
   let currentSession = null;
   let pendingUpload = null;
@@ -272,7 +273,8 @@
     try {
       const response = await window.PACNativeForms.request("listStatementErrors", {
         token: currentSession.token,
-        statementId: statementId
+        statementId: statementId,
+        school: $("admin-statement-school").value
       });
       const list = document.createElement("ul");
       (response.errors || []).forEach((error) => {
@@ -296,7 +298,10 @@
   async function loadHistory() {
     if (!currentSession) return;
     try {
-      const response = await window.PACNativeForms.request("listStatementUploads", { token: currentSession.token });
+      const response = await window.PACNativeForms.request("listStatementUploads", {
+        token: currentSession.token,
+        school: $("admin-statement-school").value
+      });
       renderHistory(response.uploads || []);
     } catch (error) {
       setStatus(error.message || "Unable to load statement history.", "error");
@@ -361,7 +366,8 @@
   function showSection(session) {
     const section = $("admin-statement-upload-section");
     if (!section) return;
-    currentSession = session && session.token && session.user && ["superadmin", "school-admin"].includes(session.user.role) ? session : null;
+    currentSession = session && session.token && session.user &&
+      ["superadmin", "school-admin", "publications-admin"].includes(session.user.role) ? session : null;
     section.hidden = !currentSession;
     section.setAttribute("aria-hidden", String(!currentSession));
     if (currentSession) {
@@ -372,7 +378,8 @@
         schoolSelect.value = currentSession.user.school;
         schoolSelect.disabled = true;
       }
-      setStatus("Choose a statement for " + (currentSession.user.school ? SCHOOL_NAMES[currentSession.user.school] : "the selected school") + ".");
+      const selectedSchool = schoolSelect.value || currentSession.user.school;
+      setStatus("Choose a statement for " + (SCHOOL_NAMES[selectedSchool] || "the selected school") + ".");
       loadHistory();
     } else {
       resetForm();
@@ -387,6 +394,11 @@
     showSection(null);
     $("admin-statement-file").addEventListener("change", (event) => readStatement(event.target.files[0]));
     $("admin-statement-clear").addEventListener("click", resetForm);
+    $("admin-statement-school").addEventListener("change", () => {
+      clearPreview();
+      $("statement-upload-errors").replaceChildren();
+      loadHistory();
+    });
     form.addEventListener("submit", saveStatement);
     document.addEventListener("prayas:secure-admin-session", (event) => showSection(event.detail));
   }

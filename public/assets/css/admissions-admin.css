@@ -58,6 +58,8 @@ body.admin-page { overflow-x: clip; }
 
 .fee-payments-table { min-width: 1150px; }
 .fee-payments-table td:last-child { min-width: 190px; }
+.publications-print-requests-table { min-width: 1500px; }
+.publications-print-requests-table input { width: 115px; min-height: 38px; padding: 7px 8px; border: 1px solid #cfd5df; border-radius: 7px; }
 .fee-payments-table td:last-child button { margin: 0 5px 5px 0; }
 .admin-statement-field select {
   width: 100%;

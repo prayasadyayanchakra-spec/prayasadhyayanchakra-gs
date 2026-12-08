@@ -19,7 +19,6 @@
       <li><a href="#applied-students-section"><i class="fas fa-clipboard-list"></i> Admission</a></li>
       <li><a href="#fee-payments-section" data-admin-protected-target><i class="fas fa-credit-card"></i> Payment</a></li>
       <li><a href="#applied-students-section"><i class="fas fa-users"></i> Students</a></li>
-      <li><a href="#admin-statement-upload-section" data-admin-protected-target><i class="fas fa-file-invoice-dollar"></i> Statement</a></li>
       <li id="chitrakala-admin-nav" hidden><a href="#chitrakala-admin-section"><i class="fas fa-paintbrush"></i> Chitrakala</a></li>
       <li id="book-rally-admin-nav" hidden><a href="#book-rally-admin-section"><i class="fas fa-book"></i> Book Rally</a></li>
       <li id="computer-admin-nav" hidden><a href="#computer-admin-section"><i class="fas fa-computer"></i> Computer</a></li>
@@ -51,7 +50,6 @@
         <a href="publications/publications.html"><span>▥</span>Publication Ledger</a>
         <a href="book-rally/bookrally.html?admin=superadmin#publication-party-balances"><span>◈</span>Publication Party Balances</a>
         <a href="amar-pathar/amarpathar.html?admin=superadmin#amar-party-balances"><span>◆</span>Amar Pathar Party Balance</a>
-        <a href="#admin-statement-upload-section" data-secure-admin-link hidden><span>▧</span>Statement Upload</a>
       </nav>
       <div class="admin-sidebar-footer">
         <a href="../index.html">← Public website</a>
@@ -265,6 +263,9 @@
         <button id="publications-reload" class="applied-secondary" type="button">Refresh</button>
       </div>
       <p id="publications-status" class="applied-status" role="status" aria-live="polite"></p>
+      <h3>Writer print requests</h3>
+      <p>Approve a request to add the submitted book to the managed catalogue. Set its sale rate and available print quantity.</p>
+      <div class="applied-table-wrap"><table class="applied-table publications-print-requests-table"><thead><tr><th>Request</th><th>Date</th><th>Book</th><th>Writer</th><th>Phone</th><th>Email</th><th>Description</th><th>Manuscript</th><th>Requested copies</th><th>Status</th><th>Sale rate (₹)</th><th>Print quantity</th><th>Action</th></tr></thead><tbody id="publications-print-requests"></tbody></table></div>
       <form id="publications-book-form" class="school-admin-form">
         <h3>Add or update a book</h3>
         <label>Book ID<input name="bookId" maxlength="100" required></label>
@@ -279,7 +280,55 @@
       </form>
       <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Book ID</th><th>Name</th><th>Author</th><th>Rate</th><th>Quantity</th><th></th></tr></thead><tbody id="publications-books"></tbody></table></div>
       <h3>Website orders</h3>
-      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Book</th><th>Quantity</th><th>Customer</th><th>Phone</th><th>Address</th><th>Status</th><th>Action</th></tr></thead><tbody id="publications-orders"></tbody></table></div>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Order</th><th>Date</th><th>Source</th><th>Book</th><th>Quantity</th><th>Customer</th><th>Phone</th><th>Amount (₹)</th><th>Method</th><th>UTR</th><th>Payment status</th><th>Address</th><th>Order status</th><th>Action</th></tr></thead><tbody id="publications-orders"></tbody></table></div>
+      <section id="admin-statement-upload-section" class="admin-statement-upload-section" hidden>
+        <div class="admin-statement-header">
+          <p class="eyebrow">Payment verification</p>
+          <h2>Import Publications bank statement</h2>
+          <p>Transactions are saved to the Publications workbook and matched to customer order UTRs and exact amounts.</p>
+        </div>
+        <form id="admin-statement-form">
+          <div class="admin-statement-fields">
+            <div class="admin-statement-field">
+              <label for="admin-statement-school">Institution</label>
+              <select id="admin-statement-school" required>
+                <option value="publications">Prayas Publications</option>
+                <option value="bokakhat">Bokakhat Jatiya Bidyalaya</option>
+                <option value="brahmaputra">Brahmaputra Jatiya Bidyalaya</option>
+                <option value="mohuramukh">Mohuramukh Jatiya Bidyalaya</option>
+              </select>
+            </div>
+            <div class="admin-statement-field">
+              <label for="admin-statement-bank">Bank / institution</label>
+              <input id="admin-statement-bank" type="text" maxlength="120" required>
+            </div>
+            <div class="admin-statement-field">
+              <label for="admin-statement-file">Statement file</label>
+              <input id="admin-statement-file" type="file" accept=".pdf,.csv,.xls,.xlsx" required>
+              <small>PDF, CSV, XLS, or XLSX; maximum 15 MB.</small>
+            </div>
+          </div>
+          <div class="admin-statement-actions">
+            <button id="admin-statement-save" class="admin-statement-button" type="submit" disabled>Import transactions</button>
+            <button id="admin-statement-clear" class="admin-statement-button secondary" type="button">Clear</button>
+            <a id="admin-statement-master-link" class="admin-statement-button secondary" href="#" target="_blank" rel="noopener" hidden>Open Publications workbook</a>
+          </div>
+        </form>
+        <p id="admin-statement-status" class="admin-statement-status" role="status" aria-live="polite"></p>
+        <section id="admin-statement-preview" class="admin-statement-preview" hidden>
+          <div class="admin-statement-preview-heading"><h3>Review transactions</h3><span id="admin-statement-count"></span></div>
+          <div class="admin-statement-table-wrap">
+            <table class="admin-statement-table">
+              <thead><tr><th>Transaction date</th><th>Value date</th><th>Description</th><th>Reference / UTR</th><th>Debit</th><th>Credit</th><th>Balance</th><th>Account holder</th><th>IFSC</th><th>Account number</th><th>UPI ID</th><th>Mode</th><th>Branch</th></tr></thead>
+              <tbody id="admin-statement-results"></tbody>
+            </table>
+          </div>
+          <p class="admin-statement-preview-note">Only new transactions will be imported. Review the parsed rows before saving.</p>
+        </section>
+        <h3>Statement import history</h3>
+        <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Upload date</th><th>Institution</th><th>Bank</th><th>File</th><th>Total</th><th>Imported</th><th>Duplicates</th><th>Failed</th><th>Status</th><th>Errors</th><th>Action</th></tr></thead><tbody id="statement-upload-history"></tbody></table></div>
+        <div id="statement-upload-errors" class="statement-upload-errors"></div>
+      </section>
       <form id="publications-ledger-form" class="school-admin-form">
         <h3>Record a customer sale or payment</h3>
         <label>Entry type<select name="type" required><option value="">Select type</option><option value="customer-sale">Customer sale (increases amount owed to us)</option><option value="customer-payment">Customer payment (reduces amount owed to us)</option></select></label>
@@ -384,18 +433,11 @@
       <h3>Classes and current fees</h3>
       <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Class and instrument</th><th>Admission fee</th><th>Monthly fee</th></tr></thead><tbody id="sangeet-admin-courses"></tbody></table></div>
       <h3>Admission applications</h3>
-      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Application</th><th>Date</th><th>Name</th><th>Phone</th><th>Class and instrument</th><th>Admission fee</th><th>Status</th><th>Review</th></tr></thead><tbody id="sangeet-admin-applications"></tbody></table></div>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Application</th><th>Date</th><th>Name</th><th>Father</th><th>Mother</th><th>DOB</th><th>Gender</th><th>Aadhar</th><th>Caste</th><th>School</th><th>Class</th><th>Instrument</th><th>Phone</th><th>Admission fee</th><th>Status</th><th>Review</th></tr></thead><tbody id="sangeet-admin-applications"></tbody></table></div>
       <h3>Approved students</h3>
-      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Student ID</th><th>Name</th><th>Phone</th><th>Class and instrument</th><th>Admission date</th></tr></thead><tbody id="sangeet-admin-students"></tbody></table></div>
-      <form id="sangeet-payment-form" class="school-admin-form" hidden>
-        <h3>Confirm a monthly cash payment</h3>
-        <label>Student<select name="studentId" required><option value="">Select student</option></select></label>
-        <label>Fee month<input name="period" type="month" required></label>
-        <p id="sangeet-payment-amount">Select a student to see the current fee.</p>
-        <button type="submit" class="applied-secondary">Confirm cash and record payment</button>
-      </form>
-      <h3>Approved cash payments</h3>
-      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Payment</th><th>Student ID</th><th>Class and instrument</th><th>Fee type</th><th>Month</th><th>Amount</th><th>Date</th><th>Approved by</th></tr></thead><tbody id="sangeet-admin-payments"></tbody></table></div>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Student ID</th><th>Roll</th><th>Name</th><th>Father</th><th>Mother</th><th>Class</th><th>Instrument</th><th>Phone</th><th>Admission date</th></tr></thead><tbody id="sangeet-admin-students"></tbody></table></div>
+      <h3>Monthly cash payment requests</h3>
+      <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Payment</th><th>Student ID</th><th>Roll</th><th>Class</th><th>Instrument</th><th>Fee type</th><th>Month</th><th>Amount</th><th>Status</th><th>Review</th></tr></thead><tbody id="sangeet-admin-payments"></tbody></table></div>
     </section>
     <section id="kabya-admin-section" class="applied-students-section" hidden>
       <div class="applied-students-header">
@@ -457,79 +499,24 @@
       </div>
       <div id="fee-payment-history" class="application-history"></div>
     </section>
-    <section id="admin-statement-upload-section" class="admin-statement-upload-section" aria-hidden="true" hidden>
-      <div class="admin-statement-header">
-        <div>
-          <div class="section-logo-container"><i class="fas fa-file-invoice-dollar"></i></div>
-          <p class="eyebrow">Authorised Admin</p>
-          <h2>Bank Statement Importer</h2>
-          <p>Import PDF, Excel, or CSV statements. Preview rows before deduplication and saving to TRANSACTIONS.</p>
-        </div>
-      </div>
-      <form id="admin-statement-form" class="admin-statement-form">
-        <div class="admin-statement-fields">
-          <div class="admin-statement-field">
-            <label for="admin-statement-school">School</label>
-            <select id="admin-statement-school" name="school" required>
-              <option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option>
-            </select>
-          </div>
-          <div class="admin-statement-field">
-            <label for="admin-statement-bank">Bank / institution</label>
-            <input id="admin-statement-bank" name="bankName" type="text" required maxlength="120">
-          </div>
-          <div class="admin-statement-field">
-            <label for="admin-statement-file">Bank statement</label>
-            <input id="admin-statement-file" name="statement" type="file" accept=".pdf,.csv,.xls,.xlsx,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
-            <small>PDF, CSV, XLS, and XLSX up to 15 MB. Scanned PDFs require OCR and are not supported. CSV and Excel transaction times are used when available; the PDF parser extracts dates only.</small>
-          </div>
-        </div>
-        <div class="admin-statement-actions">
-          <button id="admin-statement-save" class="admin-statement-button" type="submit" disabled>Import transactions</button>
-          <button id="admin-statement-clear" class="admin-statement-button secondary" type="button">Clear</button>
-        </div>
-      </form>
-      <p id="admin-statement-status" class="admin-statement-status" aria-live="polite">Sign in with a secure school admin account to upload a bank statement.</p>
-      <p><a id="admin-statement-master-link" href="#" target="_blank" rel="noopener" hidden>Open configured transaction workbook</a></p>
-      <div id="admin-statement-preview" class="admin-statement-preview" hidden>
-        <div class="admin-statement-preview-heading">
-          <h3>Transaction Preview</h3>
-          <span id="admin-statement-count">0 transactions</span>
-        </div>
-        <div class="admin-statement-table-wrap">
-          <table class="admin-statement-table">
-            <thead><tr><th>Transaction Date / Time</th><th>Value Date</th><th>Description</th><th>Reference / UTR</th><th>Debit</th><th>Credit</th><th>Balance</th><th>Payee Name</th><th>IFSC</th><th>Masked Account Number</th><th>UPI ID</th><th>Mode</th><th>Branch</th></tr></thead>
-            <tbody id="admin-statement-results"></tbody>
-          </table>
-        </div>
-        <p class="admin-statement-preview-note">Showing the first 25 transactions. All extracted transactions will be saved.</p>
-      </div>
-      <div class="admin-table-scroll">
-        <h3>Statement Upload History</h3>
-        <table class="admin-statement-table">
-          <thead><tr><th>Date</th><th>School</th><th>Bank</th><th>File</th><th>Rows</th><th>Imported</th><th>Duplicates</th><th>Failed</th><th>Status</th><th>Error summary</th><th></th></tr></thead>
-          <tbody id="statement-upload-history"><tr><td colspan="11">Sign in to view upload history.</td></tr></tbody>
-        </table>
-      </div>
-      <div id="statement-upload-errors" class="statement-upload-errors" aria-live="polite"></div>
-    </section>
     </main>
   </div>
 
   <footer class="home-footer"><div class="footer-bottom-container"><p>© 2026 PRAYAS ADHYAYAN CHAKRA</p><a href="../index.html">Return to public website</a></div></footer>
 
-  <script src="../assets/js/native-forms-api.js?v=deployment-v8.1"></script>
+  <script src="../assets/js/native-forms-api.js?v=deployment-v10-endpoint-2"></script>
   <script src="../assets/js/responsive-site.js"></script>
   <script src="../assets/js/main-nav.js?v=secure-session-1"></script>
   <script src="../assets/js/chitrakala-admin.js?v=1"></script>
-  <script src="../assets/js/trading-institution-admin.js?v=2"></script>
+  <script src="../assets/js/trading-institution-admin.js?v=publications-payment-v1"></script>
   <script src="../assets/js/cash-institution-admin.js?v=2"></script>
   <script src="../assets/js/admissions-admin.js?v=chitrakala-1"></script>
+  <script src="../assets/js/sangeet-admin.js?v=1"></script>
   <script src="../assets/js/admin-student-details.js"></script>
   <script src="../assets/js/admin-analytics.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="../assets/js/bank-statement-pdf.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
-  <script src="../assets/js/bank-statement-pdf.js?v=statement-pdf-parser-5"></script>
-  <script src="../assets/js/admin-statement-upload.js?v=chitrakala-1"></script>
+  <script src="../assets/js/admin-statement-upload.js?v=publications-statement-v1"></script>
 </body>
 </html>

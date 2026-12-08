@@ -90,6 +90,86 @@ a {
   transform: translateY(-1px);
 }
 
+.payment-instructions,
+.selection-note,
+.cash-note,
+.form-status {
+  margin-top: 12px;
+  color: var(--sg-muted);
+}
+
+.admission-panel {
+  margin-top: 24px;
+  padding: clamp(20px, 4vw, 34px);
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius);
+  background: var(--sg-card);
+  box-shadow: var(--sg-shadow);
+}
+
+.admission-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.admission-form .selection-note,
+.admission-form .cash-note,
+.admission-form button,
+.admission-panel .form-status {
+  grid-column: 1 / -1;
+}
+
+.field-wide { grid-column: 1 / -1; }
+
+.admission-form select,
+.admission-form textarea {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius);
+  font: inherit;
+}
+
+.admission-form textarea { min-height: 86px; resize: vertical; }
+
+.matching-student {
+  margin: 18px 0;
+  padding: 14px;
+  border-left: 4px solid var(--sg-red-700);
+  background: var(--sg-red-050);
+  font-weight: 700;
+}
+
+.payment-history {
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius);
+  background: #fff;
+}
+
+.payment-history ul {
+  margin: 8px 0 0 20px;
+  color: var(--sg-muted);
+}
+
+.admission-form input {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--sg-line);
+  border-radius: var(--sg-radius);
+  font: inherit;
+}
+
+@media (max-width: 680px) {
+  .admission-form { grid-template-columns: 1fr; }
+}
+
 .sangeet-page {
   width: min(1180px, calc(100% - 28px));
   margin: 0 auto;

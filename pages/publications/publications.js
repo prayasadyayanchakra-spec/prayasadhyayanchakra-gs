@@ -63,6 +63,30 @@ const PublicationsManager = {
     }
   },
 
+  async fetchManagedBooks() {
+    try {
+      const result = await window.PACNativeForms.request("publicationsCatalogue", {});
+      if (!Array.isArray(result.items)) throw new Error("The managed catalogue response is invalid.");
+      return result.items;
+    } catch (error) {
+      console.error("Could not load the admin-managed publications catalogue:", error);
+      return null;
+    }
+  },
+
+  mergeBooks(sheetBooks, managedBooks) {
+    const books = Array.isArray(sheetBooks) ? sheetBooks.slice() : [];
+    (managedBooks || []).forEach((managedBook) => {
+      const bookId = String(managedBook["Book ID"] || "").trim().toLowerCase();
+      const index = bookId ? books.findIndex((book) =>
+        String(book["Book ID"] || "").trim().toLowerCase() === bookId
+      ) : -1;
+      if (index < 0) books.push(managedBook);
+      else books[index] = managedBook;
+    });
+    return books;
+  },
+
   normalizeGoogleDriveUrl(url, mode = "view") {
     if (!url) return "";
 
@@ -236,18 +260,67 @@ const PublicationsManager = {
     this.setLoading(type, true);
     this.setError(type, false);
 
-    const data = await this.fetchSheetData(sheetUrl);
+    const [sheetBooks, managedBooks] = await Promise.all([
+      this.fetchSheetData(sheetUrl),
+      this.fetchManagedBooks()
+    ]);
+    const data = this.mergeBooks(sheetBooks, managedBooks);
     this.setLoading(type, false);
 
-    if (data) {
+    if (sheetBooks || managedBooks) {
       this.renderBooks(data, `${type}-grid`, isOtherPublication);
     } else {
       this.setError(type, true);
       this.updateCount(isOtherPublication, 0);
     }
+    const note = document.getElementById("publications-catalogue-status");
+    if (note) {
+      note.textContent = managedBooks
+        ? ""
+        : "Some recently added titles may not appear because the managed catalogue is unavailable.";
+      note.hidden = Boolean(managedBooks);
+    }
+  },
+
+  bindPrintRequest() {
+    const form = document.getElementById("publication-print-form");
+    const status = document.getElementById("publication-print-status");
+    if (!form || !status) return;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      const button = form.querySelector('button[type="submit"]');
+      const storageKey = "prayas-publication-print-submission";
+      button.disabled = true;
+      status.textContent = "Submitting print request...";
+      try {
+        let submissionId = sessionStorage.getItem(storageKey);
+        if (!submissionId) {
+          submissionId = window.crypto && typeof window.crypto.randomUUID === "function"
+            ? window.crypto.randomUUID()
+            : `PAC-${Date.now()}-${Math.random().toString(36).slice(2, 18)}`;
+          sessionStorage.setItem(storageKey, submissionId);
+        }
+        const values = Object.fromEntries(new FormData(form).entries());
+        const result = await window.PACNativeForms.request("submitPublicationPrintRequest", {
+          ...values,
+          submissionId
+        });
+        sessionStorage.removeItem(storageKey);
+        form.reset();
+        status.textContent = `Request ${result.requestId} submitted for Publications Admin review.`;
+      } catch (error) {
+        console.error("Publication print request could not be submitted:", error);
+        status.textContent = error.message || "The print request could not be submitted. Please try again.";
+      } finally {
+        button.disabled = false;
+      }
+    });
   },
 
   async init() {
+    this.bindPrintRequest();
     await this.loadCategory("prayas", this.PRAYAS_SHEET_URL, false);
   },
 };

@@ -21,9 +21,10 @@
       <section class="sangeet-hero">
         <div>
           <p class="kicker">Music, Culture, Discipline</p>
-          <h1>Sangeet Kala Academy Fee Structure</h1>
+          <h1>Sangeet Kala Academy</h1>
           <p>
-            View the current class and instrument fees and apply for admission.
+            Select your class, instrument and fee type. Admissions and fee payments are
+            accepted in cash at the academy.
           </p>
         </div>
       </section>
@@ -31,28 +32,95 @@
       <section class="fee-panel" aria-labelledby="fee-title">
         <div class="panel-header">
           <div>
-            <h2 id="fee-title">Cash admissions and fees</h2>
-            <p>Pay cash at the academy. The dedicated admin confirms admission and monthly payments.</p>
+            <h2 id="fee-title">Live Fee Details</h2>
+            <p>Data is loaded directly from the published Google Sheet.</p>
+          </div>
+          <div id="sheetStatus" class="sheet-status" role="status" aria-live="polite">
+            Loading sheet...
           </div>
         </div>
-        <div class="sheet-card">
-          <h2>Current classes and instruments</h2>
-          <div class="sheet-table-container"><table class="fee-table"><thead><tr><th>Class</th><th>Instrument</th><th>Admission fee</th><th>Monthly fee</th></tr></thead><tbody id="sangeet-course-list"></tbody></table></div>
+
+        <div class="fee-controls">
+          <div class="field-group">
+            <label for="classSelect">Select Class</label>
+            <select id="classSelect" disabled>
+              <option value="">Loading classes...</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="instrumentSelect">Select Instrument</label>
+            <select id="instrumentSelect" disabled>
+              <option value="">Select class first</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="feeTypeSelect">Select Fee Type</label>
+            <select id="feeTypeSelect" disabled>
+              <option value="">Select class first</option>
+            </select>
+          </div>
         </div>
-        <form id="sangeet-admission-form" class="sangeet-admission-form" data-cash-admission="sangeet">
-          <div class="field-group"><label for="sangeet-name">Full name</label><input id="sangeet-name" name="fullName" maxlength="120" required></div>
-          <div class="field-group"><label for="sangeet-phone">Phone number</label><input id="sangeet-phone" name="phone" type="tel" inputmode="tel" pattern="(\+91)?[6-9][0-9]{9}" maxlength="16" required></div>
-          <div class="field-group"><label for="sangeet-course">Class and instrument</label><select id="sangeet-course" name="course" required disabled><option value="">Loading classes...</option></select></div>
-          <p id="sangeet-admission-fee"></p>
-          <button class="pay-button" type="submit" disabled>Submit cash admission application</button>
-        </form>
-        <p id="sangeet-admission-status" role="status" aria-live="polite"></p>
+
+        <div id="amountCard" class="amount-card" hidden>
+          <p id="selectionSummary"></p>
+          <strong id="feeAmount"></strong>
+          <p id="paymentInstructions" class="payment-instructions"></p>
+          <button id="payButton" class="pay-button" type="button" hidden>Apply for admission</button>
+        </div>
+
+        <section id="admissionPanel" class="admission-panel" hidden aria-labelledby="admission-title">
+          <div class="panel-header">
+            <div>
+              <h2 id="admission-title">Cash admission</h2>
+              <p>Submit your details. The academy will confirm admission after collecting cash.</p>
+            </div>
+          </div>
+          <form id="admissionForm" class="admission-form">
+            <div class="field-group"><label for="studentName">Full name</label><input id="studentName" name="fullName" required maxlength="120"></div>
+            <div class="field-group"><label for="fatherName">Father name</label><input id="fatherName" name="fatherName" required maxlength="120"></div>
+            <div class="field-group"><label for="motherName">Mother name</label><input id="motherName" name="motherName" required maxlength="120"></div>
+            <div class="field-group"><label for="dob">Date of birth</label><input id="dob" name="dob" type="date" required></div>
+            <div class="field-group"><label for="gender">Gender</label><select id="gender" name="gender" required><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+            <div class="field-group"><label for="aadhar">Aadhar number</label><input id="aadhar" name="aadhar" required maxlength="12" inputmode="numeric"></div>
+            <div class="field-group"><label for="caste">Caste</label><select id="caste" name="caste" required><option value="">Select caste</option><option>General</option><option>OBC</option><option>SC</option><option>ST</option><option>EWS</option><option>Other</option></select></div>
+            <div class="field-group"><label for="admissionClass">Class of admission</label><input id="admissionClass" name="className" readonly></div>
+            <div class="field-group"><label for="admissionInstrument">Instrument</label><input id="admissionInstrument" name="instrument" readonly></div>
+            <div class="field-group"><label for="studentPhone">Phone number</label><input id="studentPhone" name="phone" type="tel" required maxlength="16" inputmode="tel"></div>
+            <div class="field-group"><label for="email">Email <span>(optional)</span></label><input id="email" name="email" type="email" maxlength="160"></div>
+            <div class="field-group field-wide"><label for="address">Address</label><textarea id="address" name="address" required maxlength="500"></textarea></div>
+            <p id="admissionSelection" class="selection-note"></p>
+            <p class="cash-note">Payment method: <strong>Cash only</strong>. Bring the exact amount to the academy.</p>
+            <button class="pay-button" type="submit">Submit cash admission request</button>
+          </form>
+          <p id="admissionStatus" class="form-status" role="status" aria-live="polite"></p>
+        </section>
+
+        <section id="monthlyPanel" class="admission-panel" hidden aria-labelledby="monthly-title">
+          <div class="panel-header"><div><h2 id="monthly-title">Monthly cash fee payment</h2><p>Enter the roll number to find the verified student and submit a cash payment request.</p></div></div>
+          <form id="monthlyLookupForm" class="admission-form">
+            <div class="field-group"><label for="rollNumber">Roll number</label><input id="rollNumber" name="rollNumber" required maxlength="20" inputmode="numeric"></div>
+            <div class="field-group"><label for="paymentPeriod">Fee month</label><input id="paymentPeriod" name="period" type="month" required></div>
+            <button class="pay-button" type="submit">Find verified student</button>
+          </form>
+          <div id="matchingStudent" class="matching-student" hidden></div>
+          <div id="previousPayments" class="payment-history" hidden><strong>Previous payments</strong><ul id="previousPaymentsList"></ul></div>
+          <div id="upcomingPayments" class="payment-history" hidden><strong>Upcoming payments</strong><ul id="upcomingPaymentsList"></ul></div>
+          <button id="monthlyPayButton" class="pay-button" type="button" hidden>Submit monthly cash payment request</button>
+          <p id="monthlyStatus" class="form-status" role="status" aria-live="polite"></p>
+        </section>
+
+        <div class="sheet-card">
+          <h2>Google Sheet View</h2>
+          <div id="sheetTable" class="sheet-table-container" aria-live="polite"></div>
+        </div>
       </section>
     </main>
   </div>
 
-  <script src="../../assets/js/native-forms-api.js?v=deployment-v8.1"></script>
-  <script src="../../assets/js/cash-institution-admission.js?v=1"></script>
+  <script src="../../assets/js/native-forms-api.js?v=deployment-v10-endpoint-2"></script>
+  <script src="sangeet.js"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
 </body>

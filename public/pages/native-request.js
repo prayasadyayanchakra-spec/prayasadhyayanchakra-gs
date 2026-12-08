@@ -20,11 +20,13 @@
   const itemName = query.get('itemName') || '';
   const isOrder = Boolean(itemId || source.includes('bookstore'));
   const isBookRallyOrder = isOrder && source.toLowerCase() === 'book-rally';
+  const isPublicationsOrder = isOrder && ['publications-prayas', 'publications-other'].includes(source.toLowerCase());
   const classSelect = document.getElementById('request-class');
   const feeTypeSelect = document.getElementById('request-fee-type');
   const feeFields = document.getElementById('fee-fields');
   const feePayment = document.getElementById('fee-payment');
   const bookRallyPayment = document.getElementById('book-rally-payment');
+  const publicationsPayment = document.getElementById('publications-payment');
   const orderQuantity = document.getElementById('request-quantity');
   const notice = document.getElementById('request-notice');
   const resultPanel = document.getElementById('request-result');
@@ -146,6 +148,28 @@
     return `${scheme}://upi/pay?${params.toString()}`;
   }
 
+  function publicationsPaymentUrl(intent) {
+    const params = new URLSearchParams({
+      pa: intent.upiId,
+      pn: intent.sourceName,
+      tr: intent.paymentReference,
+      tn: `Book order ${intent.itemName}`,
+      am: Number(intent.amount).toFixed(2),
+      cu: 'INR'
+    });
+    const uri = `upi://pay?${params.toString()}`;
+    if (!/^[\x00-\x7F]*$/.test(uri)) throw new Error('The UPI payment details could not be encoded.');
+    return uri;
+  }
+
+  function renderPublicationsQr(intent) {
+    if (typeof window.qrcode !== 'function') throw new Error('The local QR generator could not be loaded. Refresh and try again.');
+    const qr = window.qrcode(0, 'M');
+    qr.addData(publicationsPaymentUrl(intent), 'Byte');
+    qr.make();
+    document.getElementById('publications-qr-image').src = qr.createDataURL(6, 0);
+  }
+
   function orderIntentMatches(method) {
     return Boolean(orderQuote && paymentIntent &&
       paymentIntent.itemId === orderQuote.itemId &&
@@ -216,6 +240,105 @@
       document.getElementById('book-rally-order-amount').textContent = 'Unavailable';
       showNotice(error.message, true);
       updateBookRallyPaymentPanels();
+    }
+  }
+
+  function updatePublicationsPaymentPanels() {
+    if (!isPublicationsOrder) return;
+    const prepared = orderIntentMatches('UPI QR');
+    const createButton = document.getElementById('publications-create-payment');
+    const qrPanel = document.getElementById('publications-qr-panel');
+    const paidButton = document.getElementById('publications-qr-paid');
+    const utrField = document.getElementById('publications-utr-field');
+    const utrInput = document.getElementById('publications-utr');
+    const reference = document.getElementById('publications-payment-reference');
+    createButton.hidden = prepared;
+    createButton.disabled = paymentBusy || !orderQuote;
+    qrPanel.hidden = !prepared;
+    paidButton.hidden = !prepared;
+    paidButton.disabled = paymentBusy || qrClaim;
+    paidButton.textContent = qrClaim ? 'QR payment noted' : 'I paid using QR';
+    utrField.hidden = !prepared;
+    utrInput.required = prepared;
+    reference.hidden = !prepared;
+    reference.textContent = prepared
+      ? `Payment reference: ${paymentIntent.paymentReference}. The bank statement must contain an exact credit for this order before it can be processed.`
+      : '';
+    document.getElementById('publications-payment-instructions').textContent = !orderQuote
+      ? 'Loading the current book price…'
+      : prepared
+        ? qrClaim ? 'Payment noted. The UTR will be checked against the Publications bank statement.' : 'Scan and pay the exact total, enter the UTR below, then select I paid using QR.'
+        : 'Prepare a QR payment to confirm the amount and create a unique payment reference.';
+  }
+
+  async function loadPublicationsOrderQuote() {
+    const requestNumber = ++quoteRequestNumber;
+    orderQuote = null;
+    document.getElementById('publications-order-amount').textContent = 'Checking price…';
+    document.getElementById('publications-order-quantity').textContent = orderQuantity.value || '—';
+    updatePublicationsPaymentPanels();
+    try {
+      const quote = await window.PACNativeForms.request('publicationsOrderQuote', {
+        source,
+        itemId,
+        quantity: Number(orderQuantity.value)
+      });
+      if (requestNumber !== quoteRequestNumber) return;
+      orderQuote = quote;
+      document.getElementById('publications-book-name').textContent = quote.itemName;
+      document.getElementById('publications-order-quantity').textContent = String(quote.quantity);
+      document.getElementById('publications-order-amount').textContent =
+        new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(quote.amount);
+      if (paymentIntent && !orderIntentMatches('UPI QR')) {
+        paymentIntent = null;
+        qrClaim = false;
+        document.getElementById('publications-qr-image').removeAttribute('src');
+        showNotice('The book price or quantity changed. Prepare a new QR payment before paying.', true);
+      } else if (paymentIntent) {
+        renderPublicationsQr(paymentIntent);
+      }
+      updatePublicationsPaymentPanels();
+      saveDraft();
+    } catch (error) {
+      if (requestNumber !== quoteRequestNumber) return;
+      orderQuote = null;
+      document.getElementById('publications-order-amount').textContent = 'Unavailable';
+      showNotice(error.message, true);
+      updatePublicationsPaymentPanels();
+    }
+  }
+
+  async function preparePublicationsPayment() {
+    if (paymentBusy) return;
+    if (!orderQuote || Number(orderQuantity.value) !== Number(orderQuote.quantity)) {
+      showNotice('Wait for the current book price and total to load.', true);
+      return;
+    }
+    if (orderIntentMatches('UPI QR')) return;
+    paymentBusy = true;
+    updatePublicationsPaymentPanels();
+    try {
+      const intent = await window.PACNativeForms.request('createPublicationsOrderPaymentIntent', {
+        source,
+        itemId,
+        quantity: Number(orderQuantity.value)
+      });
+      if (intent.itemId !== orderQuote.itemId || Number(intent.quantity) !== Number(orderQuote.quantity) ||
+          Number(intent.amount) !== Number(orderQuote.amount)) {
+        throw new Error('The book price or quantity changed. Check the new total before making payment.');
+      }
+      renderPublicationsQr(intent);
+      paymentIntent = intent;
+      qrClaim = false;
+      saveDraft();
+      updatePublicationsPaymentPanels();
+      showNotice('The exact-amount QR is ready. Pay, enter the UTR, then select I paid using QR.', false);
+      document.getElementById('publications-qr-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (error) {
+      showNotice(error.message, true);
+    } finally {
+      paymentBusy = false;
+      updatePublicationsPaymentPanels();
     }
   }
 
@@ -308,24 +431,29 @@
     if (isOrder) {
       document.title = 'Book Order | PRAYAS';
       document.getElementById('page-title').textContent = 'Place your order';
-      document.getElementById('page-description').textContent = 'Send your order request to the school. The school will confirm availability and payment details.';
+      document.getElementById('page-description').textContent = isPublicationsOrder
+        ? 'Review the exact book total, pay Prayas Publications by QR, and submit your UTR with the order.'
+        : 'Send your order request to the school. The school will confirm availability and payment details.';
       document.getElementById('item-summary').hidden = false;
       document.getElementById('item-summary').textContent = itemName ? `${itemName} (${itemId})` : `Item: ${itemId || 'Selected item'}`;
       document.getElementById('quantity-field').hidden = false;
       document.getElementById('address-field').querySelector('#address-required').hidden = false;
       document.getElementById('address-optional').hidden = true;
       form.elements.address.required = true;
-      submitButton.textContent = isBookRallyOrder ? 'Order Now' : 'Submit order request';
+      submitButton.textContent = isBookRallyOrder || isPublicationsOrder ? 'Order Now' : 'Submit order request';
       feeFields.hidden = true;
       feePayment.hidden = true;
       feeFields.querySelectorAll('select').forEach((field) => { field.disabled = true; });
       feePayment.querySelectorAll('input, select, button').forEach((field) => { field.disabled = true; });
       bookRallyPayment.hidden = !isBookRallyOrder;
       if (!isBookRallyOrder) bookRallyPayment.querySelectorAll('input, button').forEach((field) => { field.disabled = true; });
+      publicationsPayment.hidden = !isPublicationsOrder;
+      if (!isPublicationsOrder) publicationsPayment.querySelectorAll('input, button').forEach((field) => { field.disabled = true; });
       if (isBookRallyOrder) {
         document.getElementById('page-description').textContent = 'Review the book total, pay Bokakhat Jatiya Bidyalaya by UPI, and enter the transaction reference to place your order.';
         updateBookRallyPaymentPanels();
       }
+      if (isPublicationsOrder) updatePublicationsPaymentPanels();
     } else {
       document.title = 'Fee Payment | PRAYAS';
       document.getElementById('page-title').textContent = 'Complete your fee payment';
@@ -338,6 +466,8 @@
       submitButton.textContent = 'Submit fee request';
       bookRallyPayment.hidden = true;
       bookRallyPayment.querySelectorAll('input, button').forEach((field) => { field.disabled = true; });
+      publicationsPayment.hidden = true;
+      publicationsPayment.querySelectorAll('input, button').forEach((field) => { field.disabled = true; });
     }
   }
 
@@ -374,6 +504,7 @@
     if (!form.reportValidity()) return;
     const method = form.elements.paymentMethod.value;
     const orderMethod = isBookRallyOrder ? form.elements.orderPaymentMethod.value : '';
+    const publicationMethod = isPublicationsOrder ? form.elements.publicationPaymentMethod.value : '';
     if (isBookRallyOrder && (!orderQuote || Number(orderQuantity.value) !== Number(orderQuote.quantity))) {
       showNotice('Wait for the current book price and total to load.', true);
       return;
@@ -383,6 +514,17 @@
       showNotice(orderMethod === 'UPI QR' && !qrClaim
         ? 'Prepare the QR payment, pay the exact total, enter the UTR, and select I paid using QR before ordering.'
         : 'Prepare the UPI payment and enter its UTR before ordering.', true);
+      return;
+    }
+    if (isPublicationsOrder && (!orderQuote || Number(orderQuantity.value) !== Number(orderQuote.quantity))) {
+      showNotice('Wait for the current book price and total to load.', true);
+      return;
+    }
+    if (isPublicationsOrder && (!orderIntentMatches(publicationMethod) || !qrClaim ||
+        !form.elements.publicationUtr.value.trim())) {
+      showNotice(!qrClaim
+        ? 'Prepare the QR payment, pay the exact total, enter the UTR, and select I paid using QR before ordering.'
+        : 'Enter the UTR from your payment app before ordering.', true);
       return;
     }
     if (!isOrder && (!classSelect.value || !feeTypeSelect.value || selectedFee() == null)) {
@@ -408,22 +550,24 @@
       address: form.elements.address.value.trim(),
       className: isOrder ? '' : classSelect.value,
       feeType: isOrder ? '' : feeTypeSelect.value,
-      paymentMethod: isBookRallyOrder ? orderMethod : isOrder ? '' : method,
+      paymentMethod: isBookRallyOrder ? orderMethod : isPublicationsOrder ? publicationMethod : isOrder ? '' : method,
       paymentReference: paymentIntent ? paymentIntent.paymentReference : '',
-      utr: isBookRallyOrder ? form.elements.orderUtr.value.trim() : isOrder || method === 'Cash' ? '' : form.elements.utr.value.trim()
+      utr: isBookRallyOrder ? form.elements.orderUtr.value.trim() :
+        isPublicationsOrder ? form.elements.publicationUtr.value.trim() :
+          isOrder || method === 'Cash' ? '' : form.elements.utr.value.trim()
     };
     try {
       const result = await window.PACNativeForms.request('submitWebsiteRequest', payload);
       sessionStorage.removeItem(storageKey);
-      submitButton.textContent = isBookRallyOrder ? 'Order placed' : isOrder ? 'Order request submitted' : 'Fee request submitted';
+      submitButton.textContent = isBookRallyOrder || isPublicationsOrder ? 'Order placed' : isOrder ? 'Order request submitted' : 'Fee request submitted';
       form.querySelectorAll('input, select, textarea, button').forEach((field) => { field.disabled = true; });
       resultPanel.hidden = false;
-      resultPanel.textContent = `${isBookRallyOrder ? 'Book Rally order' : isOrder ? 'Order request' : 'Fee request'} ${result.requestId} submitted. Payment status: ${result.paymentStatus}.`;
+      resultPanel.textContent = `${isBookRallyOrder ? 'Book Rally order' : isPublicationsOrder ? 'Publications order' : isOrder ? 'Order request' : 'Fee request'} ${result.requestId} submitted. Payment status: ${result.paymentStatus}.`;
       showNotice('Your request was recorded successfully.', false);
     } catch (error) {
       showNotice(error.message, true);
       submitButton.disabled = false;
-      submitButton.textContent = isBookRallyOrder ? 'Order Now' : isOrder ? 'Submit order request' : 'Submit fee request';
+      submitButton.textContent = isBookRallyOrder || isPublicationsOrder ? 'Order Now' : isOrder ? 'Submit order request' : 'Submit fee request';
     }
   }
 
@@ -450,12 +594,26 @@
     updateBookRallyPaymentPanels();
     saveDraft();
   }));
-  orderQuantity.addEventListener('change', () => {
-    if (!isBookRallyOrder) return;
+  form.querySelectorAll('input[name="publicationPaymentMethod"]').forEach((radio) => radio.addEventListener('change', () => {
     paymentIntent = null;
     qrClaim = false;
-    form.elements.orderUtr.value = '';
-    loadBookRallyOrderQuote();
+    form.elements.publicationUtr.value = '';
+    document.getElementById('publications-qr-image').removeAttribute('src');
+    updatePublicationsPaymentPanels();
+    saveDraft();
+  }));
+  orderQuantity.addEventListener('change', () => {
+    if (!isBookRallyOrder && !isPublicationsOrder) return;
+    paymentIntent = null;
+    qrClaim = false;
+    if (isBookRallyOrder) {
+      form.elements.orderUtr.value = '';
+      loadBookRallyOrderQuote();
+    } else {
+      form.elements.publicationUtr.value = '';
+      document.getElementById('publications-qr-image').removeAttribute('src');
+      loadPublicationsOrderQuote();
+    }
   });
   form.addEventListener('input', saveDraft);
   form.addEventListener('submit', submitRequest);
@@ -467,5 +625,13 @@
     updateBookRallyPaymentPanels();
     form.elements.orderUtr.focus();
   });
+  document.getElementById('publications-create-payment').addEventListener('click', preparePublicationsPayment);
+  document.getElementById('publications-qr-paid').addEventListener('click', () => {
+    if (!orderIntentMatches('UPI QR')) return;
+    qrClaim = true;
+    updatePublicationsPaymentPanels();
+    form.elements.publicationUtr.focus();
+  });
   if (isBookRallyOrder) loadBookRallyOrderQuote();
+  if (isPublicationsOrder) loadPublicationsOrderQuote();
 })();

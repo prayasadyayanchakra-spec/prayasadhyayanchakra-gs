@@ -10,6 +10,7 @@
   const orders = document.getElementById(`${prefix}-orders`);
   const balances = document.getElementById(`${prefix}-balances`);
   const ledger = document.getElementById(`${prefix}-ledger`);
+  const printRequests = prefix === 'publications' ? document.getElementById('publications-print-requests') : null;
   let token = '';
   let submissionId = '';
 
@@ -48,8 +49,98 @@
     } finally { button.disabled = false; }
   }
 
+  async function reviewPrintRequest(id, decision, rateInput, quantityInput, button) {
+    if (decision === 'approve' && (!rateInput.reportValidity() || !quantityInput.reportValidity())) return;
+    if (!window.confirm(decision === 'approve'
+      ? 'Approve this writer request and add the book to the orderable catalogue?'
+      : 'Decline this writer print request?')) return;
+    const currentToken = token;
+    button.disabled = true;
+    try {
+      const result = await window.PACNativeForms.request('publicationsReviewPrintRequest', {
+        token: currentToken,
+        requestId: id,
+        decision,
+        rate: decision === 'approve' ? rateInput.value : '',
+        quantity: decision === 'approve' ? quantityInput.value : ''
+      });
+      if (token === currentToken && await load()) {
+        message(decision === 'approve'
+          ? `Approved and added to catalogue as ${result.bookId}.`
+          : 'Print request declined.');
+      }
+    } catch (error) {
+      if (token === currentToken) message(error.message, true);
+    } finally { button.disabled = false; }
+  }
+
+  function renderPrintRequests(records) {
+    printRequests.replaceChildren();
+    if (!records.length) {
+      empty(printRequests, 13);
+      return;
+    }
+    records.slice().reverse().forEach((request) => {
+      const tr = row(printRequests, [
+        request[0], request[2], request[6], request[3], request[4], request[5],
+        request[7], request[9], request[10]
+      ]);
+      const linkCell = tr.insertCell(7);
+      try {
+        const manuscript = new URL(request[8]);
+        if (manuscript.protocol !== 'https:') throw new Error('Unsupported manuscript URL');
+        const link = document.createElement('a');
+        link.href = manuscript.href;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Open manuscript';
+        linkCell.appendChild(link);
+      } catch (error) {
+        linkCell.textContent = 'Invalid link';
+      }
+      const statusCell = tr.cells[9];
+      if (request[10] !== 'PENDING REVIEW') {
+        tr.insertCell().textContent = '—';
+        tr.insertCell().textContent = '—';
+        tr.insertCell().textContent = request[13] ? `Added as ${request[13]}` : '—';
+        return;
+      }
+      statusCell.textContent = request[10];
+      const rateInput = document.createElement('input');
+      rateInput.type = 'number';
+      rateInput.min = '0.01';
+      rateInput.max = '100000000';
+      rateInput.step = '0.01';
+      rateInput.required = true;
+      rateInput.placeholder = 'Sale rate';
+      rateInput.setAttribute('aria-label', `Sale rate for ${request[6]}`);
+      tr.insertCell().appendChild(rateInput);
+      const quantityInput = document.createElement('input');
+      quantityInput.type = 'number';
+      quantityInput.min = '1';
+      quantityInput.max = '1000000';
+      quantityInput.step = '1';
+      quantityInput.required = true;
+      quantityInput.value = request[9];
+      quantityInput.setAttribute('aria-label', `Available print quantity for ${request[6]}`);
+      tr.insertCell().appendChild(quantityInput);
+      const actions = tr.insertCell();
+      ['approve', 'decline'].forEach((decision) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'applied-secondary';
+        button.textContent = decision === 'approve' ? 'Approve & add' : 'Decline';
+        button.addEventListener('click', () =>
+          reviewPrintRequest(request[0], decision, rateInput, quantityInput, button)
+        );
+        actions.appendChild(button);
+      });
+    });
+  }
+
   function render(response) {
     [books, orders, balances, ledger].forEach((body) => body.replaceChildren());
+    if (printRequests) renderPrintRequests(response.printRequests || []);
     if (!response.books.length) empty(books, 6);
     response.books.forEach((book) => {
       const tr = row(books, [book[0], book[1], book[2], book[4], book[5]]);
@@ -65,13 +156,18 @@
       });
       tr.insertCell().appendChild(button);
     });
-    if (!response.orders.length) empty(orders, prefix === 'book-rally' ? 12 : 10);
+    if (!response.orders.length) empty(orders, prefix === 'book-rally' ? 12 : prefix === 'publications' ? 14 : 10);
     response.orders.slice().reverse().forEach((order) => {
-      const values = [order[0], order[1], order[3], `${order[5]} (${order[4]})`, order[6], order[9], order[10], order[12], order[18]];
+      const values = prefix === 'publications'
+        ? [order[0], order[1], order[3], `${order[5]} (${order[4]})`, order[6], order[9], order[10],
+          order[13], order[14], order[16], order[17], order[12], order[18]]
+        : [order[0], order[1], order[3], `${order[5]} (${order[4]})`, order[6], order[9], order[10], order[12], order[18]];
       if (prefix === 'book-rally') values.splice(8, 0, order[13], order[17]);
       const tr = row(orders, values);
       const cell = tr.insertCell();
-      const canStart = prefix !== 'book-rally' || !order[14] || order[17] === 'VERIFIED / PAID';
+      const canStart = prefix === 'book-rally'
+        ? !order[14] || order[17] === 'VERIFIED / PAID'
+        : prefix !== 'publications' || order[17] === 'VERIFIED / PAID';
       const actions = order[18] === 'SUBMITTED' ? (canStart ? ['IN PROGRESS', 'CANCELLED'] : ['CANCELLED']) :
         order[18] === 'IN PROGRESS' ? ['FULFILLED', 'CANCELLED'] : [];
       if (!actions.length) cell.textContent = '—';
@@ -158,6 +254,7 @@
     section.hidden = !allowed;
     nav.hidden = !allowed;
     [books, orders, balances, ledger].forEach((body) => body.replaceChildren());
+    if (printRequests) printRequests.replaceChildren();
     bookForm.reset();
     ledgerForm.reset();
     submissionId = '';

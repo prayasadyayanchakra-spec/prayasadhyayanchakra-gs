@@ -57,11 +57,33 @@
             <div class="pub-error" id="prayas-error" hidden>
               <p>Failed to load Prayas Publications. Please try again later.</p>
             </div>
+            <p id="publications-catalogue-status" class="publication-catalogue-status" role="status" aria-live="polite" hidden></p>
             <div class="pub-grid" id="prayas-grid"></div>
             <div class="pub-show-more-container" id="prayas-show-more" hidden>
               <button class="pub-show-more-btn" type="button" onclick="PublicationsManager.showMoreBooks('prayas')">Show More</button>
             </div>
           </section>
+        </div>
+      </section>
+
+      <section class="pub-section" id="writer-print-request">
+        <div class="pub-container">
+          <div class="section-heading">
+            <p class="kicker">For writers</p>
+            <h2>Request to Print Your Book</h2>
+            <p>Send your book details and manuscript for Publications Admin review. Approved books are added to the catalogue for readers to order.</p>
+          </div>
+          <form id="publication-print-form" class="publication-print-form">
+            <label>Book title *<input name="bookName" maxlength="160" required></label>
+            <label>Writer name *<input name="writerName" autocomplete="name" maxlength="120" required></label>
+            <label>Phone number *<input name="phone" type="tel" inputmode="tel" autocomplete="tel" pattern="(\+91)?[6-9][0-9]{9}" maxlength="16" required></label>
+            <label>Email <span class="optional">(optional)</span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
+            <label class="full-width">Book description or synopsis<textarea name="description" rows="4" maxlength="500"></textarea></label>
+            <label class="full-width">Manuscript link *<input name="manuscriptUrl" type="url" inputmode="url" maxlength="1000" placeholder="https://..." required><small>Share an HTTPS link to the manuscript. The Publications Admin will review it; it does not need to be public.</small></label>
+            <label>Copies requested *<input name="requestedCopies" type="number" min="1" max="100000" step="1" value="1" required></label>
+            <button type="submit" class="pub-btn pub-btn-order">Submit print request</button>
+            <p id="publication-print-status" class="publication-print-status full-width" role="status" aria-live="polite"></p>
+          </form>
         </div>
       </section>
     </main>
@@ -122,7 +144,8 @@
     </div>
   </footer>
 
-  <script src="publications.js"></script>
+  <script src="../../assets/js/native-forms-api.js?v=deployment-v10-endpoint-2"></script>
+  <script src="publications.js?v=publication-print-v1"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>
 </body>

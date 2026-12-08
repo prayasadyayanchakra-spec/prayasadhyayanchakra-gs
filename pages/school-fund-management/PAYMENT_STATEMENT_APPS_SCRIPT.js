@@ -13,7 +13,7 @@ var DESTINATION_SPREADSHEET_ID = '1yQbDh-M9JiAcyAa9edc4MlJqYg94QUx9y7JohAtRows';
 var DESTINATION_SHEET_NAME = 'Statement Credits';
 var DESTINATION_HEADERS = ['Account Holder Name', 'Reference / UTR', 'Date', 'Credit Amount'];
 var DESTINATION_KEY_NOTE_PREFIX = 'PRAYAS_STATEMENT_TRANSACTION_KEY:';
-var SCRIPT_VERSION = 'statement-admissions-v8';
+var SCRIPT_VERSION = 'statement-admissions-v10';
 var TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key', 'IFSC', 'Masked Account Number', 'UPI ID', 'Mode', 'Branch'];
 var LEGACY_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
 var PREVIOUS_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
@@ -31,6 +31,7 @@ var STATEMENT_UPLOAD_HEADERS = [
 var STATEMENT_ERROR_HEADERS = ['Statement ID', 'Row Number', 'Source Row', 'Error'];
 var ADMISSIONS_SPREADSHEET_PROPERTY = 'PRAYAS_ADMISSIONS_SPREADSHEET_ID';
 var ADMISSIONS_UPI_PROPERTY = 'PRAYAS_ADMISSIONS_UPI_IDS';
+var PUBLICATIONS_UPI_ID_PROPERTY = 'PRAYAS_PUBLICATIONS_UPI_ID';
 var ADMISSIONS_ADMINS_PROPERTY = 'PRAYAS_ADMISSIONS_ADMIN_USERS';
 var ADMISSIONS_BOOTSTRAP_PROPERTY = 'PRAYAS_ADMISSIONS_BOOTSTRAP_TOKEN';
 var ADMISSIONS_SESSION_TTL_SECONDS = 21600;
@@ -421,8 +422,8 @@ function transactionHeaderIndexes_(headers) {
   };
 }
 
-function getTransactionsSheet_() {
-  var spreadsheet = getAdmissionSpreadsheet_();
+function getTransactionsSheet_(spreadsheet) {
+  spreadsheet = spreadsheet || getAdmissionSpreadsheet_();
   var sheet = spreadsheet.getSheetByName(TRANSACTIONS_SHEET_NAME);
   if (!sheet) sheet = spreadsheet.insertSheet(TRANSACTIONS_SHEET_NAME);
   if (sheet.getLastRow() === 0 && sheet.getLastColumn() === 0) {
@@ -588,11 +589,19 @@ function transactionRowForSheet_(transaction, columns, context) {
 function uploadBankStatement_(payload) {
   var admin = admissionAdminForToken_(payload.token);
   var schoolKey = String(payload.school || '').trim().toLowerCase();
-  var school = SCHOOL_FEE_SOURCES[schoolKey];
+  var isPublications = schoolKey === 'publications';
+  var school = isPublications ? { name: 'Prayas Publications' } : SCHOOL_FEE_SOURCES[schoolKey];
   if (!school) throw new Error('Choose a valid school for this statement.');
-  if (admin.role !== 'superadmin' && admin.school !== schoolKey) {
+  if (isPublications && admin.role !== 'superadmin' &&
+      (admin.role !== 'publications-admin' || admin.school !== 'publications')) {
+    throw new Error('Only Publications Admins can upload Publications statements.');
+  }
+  if (!isPublications && admin.role !== 'superadmin' && admin.school !== schoolKey) {
     throw new Error('You can only upload statements for your authorised school.');
   }
+  var spreadsheet = isPublications
+    ? institutionWorkbook_(PUBLICATIONS_CONFIG.property, PUBLICATIONS_CONFIG.label)
+    : getAdmissionSpreadsheet_();
   var bankName = requiredText_(payload.bankName, 'Bank name', 120);
   var fileName = requiredText_(payload.fileName, 'Statement file name', 180);
   if (!/\.(?:pdf|csv|xls|xlsx)$/i.test(fileName)) throw new Error('Upload a PDF, CSV, XLS, or XLSX bank statement.');
@@ -610,7 +619,7 @@ function uploadBankStatement_(payload) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var history = getStatementUploadSheet_();
+    var history = getStatementUploadSheet_(spreadsheet);
     var previousRow = findCellRow_(history, 1, statementId);
     if (previousRow) {
       var previous = history.getRange(previousRow, 1, 1, STATEMENT_UPLOAD_HEADERS.length).getDisplayValues()[0];
@@ -618,12 +627,12 @@ function uploadBankStatement_(payload) {
         ok: true, duplicateUpload: true, statementId: statementId,
         total: Number(previous[6]) || 0, imported: Number(previous[7]) || 0,
         duplicates: Number(previous[8]) || 0, failed: Number(previous[9]) || 0,
-        status: previous[10], spreadsheetUrl: getAdmissionSpreadsheet_().getUrl()
+        status: previous[10], spreadsheetUrl: spreadsheet.getUrl()
       };
     }
 
-    var transactions = getTransactionsSheet_();
-    var statementErrors = getStatementErrorSheet_();
+    var transactions = getTransactionsSheet_(spreadsheet);
+    var statementErrors = getStatementErrorSheet_(spreadsheet);
     var existingKeys = {};
     if (transactions.sheet.getLastRow() > 1) {
       var existingRows = transactions.sheet.getRange(2, 1, transactions.sheet.getLastRow() - 1, transactions.headers.length).getDisplayValues();
@@ -693,6 +702,11 @@ function uploadBankStatement_(payload) {
     if (errors.length) {
       statementErrors.getRange(statementErrors.getLastRow() + 1, 1, errors.length, STATEMENT_ERROR_HEADERS.length).setValues(errors);
     }
+    if (isPublications) {
+      var publicationOrders = tradingSheet_(PUBLICATIONS_CONFIG, 'ORDERS', WEBSITE_REQUEST_HEADERS);
+      var publicationRows = institutionRows_(publicationOrders);
+      refreshPublicationsPaymentStatuses_(publicationOrders, publicationRows);
+    }
     var totalRows = dataRows.filter(function (row) { return row.some(function (value) { return String(value || '').trim(); }); }).length;
     var status = errors.length ? 'COMPLETED WITH ERRORS' : 'COMPLETED';
     history.appendRow([
@@ -704,7 +718,7 @@ function uploadBankStatement_(payload) {
       ok: true, duplicateUpload: false, statementId: statementId, total: totalRows,
       imported: importedRows.length, duplicates: duplicateCount, failed: errors.length,
       errors: errors.slice(0, 50).map(function (row) { return { rowNumber: row[1], message: row[3] }; }),
-      status: status, spreadsheetUrl: getAdmissionSpreadsheet_().getUrl()
+      status: status, spreadsheetUrl: spreadsheet.getUrl()
     };
   } finally {
     lock.releaseLock();
@@ -713,13 +727,26 @@ function uploadBankStatement_(payload) {
 
 function listStatementUploads_(payload) {
   var admin = admissionAdminForToken_(payload.token);
-  var sheet = getStatementUploadSheet_();
+  var schoolKey = String(payload.school || '').trim().toLowerCase();
+  if (admin.role === 'publications-admin') schoolKey = 'publications';
+  else if (admin.role !== 'superadmin') schoolKey = admin.school;
+  var isPublications = schoolKey === 'publications';
+  if (isPublications && admin.role !== 'superadmin' &&
+      (admin.role !== 'publications-admin' || admin.school !== 'publications')) {
+    throw new Error('Only Publications Admins can view Publications statement uploads.');
+  }
+  var school = isPublications ? { name: 'Prayas Publications' } : SCHOOL_FEE_SOURCES[schoolKey];
+  if (schoolKey && !school) throw new Error('Admin school access is not configured.');
+  var spreadsheet = isPublications
+    ? institutionWorkbook_(PUBLICATIONS_CONFIG.property, PUBLICATIONS_CONFIG.label)
+    : getAdmissionSpreadsheet_();
+  var sheet = getStatementUploadSheet_(spreadsheet);
   var records = sheet.getLastRow() > 1
     ? sheet.getRange(2, 1, sheet.getLastRow() - 1, STATEMENT_UPLOAD_HEADERS.length).getDisplayValues()
     : [];
   if (admin.role !== 'superadmin') {
-    var school = SCHOOL_FEE_SOURCES[admin.school];
-    if (!school) throw new Error('Admin school access is not configured.');
+    records = records.filter(function (row) { return row[2] === school.name; });
+  } else if (schoolKey) {
     records = records.filter(function (row) { return row[2] === school.name; });
   }
   return {
@@ -735,15 +762,29 @@ function listStatementUploads_(payload) {
 function listStatementErrors_(payload) {
   var admin = admissionAdminForToken_(payload.token);
   var statementId = requiredText_(payload.statementId, 'Statement ID', 80);
-  var uploads = getStatementUploadSheet_();
+  var schoolKey = String(payload.school || '').trim().toLowerCase();
+  if (admin.role === 'publications-admin') schoolKey = 'publications';
+  else if (admin.role !== 'superadmin') schoolKey = admin.school;
+  var isPublications = schoolKey === 'publications';
+  if (isPublications && admin.role !== 'superadmin' &&
+      (admin.role !== 'publications-admin' || admin.school !== 'publications')) {
+    throw new Error('Only Publications Admins can view Publications statement errors.');
+  }
+  var school = isPublications ? { name: 'Prayas Publications' } : SCHOOL_FEE_SOURCES[schoolKey];
+  if (!school && admin.role !== 'superadmin') throw new Error('Admin school access is not configured.');
+  var spreadsheet = isPublications
+    ? institutionWorkbook_(PUBLICATIONS_CONFIG.property, PUBLICATIONS_CONFIG.label)
+    : getAdmissionSpreadsheet_();
+  var uploads = getStatementUploadSheet_(spreadsheet);
   var uploadRow = findCellRow_(uploads, 1, statementId);
   if (!uploadRow) throw new Error('Statement upload not found.');
   var upload = uploads.getRange(uploadRow, 1, 1, STATEMENT_UPLOAD_HEADERS.length).getDisplayValues()[0];
   if (admin.role !== 'superadmin') {
-    var school = SCHOOL_FEE_SOURCES[admin.school];
-    if (!school || upload[2] !== school.name) throw new Error('You can only view statement errors for your authorised school.');
+    if (upload[2] !== school.name) throw new Error('You can only view statement errors for your authorised school.');
+  } else if (isPublications && upload[2] !== school.name) {
+    throw new Error('This statement upload does not belong to Publications.');
   }
-  var sheet = getStatementErrorSheet_();
+  var sheet = getStatementErrorSheet_(spreadsheet);
   var errors = sheet.getLastRow() > 1
     ? sheet.getRange(2, 1, sheet.getLastRow() - 1, STATEMENT_ERROR_HEADERS.length).getDisplayValues()
       .filter(function (row) { return row[0] === statementId; })
@@ -820,6 +861,10 @@ function handleNativeAction_(payload) {
       return bookRallyOrderQuote_(payload.itemId, payload.quantity);
     case 'createBookRallyOrderPaymentIntent':
       return createBookRallyOrderPaymentIntent_(payload);
+    case 'publicationsOrderQuote':
+      return publicationsOrderQuote_(payload.itemId, payload.quantity, payload.source);
+    case 'createPublicationsOrderPaymentIntent':
+      return createPublicationsOrderPaymentIntent_(payload);
     case 'bookRallyCatalogue':
       return bookRallyCatalogue_();
     case 'submitAdmission':
@@ -868,6 +913,12 @@ function handleNativeAction_(payload) {
       return tradingUpdateOrder_(payload, BOOK_RALLY_CONFIG);
     case 'publicationsRecords':
       return tradingRecords_(payload, PUBLICATIONS_CONFIG);
+    case 'publicationsCatalogue':
+      return publicationsCatalogue_();
+    case 'submitPublicationPrintRequest':
+      return submitPublicationPrintRequest_(payload);
+    case 'publicationsReviewPrintRequest':
+      return publicationsReviewPrintRequest_(payload);
     case 'publicationsSaveBook':
       return tradingSaveBook_(payload, PUBLICATIONS_CONFIG);
     case 'publicationsRecordEntry':
@@ -897,13 +948,17 @@ function handleNativeAction_(payload) {
     case 'sangeetCourses':
       return cashCourses_(SANGEET_CASH_CONFIG);
     case 'sangeetSubmitAdmission':
-      return cashSubmitAdmission_(payload, SANGEET_CASH_CONFIG);
+      return sangeetSubmitAdmission_(payload);
     case 'sangeetAdminRecords':
-      return cashAdminRecords_(payload, SANGEET_CASH_CONFIG);
+      return sangeetAdminRecords_(payload);
     case 'sangeetReviewAdmission':
-      return cashReviewAdmission_(payload, SANGEET_CASH_CONFIG);
+      return sangeetReviewAdmission_(payload);
     case 'sangeetRecordPayment':
-      return cashRecordPayment_(payload, SANGEET_CASH_CONFIG);
+      return sangeetSubmitPayment_(payload);
+    case 'sangeetFindStudent':
+      return sangeetFindStudent_(payload);
+    case 'sangeetReviewPayment':
+      return sangeetReviewPayment_(payload);
     case 'sangeetSaveClass':
       return cashSaveClass_(payload, SANGEET_CASH_CONFIG);
     case 'kabyaCourses':
@@ -947,9 +1002,10 @@ function getAdmissionSpreadsheet_() {
   return SpreadsheetApp.openById(id);
 }
 
-function getOrCreateConfiguredSheet_(name, headers) {
-  var sheet = getAdmissionSpreadsheet_().getSheetByName(name);
-  if (!sheet) sheet = getAdmissionSpreadsheet_().insertSheet(name);
+function getOrCreateConfiguredSheet_(name, headers, spreadsheet) {
+  spreadsheet = spreadsheet || getAdmissionSpreadsheet_();
+  var sheet = spreadsheet.getSheetByName(name);
+  if (!sheet) sheet = spreadsheet.insertSheet(name);
   if (sheet.getLastRow() === 0) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
@@ -1017,12 +1073,12 @@ function getPaymentAuditSheet_() {
   return getOrCreateConfiguredSheet_('PAYMENT AUDIT', PAYMENT_AUDIT_HEADERS);
 }
 
-function getStatementUploadSheet_() {
-  return getOrCreateConfiguredSheet_('STATEMENT UPLOADS', STATEMENT_UPLOAD_HEADERS);
+function getStatementUploadSheet_(spreadsheet) {
+  return getOrCreateConfiguredSheet_('STATEMENT UPLOADS', STATEMENT_UPLOAD_HEADERS, spreadsheet);
 }
 
-function getStatementErrorSheet_() {
-  return getOrCreateConfiguredSheet_('STATEMENT IMPORT ERRORS', STATEMENT_ERROR_HEADERS);
+function getStatementErrorSheet_(spreadsheet) {
+  return getOrCreateConfiguredSheet_('STATEMENT IMPORT ERRORS', STATEMENT_ERROR_HEADERS, spreadsheet);
 }
 
 function safeSheetText_(value) {
@@ -1269,6 +1325,16 @@ function ensureUniqueUtr_(utr, excludeApplicationRow) {
       }
     }
   }
+  if (PropertiesService.getScriptProperties().getProperty(PUBLICATIONS_CONFIG.property) ||
+      PropertiesService.getScriptProperties().getProperty('PRAYAS_PUBLICATIONS_ID')) {
+    var publicationsOrders = tradingSheet_(PUBLICATIONS_CONFIG, 'ORDERS', WEBSITE_REQUEST_HEADERS);
+    if (publicationsOrders.getLastRow() > 1) {
+      var publicationsUtrs = publicationsOrders.getRange(2, 17, publicationsOrders.getLastRow() - 1, 1).getDisplayValues();
+      if (publicationsUtrs.some(function (row) { return normalizeUtrValue_(row[0]) === key; })) {
+        throw new Error('This UTR has already been submitted for a Publications order.');
+      }
+    }
+  }
 }
 
 function findCellRow_(sheet, column, value) {
@@ -1347,9 +1413,41 @@ function getTransactionMatchContext_() {
   return { byUtr: byUtr, claimed: claimed };
 }
 
+function getPublicationsTransactionMatchContext_() {
+  var spreadsheet = institutionWorkbook_(PUBLICATIONS_CONFIG.property, PUBLICATIONS_CONFIG.label);
+  var transactionSheet = getTransactionsSheet_(spreadsheet);
+  var byUtr = {};
+  if (transactionSheet.sheet.getLastRow() > 1) {
+    var transactionRows = transactionSheet.sheet.getRange(2, 1, transactionSheet.sheet.getLastRow() - 1, transactionSheet.headers.length).getDisplayValues();
+    transactionRows.forEach(function (row) {
+      var utr = transactionSheet.indexes.reference >= 0 ? normalizeUtrValue_(row[transactionSheet.indexes.reference]) : '';
+      var amount = transactionAmountFromRow_(row, transactionSheet.indexes);
+      if (!utr) return;
+      if (!byUtr[utr]) byUtr[utr] = [];
+      byUtr[utr].push({
+        amount: Math.round(amount * 100),
+        type: transactionTypeFromRow_(row, transactionSheet.indexes),
+        school: transactionSheet.indexes.school >= 0 ? String(row[transactionSheet.indexes.school] || '') : '',
+        date: transactionSheet.indexes.transactionDate >= 0 ? normalizeTransactionDate_(row[transactionSheet.indexes.transactionDate]) : ''
+      });
+    });
+  }
+  var claimed = {};
+  var orderSheet = tradingSheet_(PUBLICATIONS_CONFIG, 'ORDERS', WEBSITE_REQUEST_HEADERS);
+  if (orderSheet.getLastRow() > 1) {
+    orderSheet.getRange(2, 1, orderSheet.getLastRow() - 1, WEBSITE_REQUEST_HEADERS.length).getDisplayValues().forEach(function (row) {
+      var key = normalizeUtrValue_(row[16]);
+      if (!key) return;
+      if (!claimed[key]) claimed[key] = [];
+      claimed[key].push(String(row[0] || ''));
+    });
+  }
+  return { byUtr: byUtr, claimed: claimed };
+}
+
 function transactionSchoolMatches_(transactionSchool, schoolKey) {
   if (!transactionSchool || !schoolKey) return true;
-  var source = SCHOOL_FEE_SOURCES[schoolKey];
+  var source = schoolKey === 'publications' ? { name: 'Prayas Publications' } : SCHOOL_FEE_SOURCES[schoolKey];
   if (!source) return false;
   var actual = normalizeKey(transactionSchool);
   return actual.indexOf(normalizeKey(schoolKey)) >= 0 || actual.indexOf(normalizeKey(source.name)) >= 0;
@@ -1614,6 +1712,22 @@ function submitWebsiteRequest_(payload) {
         var matchingStatus = transactionMatchStatus_(utr, amount, getTransactionMatchContext_(), '', 'bokakhat');
         paymentStatus = bookRallyPaymentStatus_(matchingStatus);
       }
+      if (source === 'publications-prayas' || source === 'publications-other') {
+        var publicationQuote = publicationsOrderQuote_(itemId, quantity, source);
+        itemId = publicationQuote.itemId;
+        itemName = publicationQuote.itemName;
+        quantity = publicationQuote.quantity;
+        amount = publicationQuote.amount;
+        paymentMethod = requiredText_(payload.paymentMethod, 'Payment method', 30);
+        if (paymentMethod !== 'UPI QR') throw new Error('Publications orders must be paid by QR code.');
+        paymentReference = requiredText_(payload.paymentReference, 'Payment reference', 40);
+        validatePublicationsOrderPaymentIntent_(paymentReference, publicationQuote);
+        utr = validateUtr_(payload.utr);
+        ensureUniqueUtr_(utr, 0);
+        paymentStatus = publicationsPaymentStatus_(
+          transactionMatchStatus_(utr, amount, getPublicationsTransactionMatchContext_(), '', 'publications')
+        );
+      }
       if (source === 'amar-pathar') {
         var matches = institutionRows_(tradingSheet_(AMAR_PATHAR_CONFIG, 'CATALOGUE', AMAR_PATHAR_CONFIG.catalogue))
           .filter(function (row) { return String(row[0]).trim().toLowerCase() === itemId.toLowerCase(); });
@@ -1652,6 +1766,9 @@ function submitWebsiteRequest_(payload) {
       safeSheetText_(paymentMethod), safeSheetText_(paymentReference), safeSheetText_(utr),
       safeSheetText_(paymentStatus), 'SUBMITTED', safeSheetText_(submissionId)
     ]);
+    if (source === 'publications-prayas' || source === 'publications-other') {
+      CacheService.getScriptCache().remove('publications-order-intent:' + paymentReference);
+    }
     return { ok: true, duplicate: false, requestId: requestId, paymentStatus: paymentStatus };
   } finally {
     lock.releaseLock();
@@ -2402,6 +2519,11 @@ var BOOK_RALLY_WORKBOOK_PROPERTY = 'PRAYAS_BOOK_RALLY_SPREADSHEET_ID';
 var BOOK_RALLY_BOOK_HEADERS = ['Book ID', 'Book Name', 'Author', 'Description', 'Rate', 'Available Qty', 'Book Image', 'PDF Link'];
 var BOOK_RALLY_LEDGER_HEADERS = ['Entry ID', 'Submission ID', 'Date', 'Type', 'Party', 'Description', 'Amount', 'Recorded By'];
 var TRADING_ORDER_AUDIT_HEADERS = ['Order ID', 'Date', 'Admin', 'Previous Status', 'New Status'];
+var PUBLICATION_PRINT_REQUEST_HEADERS = [
+  'Request ID', 'Submission ID', 'Submitted At', 'Writer Name', 'Phone', 'Email',
+  'Book Name', 'Description', 'Manuscript URL', 'Requested Copies', 'Status',
+  'Reviewed By', 'Reviewed At', 'Catalogue Book ID'
+];
 var BOOK_RALLY_CONFIG = { property: BOOK_RALLY_WORKBOOK_PROPERTY, label: 'Book Rally', school: 'book-rally', role: 'book-rally-admin', prefix: 'BR-', supplier: true, catalogue: BOOK_RALLY_BOOK_HEADERS };
 var PUBLICATIONS_CONFIG = { property: 'PRAYAS_PUBLICATIONS_SPREADSHEET_ID', label: 'Publications', school: 'publications', role: 'publications-admin', prefix: 'PU-', supplier: false, catalogue: BOOK_RALLY_BOOK_HEADERS };
 var AMAR_PATHAR_CONFIG = { property: 'PRAYAS_AMAR_PATHAR_SPREADSHEET_ID', label: 'Amar Pathar', school: 'amar-pathar', role: 'amar-pathar-admin', prefix: 'AP-', supplier: true, catalogue: ['Item ID', 'Item Name', 'Category', 'Description', 'Rate', 'Available Qty', 'Item Image', 'Detail Link'] };
@@ -2413,8 +2535,20 @@ function tradingSheet_(config, name, headers) {
 function institutionWorkbook_(property, label) {
   var properties = PropertiesService.getScriptProperties();
   var id = properties.getProperty(property);
+  var publicationProperties = ['PRAYAS_PUBLICATIONS_SPREADSHEET_ID', 'PRAYAS_PUBLICATIONS_ID'];
+  if (!id && publicationProperties.indexOf(property) >= 0) {
+    publicationProperties.some(function (key) {
+      id = properties.getProperty(key);
+      return Boolean(id);
+    });
+  }
   if (!id || !/^[A-Za-z0-9_-]{20,}$/.test(id)) throw new Error(label + ' workbook is not configured in Apps Script properties.');
-  var otherProperties = [ADMISSIONS_SPREADSHEET_PROPERTY, 'PRAYAS_CHITRAKALA_SPREADSHEET_ID', BOOK_RALLY_WORKBOOK_PROPERTY, 'PRAYAS_COMPUTER_SPREADSHEET_ID', 'PRAYAS_SANGEET_SPREADSHEET_ID', 'PRAYAS_PUBLICATIONS_SPREADSHEET_ID', 'PRAYAS_AMAR_PATHAR_SPREADSHEET_ID', 'PRAYAS_KABYA_SPREADSHEET_ID'];
+  var otherProperties = [ADMISSIONS_SPREADSHEET_PROPERTY, 'PRAYAS_CHITRAKALA_SPREADSHEET_ID', BOOK_RALLY_WORKBOOK_PROPERTY, 'PRAYAS_COMPUTER_SPREADSHEET_ID', 'PRAYAS_SANGEET_KALA_ACADEMY_ID', 'PRAYAS_PUBLICATIONS_SPREADSHEET_ID', 'PRAYAS_AMAR_PATHAR_SPREADSHEET_ID', 'PRAYAS_KABYA_SPREADSHEET_ID'];
+  if (publicationProperties.indexOf(property) >= 0) {
+    otherProperties = otherProperties.filter(function (key) { return publicationProperties.indexOf(key) < 0; });
+  } else {
+    otherProperties = otherProperties.concat(['PRAYAS_PUBLICATIONS_SPREADSHEET_ID', 'PRAYAS_PUBLICATIONS_ID']);
+  }
   if (otherProperties.some(function (key) { return key !== property && properties.getProperty(key) === id; })) {
     throw new Error(label + ' must use a separate spreadsheet from the other institutions.');
   }
@@ -2483,12 +2617,120 @@ function tradingRecords_(payload, config) {
   var orderSheet = tradingSheet_(config, 'ORDERS', WEBSITE_REQUEST_HEADERS);
   var orders = institutionRows_(orderSheet);
   if (config.school === 'book-rally') orders = refreshBookRallyPaymentStatuses_(orderSheet, orders);
+  if (config.school === 'publications') orders = refreshPublicationsPaymentStatuses_(orderSheet, orders);
   return {
     ok: true,
     books: institutionRows_(tradingSheet_(config, 'CATALOGUE', config.catalogue)),
     orders: orders,
-    ledger: institutionRows_(tradingSheet_(config, 'LEDGER', BOOK_RALLY_LEDGER_HEADERS))
+    ledger: institutionRows_(tradingSheet_(config, 'LEDGER', BOOK_RALLY_LEDGER_HEADERS)),
+    printRequests: config.school === 'publications'
+      ? institutionRows_(tradingSheet_(config, 'PRINT REQUESTS', PUBLICATION_PRINT_REQUEST_HEADERS))
+      : []
   };
+}
+
+function publicationsCatalogue_() {
+  var rows = institutionRows_(tradingSheet_(PUBLICATIONS_CONFIG, 'CATALOGUE', PUBLICATIONS_CONFIG.catalogue));
+  var seen = {};
+  var items = rows.filter(function (row) {
+    return row.some(function (value) { return String(value || '').trim(); });
+  }).map(function (row) {
+    var bookId = requiredText_(row[0], 'Book ID', 100);
+    var key = bookId.toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(seen, key)) throw new Error('The Publications catalogue contains duplicate Book IDs.');
+    seen[key] = true;
+    var quantity = String(row[5] || '').trim();
+    if (!/^\d+$/.test(quantity) || Number(quantity) > 1000000) throw new Error('The Publications catalogue contains an invalid available quantity.');
+    return {
+      'Book ID': bookId,
+      'Book Name': requiredText_(row[1], 'Book name', 160),
+      Author: String(row[2] || '').trim(),
+      Description: String(row[3] || '').trim(),
+      Rate: '₹' + bookRallyAmount_(row[4], true).toFixed(2),
+      'Available Qty': quantity,
+      'Book Image': String(row[6] || '').trim(),
+      'PDF Link': String(row[7] || '').trim()
+    };
+  });
+  return { ok: true, items: items };
+}
+
+function submitPublicationPrintRequest_(payload) {
+  var submissionId = requiredText_(payload.submissionId, 'Submission ID', 80);
+  if (!/^[A-Za-z0-9-]{20,80}$/.test(submissionId)) throw new Error('Reload the form and try again.');
+  var name = requiredText_(payload.writerName, 'Writer name', 120);
+  var phone = requiredText_(payload.phone, 'Phone number', 16).replace(/[\s()-]/g, '');
+  if (!/^(?:\+91)?[6-9]\d{9}$/.test(phone)) throw new Error('Enter a valid Indian phone number.');
+  var email = optionalText_(payload.email, 'Email', 254).toLowerCase();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address.');
+  var bookName = requiredText_(payload.bookName, 'Book name', 160);
+  var description = optionalText_(payload.description, 'Description', 500);
+  var manuscriptUrl = requiredText_(payload.manuscriptUrl, 'Manuscript link', 1000);
+  if (!/^https:\/\/\S+$/i.test(manuscriptUrl)) throw new Error('The manuscript link must use HTTPS.');
+  var requestedCopies = String(payload.requestedCopies == null ? '' : payload.requestedCopies).trim();
+  if (!/^\d+$/.test(requestedCopies) || Number(requestedCopies) < 1 || Number(requestedCopies) > 100000) {
+    throw new Error('Requested copies must be a whole number between 1 and 100000.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = tradingSheet_(PUBLICATIONS_CONFIG, 'PRINT REQUESTS', PUBLICATION_PRINT_REQUEST_HEADERS);
+    var existingRow = findCellRow_(sheet, 2, submissionId);
+    if (existingRow) {
+      var existing = sheet.getRange(existingRow, 1, 1, PUBLICATION_PRINT_REQUEST_HEADERS.length).getDisplayValues()[0];
+      return { ok: true, duplicate: true, requestId: existing[0], status: existing[10] };
+    }
+    var requestId = 'PU-R-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+    sheet.appendRow([
+      requestId, submissionId, getTimestamp(), safeSheetText_(name), safeSheetText_(phone),
+      safeSheetText_(email), safeSheetText_(bookName), safeSheetText_(description),
+      safeSheetText_(manuscriptUrl), Number(requestedCopies), 'PENDING REVIEW', '', '', ''
+    ]);
+    return { ok: true, requestId: requestId, status: 'PENDING REVIEW' };
+  } finally { lock.releaseLock(); }
+}
+
+function publicationsReviewPrintRequest_(payload) {
+  var admin = tradingAdmin_(payload.token, PUBLICATIONS_CONFIG);
+  var requestId = requiredText_(payload.requestId, 'Request ID', 80);
+  var decision = String(payload.decision || '').trim();
+  if (['approve', 'decline'].indexOf(decision) < 0) throw new Error('Choose approve or decline.');
+  var rate = decision === 'approve' ? bookRallyAmount_(payload.rate, false) : 0;
+  var quantity = decision === 'approve' ? String(payload.quantity == null ? '' : payload.quantity).trim() : '';
+  if (decision === 'approve' && (!/^\d+$/.test(quantity) || Number(quantity) < 1 || Number(quantity) > 1000000)) {
+    throw new Error('Available print quantity must be a whole number between 1 and 1000000.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var requests = tradingSheet_(PUBLICATIONS_CONFIG, 'PRINT REQUESTS', PUBLICATION_PRINT_REQUEST_HEADERS);
+    var rowNumber = findCellRow_(requests, 1, requestId);
+    if (!rowNumber) throw new Error('Print request not found.');
+    var row = requests.getRange(rowNumber, 1, 1, PUBLICATION_PRINT_REQUEST_HEADERS.length).getDisplayValues()[0];
+    if (row[10] === 'APPROVED' && row[13]) return { ok: true, duplicate: true, bookId: row[13] };
+    if (row[10] === 'DECLINED' && decision === 'decline') return { ok: true, duplicate: true };
+    if (row[10] !== 'PENDING REVIEW') throw new Error('This print request has already been reviewed.');
+
+    var bookId = '';
+    if (decision === 'approve') {
+      bookId = 'PUB-' + requestId.replace(/[^A-Za-z0-9]/g, '').slice(-32).toUpperCase();
+      var catalogue = tradingSheet_(PUBLICATIONS_CONFIG, 'CATALOGUE', PUBLICATIONS_CONFIG.catalogue);
+      var book = [
+        bookId, safeSheetText_(row[6]), safeSheetText_(row[3]), safeSheetText_(row[7]),
+        rate, Number(quantity), '', safeSheetText_(row[8])
+      ];
+      var existingBookRow = findCellRow_(catalogue, 1, bookId);
+      if (existingBookRow) catalogue.getRange(existingBookRow, 1, 1, book.length).setValues([book]);
+      else catalogue.appendRow(book);
+    }
+    requests.getRange(rowNumber, 11, 1, 4).setValues([[
+      decision === 'approve' ? 'APPROVED' : 'DECLINED',
+      safeSheetText_(admin.username), getTimestamp(), bookId
+    ]]);
+    return { ok: true, status: decision === 'approve' ? 'APPROVED' : 'DECLINED', bookId: bookId };
+  } finally { lock.releaseLock(); }
 }
 
 function amarPatharCatalogue_() {
@@ -2519,8 +2761,9 @@ function tradingUpdateOrder_(payload, config) {
     var order = orders.getRange(rowNumber, 1, 1, WEBSITE_REQUEST_HEADERS.length).getDisplayValues()[0];
     var current = order[18];
     if (current === next && ['IN PROGRESS', 'FULFILLED', 'CANCELLED'].indexOf(next) >= 0) return { ok: true, duplicate: true };
-    if (config.school === 'book-rally' && next === 'IN PROGRESS' && order[14] && order[17] !== 'VERIFIED / PAID') {
-      throw new Error('This order cannot be started until its UPI payment is verified.');
+    if ((config.school === 'book-rally' || config.school === 'publications') &&
+        next === 'IN PROGRESS' && order[17] !== 'VERIFIED / PAID') {
+      throw new Error('This order cannot be started until its payment is verified.');
     }
     if (!((current === 'SUBMITTED' && ['IN PROGRESS', 'CANCELLED'].indexOf(next) >= 0) ||
           (current === 'IN PROGRESS' && ['FULFILLED', 'CANCELLED'].indexOf(next) >= 0))) {
@@ -2560,6 +2803,130 @@ function bookRallyOrderQuote_(itemId, quantity) {
     unitPrice: unitPrice,
     amount: bookRallyAmount_(Math.round(unitPrice * count * 100) / 100, false)
   };
+}
+
+function publicationsOrderQuote_(itemId, quantity, source) {
+  var id = requiredText_(itemId, 'Book ID', 100);
+  var count = Number(quantity);
+  if (!isFinite(count) || count < 1 || count > 50 || Math.floor(count) !== count) {
+    throw new Error('Quantity must be between 1 and 50.');
+  }
+  var sourceKey = String(source || 'publications-prayas').trim().toLowerCase();
+  if (['publications-prayas', 'publications-other'].indexOf(sourceKey) < 0) {
+    throw new Error('Choose a valid Publications catalogue.');
+  }
+  var rows = institutionRows_(tradingSheet_(PUBLICATIONS_CONFIG, 'CATALOGUE', PUBLICATIONS_CONFIG.catalogue));
+  var matches = rows.filter(function (row) { return String(row[0] || '').trim().toLowerCase() === id.toLowerCase(); });
+  if (matches.length > 1) throw new Error('The Publications catalogue contains duplicate Book IDs.');
+  var book;
+  if (matches.length === 1) {
+    var quantityValue = String(matches[0][5] || '').trim();
+    if (!/^\d+$/.test(quantityValue) || Number(quantityValue) > 1000000) {
+      throw new Error('The available quantity for this book is invalid.');
+    }
+    book = {
+      itemId: String(matches[0][0]).trim(),
+      itemName: requiredText_(matches[0][1], 'Book name', 160),
+      unitPrice: bookRallyAmount_(matches[0][4], false),
+      availableQty: Number(quantityValue)
+    };
+  } else {
+    book = publishedPublicationBook_(id, sourceKey);
+  }
+  if (book.availableQty < count) throw new Error('The requested quantity is not available.');
+  return {
+    ok: true,
+    source: sourceKey,
+    itemId: book.itemId,
+    itemName: book.itemName,
+    quantity: count,
+    unitPrice: book.unitPrice,
+    amount: bookRallyAmount_(Math.round(book.unitPrice * count * 100) / 100, false)
+  };
+}
+
+function publishedPublicationBook_(itemId, source) {
+  var urls = {
+    'publications-prayas': 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSP5Cyh3QoHbqeH0I-uxa-WX28ZYSVdM856E7Tklro9O06TtcpkMm7cYnpQ33WRVrk1v2wHmT8poEpf/pub?gid=0&single=true&output=csv',
+    'publications-other': 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTOpX5DQjJ-36KXfXmo0YkYam4IPoTqzj8y0jGHTOdO2rgXk5oRylT9qyY_GCExGXrvsJLU7JKa3hCA/pub?gid=0&single=true&output=csv'
+  };
+  var response = UrlFetchApp.fetch(urls[source], { muteHttpExceptions: true });
+  if (response.getResponseCode() !== 200) throw new Error('The published Publications catalogue could not be checked.');
+  var csvRows = parseCsv(response.getContentText());
+  if (csvRows.length < 2) throw new Error('The published Publications catalogue is empty.');
+  var headers = csvRows[0].map(normalizeHeader);
+  var indexes = {
+    id: findColumn(headers, ['BOOKID', 'ITEMID']),
+    name: findColumn(headers, ['BOOKNAME', 'ITEMNAME', 'TITLE']),
+    quantity: findColumn(headers, ['AVAILABLEQTY', 'QUANTITY', 'STOCK', 'QTY']),
+    rate: findColumn(headers, ['RATE', 'PRICE', 'UNITPRICE'])
+  };
+  if (Object.keys(indexes).some(function (key) { return indexes[key] < 0; })) {
+    throw new Error('The published Publications catalogue is missing book ID, name, rate, or quantity columns.');
+  }
+  var matches = csvRows.slice(1).filter(function (row) {
+    return String(row[indexes.id] || '').trim().toLowerCase() === itemId.toLowerCase();
+  });
+  if (matches.length !== 1) throw new Error('This book is not available for paid ordering. Ask Publications Admin to add it to the catalogue.');
+  var row = matches[0];
+  var quantityText = String(row[indexes.quantity] || '').trim();
+  if (!/^\d+$/.test(quantityText) || Number(quantityText) > 1000000) {
+    throw new Error('The published quantity for this book is invalid.');
+  }
+  var rateText = String(row[indexes.rate] || '').replace(/[₹,\s]/g, '');
+  return {
+    itemId: requiredText_(row[indexes.id], 'Book ID', 100),
+    itemName: requiredText_(row[indexes.name], 'Book name', 160),
+    unitPrice: bookRallyAmount_(rateText, false),
+    availableQty: Number(quantityText)
+  };
+}
+
+function createPublicationsOrderPaymentIntent_(payload) {
+  var quote = publicationsOrderQuote_(payload.itemId, payload.quantity, payload.source);
+  var upiId = String(PropertiesService.getScriptProperties().getProperty(PUBLICATIONS_UPI_ID_PROPERTY) || '').trim();
+  if (!/^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/.test(upiId)) {
+    throw new Error('The Publications UPI ID is not configured in Apps Script properties.');
+  }
+  var paymentReference = 'PUB-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+  CacheService.getScriptCache().put('publications-order-intent:' + paymentReference, JSON.stringify({
+    source: quote.source,
+    itemId: quote.itemId,
+    itemName: quote.itemName,
+    quantity: quote.quantity,
+    unitPrice: quote.unitPrice,
+    amount: quote.amount
+  }), ADMISSIONS_SESSION_TTL_SECONDS);
+  return {
+    ok: true,
+    source: quote.source,
+    itemId: quote.itemId,
+    itemName: quote.itemName,
+    quantity: quote.quantity,
+    unitPrice: quote.unitPrice,
+    amount: quote.amount,
+    sourceName: 'Prayas Publications',
+    upiId: upiId,
+    paymentMethod: 'UPI QR',
+    paymentReference: paymentReference
+  };
+}
+
+function validatePublicationsOrderPaymentIntent_(paymentReference, quote) {
+  if (!/^PUB-[A-F0-9]{32}$/.test(paymentReference)) throw new Error('Prepare a new Publications QR payment before submitting.');
+  var raw = CacheService.getScriptCache().get('publications-order-intent:' + paymentReference);
+  if (!raw) throw new Error('The QR payment request has expired. Prepare a new payment QR.');
+  var intent = JSON.parse(raw);
+  if (intent.source !== quote.source || intent.itemId !== quote.itemId ||
+      Number(intent.quantity) !== Number(quote.quantity) ||
+      Number(intent.unitPrice) !== Number(quote.unitPrice) ||
+      Number(intent.amount) !== Number(quote.amount)) {
+    throw new Error('The payment request does not match the selected book, quantity, or amount.');
+  }
+}
+
+function publicationsPaymentStatus_(matchingStatus) {
+  return matchingStatus === 'MATCHED' ? 'VERIFIED / PAID' : matchingStatus;
 }
 
 function bookRallyPaymentStatus_(matchingStatus) {
@@ -2626,6 +2993,22 @@ function refreshBookRallyPaymentStatuses_(sheet, orders) {
       var key = normalizeUtrValue_(row[16]);
       if (!context.claimed[key]) context.claimed[key] = [];
       if (context.claimed[key].indexOf(String(row[0])) < 0) context.claimed[key].push(String(row[0]));
+    }
+  });
+  return orders;
+}
+
+function refreshPublicationsPaymentStatuses_(sheet, orders) {
+  var pendingRows = orders.some(function (row) { return row[14] && row[16]; });
+  if (!pendingRows) return orders;
+  var context = getPublicationsTransactionMatchContext_();
+  orders.forEach(function (row, index) {
+    if (!row[14] || !row[16]) return;
+    var matchStatus = transactionMatchStatus_(row[16], row[13], context, row[0], 'publications');
+    var paymentStatus = publicationsPaymentStatus_(matchStatus);
+    if (row[17] !== paymentStatus) {
+      row[17] = paymentStatus;
+      sheet.getRange(index + 2, 18).setValue(paymentStatus);
     }
   });
   return orders;
@@ -2709,8 +3092,211 @@ var COMPUTER_APPLICATION_HEADERS = ['Application ID', 'Submission ID', 'Submitte
 var COMPUTER_STUDENT_HEADERS = ['Student ID', 'Name', 'Phone', 'Course', 'Admission Date', 'Application ID'];
 var COMPUTER_PAYMENT_HEADERS = ['Payment ID', 'Submission ID', 'Student ID', 'Course', 'Fee Type', 'Period', 'Amount', 'Paid At', 'Approved By'];
 var COMPUTER_CASH_CONFIG = { property: COMPUTER_WORKBOOK_PROPERTY, label: 'Computer Education', school: 'computer', role: 'computer-admin', prefix: 'CE-', courses: COMPUTER_COURSE_HEADERS };
-var SANGEET_CASH_CONFIG = { property: 'PRAYAS_SANGEET_SPREADSHEET_ID', label: 'Sangeet', school: 'sangeet', role: 'sangeet-admin', prefix: 'SG-', courses: ['CLASS', 'INSTRUMENT', 'ADMISSION FEE', 'MONTHLY FEE'] };
+var SANGEET_CASH_CONFIG = { property: 'PRAYAS_SANGEET_KALA_ACADEMY_ID', label: 'Sangeet', school: 'sangeet', role: 'sangeet-admin', prefix: 'SG-', courses: ['CLASS', 'INSTRUMENT', 'ADMISSION FEE', 'MONTHLY FEE'] };
 var KABYA_CASH_CONFIG = { property: 'PRAYAS_KABYA_SPREADSHEET_ID', label: 'Kabya Kanan', school: 'kabya', role: 'kabya-admin', prefix: 'KK-', courses: ['CLASS', 'MONTHLY FEE'], freeAdmission: true };
+
+var SANGEET_APPLIED_HEADERS = ['Application ID', 'Submission ID', 'Submitted At', 'Full Name', 'Father Name', 'Mother Name', 'DOB', 'Gender', 'Aadhar', 'Caste', 'School', 'Class', 'Phone', 'Email', 'Address', 'Instrument', 'Course Key', 'Admission Fee', 'Status', 'Reviewed By', 'Reviewed At'];
+var SANGEET_STUDENT_HEADERS = ['Student ID', 'Roll Number', 'Application ID', 'Full Name', 'Father Name', 'Mother Name', 'DOB', 'Gender', 'Aadhar', 'Caste', 'School', 'Class', 'Phone', 'Email', 'Address', 'Instrument', 'Admission Date'];
+var SANGEET_PAYMENT_HEADERS = ['Payment ID', 'Submission ID', 'Student ID', 'Roll Number', 'Class', 'Instrument', 'Fee Type', 'Period', 'Amount', 'Submitted At', 'Status', 'Approved By', 'Approved At'];
+var SANGEET_VERIFIED_HEADERS = ['Student ID', 'Roll Number', 'Application ID', 'Full Name', 'Father Name', 'Mother Name', 'DOB', 'Gender', 'Aadhar', 'Caste', 'School', 'Class', 'Phone', 'Email', 'Address', 'Instrument', 'Admission Date', 'Last Paid Month', 'Last Payment ID', 'Last Payment Amount', 'Verified At'];
+
+function sangeetSheet_(name, headers) {
+  var book = institutionWorkbook_(SANGEET_CASH_CONFIG.property, SANGEET_CASH_CONFIG.label);
+  var sheet = book.getSheetByName(name);
+  if (!sheet) sheet = book.insertSheet(name);
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+    return sheet;
+  }
+  var actual = sheet.getRange(1, 1, 1, headers.length).getDisplayValues()[0];
+  var matches = headers.every(function (header, index) { return String(actual[index] || '').trim() === header; });
+  if (!matches) {
+    var legacyName = 'LEGACY SANGEET ' + name;
+    var suffix = 1;
+    while (book.getSheetByName(legacyName)) legacyName = 'LEGACY SANGEET ' + name + ' ' + (++suffix);
+    sheet.setName(legacyName);
+    sheet = book.insertSheet(name);
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function sangeetText_(value, label, max, optional) {
+  var text = String(value == null ? '' : value).trim();
+  if (!optional && !text) throw new Error(label + ' is required.');
+  if (text.length > max) throw new Error(label + ' is too long.');
+  return text;
+}
+
+function sangeetCourseFromPayload_(payload) {
+  var className = sangeetText_(payload.className, 'Class', 80);
+  var instrument = sangeetText_(payload.instrument, 'Instrument', 80);
+  var course = cashCourses_(SANGEET_CASH_CONFIG).courses.find(function (item) {
+    return item.className.toLowerCase() === className.toLowerCase() && item.instrument.toLowerCase() === instrument.toLowerCase();
+  });
+  if (!course) throw new Error('Choose a class and instrument from the current fee structure.');
+  return course;
+}
+
+function sangeetSubmission_(payload) {
+  var id = sangeetText_(payload.submissionId, 'Submission ID', 80);
+  if (!/^[A-Za-z0-9-]{20,80}$/.test(id)) throw new Error('Reload the form and try again.');
+  return id;
+}
+
+function sangeetPhone_(value) {
+  var phone = sangeetText_(value, 'Phone number', 16).replace(/[\s()-]/g, '');
+  if (!/^(?:\+91)?[6-9]\d{9}$/.test(phone)) throw new Error('Enter a valid Indian phone number.');
+  return phone;
+}
+
+function sangeetAdmin_(token, requireDedicated) {
+  return cashAdmin_(token, requireDedicated, SANGEET_CASH_CONFIG);
+}
+
+function sangeetSubmitAdmission_(payload) {
+  var submission = sangeetSubmission_(payload);
+  var course = sangeetCourseFromPayload_(payload);
+  var values = [
+    sangeetText_(payload.fullName, 'Full name', 120),
+    sangeetText_(payload.fatherName, 'Father name', 120),
+    sangeetText_(payload.motherName, 'Mother name', 120),
+    sangeetText_(payload.dob, 'Date of birth', 20),
+    sangeetText_(payload.gender, 'Gender', 30),
+    sangeetText_(payload.aadhar, 'Aadhar', 20),
+    sangeetText_(payload.caste, 'Caste', 60),
+    sangeetText_(payload.school, 'School', 160, true),
+    course.className,
+    sangeetPhone_(payload.phone),
+    sangeetText_(payload.email, 'Email', 160, true),
+    sangeetText_(payload.address, 'Address', 500),
+    course.instrument,
+    course.name,
+    course.admissionFee
+  ];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(values[3])) throw new Error('Enter date of birth as YYYY-MM-DD.');
+  if (!/^\d{12}$/.test(values[5].replace(/\s/g, ''))) throw new Error('Enter a valid 12-digit Aadhar number.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = sangeetSheet_('APPLIED STUDENTS', SANGEET_APPLIED_HEADERS);
+    var existing = findCellRow_(sheet, 2, submission);
+    var id = existing ? sheet.getRange(existing, 1).getDisplayValue() : chitrakalaId_('SG-A-');
+    if (existing) return { ok: true, duplicate: true, applicationId: id, status: sheet.getRange(existing, 19).getDisplayValue() };
+    sheet.appendRow([id, submission, getTimestamp()].concat(values, ['PENDING CASH', '', '']));
+    return { ok: true, applicationId: id, status: 'PENDING CASH' };
+  } finally { lock.releaseLock(); }
+}
+
+function sangeetNextRoll_(students, className, instrument) {
+  var max = 0;
+  institutionRows_(students).forEach(function (row) {
+    if (String(row[11]).toLowerCase() === className.toLowerCase() && String(row[15]).toLowerCase() === instrument.toLowerCase()) {
+      max = Math.max(max, Number(row[1]) || 0);
+    }
+  });
+  return String(max + 1);
+}
+
+function sangeetAdminRecords_(payload) {
+  sangeetAdmin_(payload.token, false);
+  return {
+    ok: true,
+    courses: cashCourses_(SANGEET_CASH_CONFIG).courses,
+    applications: institutionRows_(sangeetSheet_('APPLIED STUDENTS', SANGEET_APPLIED_HEADERS)),
+    students: institutionRows_(sangeetSheet_('STUDENTS', SANGEET_STUDENT_HEADERS)),
+    verifiedStudents: institutionRows_(sangeetSheet_('VERIFIED STUDENTS', SANGEET_VERIFIED_HEADERS)),
+    payments: institutionRows_(sangeetSheet_('PAYMENTS', SANGEET_PAYMENT_HEADERS))
+  };
+}
+
+function sangeetReviewAdmission_(payload) {
+  var admin = sangeetAdmin_(payload.token, true);
+  var id = sangeetText_(payload.id, 'Application ID', 80);
+  var decision = String(payload.decision || '');
+  if (['approve', 'decline'].indexOf(decision) < 0) throw new Error('Choose a valid review action.');
+  if (decision === 'approve' && payload.confirmCash !== true) throw new Error('Confirm cash collection before approving.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var applied = sangeetSheet_('APPLIED STUDENTS', SANGEET_APPLIED_HEADERS);
+    var rowNumber = findCellRow_(applied, 1, id);
+    if (!rowNumber) throw new Error('Admission application not found.');
+    var row = applied.getRange(rowNumber, 1, 1, SANGEET_APPLIED_HEADERS.length).getDisplayValues()[0];
+    if (row[18] === 'APPROVED' || row[18] === 'DECLINED') return { ok: true, duplicate: true };
+    var students = sangeetSheet_('STUDENTS', SANGEET_STUDENT_HEADERS);
+    var verified = sangeetSheet_('VERIFIED STUDENTS', SANGEET_VERIFIED_HEADERS);
+    if (decision === 'decline') {
+      applied.getRange(rowNumber, 19, 1, 3).setValues([['DECLINED', safeSheetText_(admin.username), getTimestamp()]]);
+      return { ok: true };
+    }
+    var roll = sangeetNextRoll_(students, row[11], row[15]);
+    var studentId = chitrakalaId_('SG-S-');
+    var student = [studentId, roll, row[0], row[3], row[4], row[5], row[6], row[7], row[8], row[9], row[10], row[11], row[12], row[13], row[14], row[15], getTimestamp()];
+    students.appendRow(student);
+    verified.appendRow(student.concat(['', '', '', getTimestamp()]));
+    var payments = sangeetSheet_('PAYMENTS', SANGEET_PAYMENT_HEADERS);
+    payments.appendRow([chitrakalaId_('SG-P-'), row[1], studentId, roll, row[11], row[15], 'admission', Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM'), row[17], getTimestamp(), 'APPROVED', safeSheetText_(admin.username), getTimestamp()]);
+    applied.getRange(rowNumber, 19, 1, 3).setValues([['APPROVED', safeSheetText_(admin.username), getTimestamp()]]);
+    return { ok: true, studentId: studentId, rollNumber: roll };
+  } finally { lock.releaseLock(); }
+}
+
+function sangeetFindStudent_(payload) {
+  var course = sangeetCourseFromPayload_(payload);
+  var roll = sangeetText_(payload.rollNumber, 'Roll number', 20);
+  var rows = institutionRows_(sangeetSheet_('VERIFIED STUDENTS', SANGEET_VERIFIED_HEADERS));
+  var student = rows.find(function (row) { return row[1] === roll && row[11].toLowerCase() === course.className.toLowerCase() && row[15].toLowerCase() === course.instrument.toLowerCase(); });
+  if (!student) throw new Error('No verified student matches this class, instrument and roll number.');
+  var payments = institutionRows_(sangeetSheet_('PAYMENTS', SANGEET_PAYMENT_HEADERS));
+  var studentPayments = payments.filter(function (row) { return row[2] === student[0]; });
+  var monthlyPayments = studentPayments.filter(function (row) { return row[6] === 'monthly'; });
+  var now = new Date();
+  var upcoming = [];
+  for (var offset = 0; offset < 3; offset += 1) {
+    var month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    var period = Utilities.formatDate(month, Session.getScriptTimeZone(), 'yyyy-MM');
+    var payment = monthlyPayments.find(function (row) { return row[7] === period && row[10] !== 'DECLINED'; });
+    upcoming.push({ period: period, amount: course.monthlyFee, status: payment ? payment[10] : 'DUE' });
+  }
+  return { ok: true, student: { studentId: student[0], rollNumber: student[1], fullName: student[3], className: student[11], instrument: student[15], phone: student[12] }, monthlyFee: course.monthlyFee, payments: studentPayments, upcomingPayments: upcoming };
+}
+
+function sangeetSubmitPayment_(payload) {
+  var submission = sangeetSubmission_(payload);
+  var found = sangeetFindStudent_(payload);
+  var period = sangeetText_(payload.period, 'Fee month', 7);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new Error('Select a valid fee month.');
+  if (bookRallyAmount_(payload.expectedAmount, false) !== found.monthlyFee) throw new Error('The monthly fee changed. Refresh and try again.');
+  var payments = sangeetSheet_('PAYMENTS', SANGEET_PAYMENT_HEADERS);
+  if (institutionRows_(payments).some(function (row) { return row[2] === found.student.studentId && row[6] === 'monthly' && row[7] === period && row[10] !== 'DECLINED'; })) throw new Error('This student already has a payment request for that month.');
+  var id = chitrakalaId_('SG-P-');
+  payments.appendRow([id, submission, found.student.studentId, found.student.rollNumber, found.student.className, found.student.instrument, 'monthly', period, found.monthlyFee, getTimestamp(), 'PENDING CASH', '', '']);
+  return { ok: true, paymentId: id, amount: found.monthlyFee, status: 'PENDING CASH' };
+}
+
+function sangeetReviewPayment_(payload) {
+  var admin = sangeetAdmin_(payload.token, true);
+  var id = sangeetText_(payload.id, 'Payment ID', 80);
+  var decision = String(payload.decision || '');
+  if (['approve', 'decline'].indexOf(decision) < 0) throw new Error('Choose a valid payment action.');
+  if (decision === 'approve' && payload.confirmCash !== true) throw new Error('Confirm cash collection before approving.');
+  var payments = sangeetSheet_('PAYMENTS', SANGEET_PAYMENT_HEADERS);
+  var rowNumber = findCellRow_(payments, 1, id);
+  if (!rowNumber) throw new Error('Payment not found.');
+  var row = payments.getRange(rowNumber, 1, 1, SANGEET_PAYMENT_HEADERS.length).getDisplayValues()[0];
+  if (row[10] !== 'PENDING CASH') return { ok: true, duplicate: true };
+  var status = decision === 'approve' ? 'APPROVED' : 'DECLINED';
+  payments.getRange(rowNumber, 11, 1, 3).setValues([[status, safeSheetText_(admin.username), getTimestamp()]]);
+  if (decision === 'approve' && row[6] === 'monthly') {
+    var verified = sangeetSheet_('VERIFIED STUDENTS', SANGEET_VERIFIED_HEADERS);
+    var studentRow = findCellRow_(verified, 1, row[2]);
+    if (studentRow) verified.getRange(studentRow, 18, 1, 4).setValues([[row[7], row[0], row[8], getTimestamp()]]);
+  }
+  return { ok: true, status: status };
+}
 
 function cashSaveClass_(payload, config) {
   cashAdmin_(payload.token, true, config);
@@ -2744,7 +3330,21 @@ function cashSheet_(config, name, headers) {
 function cashCourses_(config) {
   var sheet = cashSheet_(config, 'COURSES', config.courses);
   var seen = {};
-  var courses = institutionRows_(sheet).filter(function (row) { return String(row[0]).trim(); }).map(function (row) {
+  var sourceRows = institutionRows_(sheet).filter(function (row) { return String(row[0]).trim(); });
+  if (!sourceRows.length && config.school === 'sangeet') {
+    var feesSheet = institutionWorkbook_(config.property, config.label).getSheetByName('FEES');
+    if (feesSheet && feesSheet.getLastRow() > 1) {
+      var feeValues = feesSheet.getDataRange().getDisplayValues();
+      var indexes = {};
+      feeValues[0].forEach(function (header, index) { indexes[normalizeHeaderKey_(header)] = index; });
+      if (indexes.class != null && indexes.instrument != null && indexes.admissionfee != null && indexes.monthlyfee != null) {
+        sourceRows = feeValues.slice(1).filter(function (row) { return String(row[indexes.class] || '').trim(); }).map(function (row) {
+          return [row[indexes.class], row[indexes.instrument], sangeetAmountCell_(row[indexes.admissionfee]), sangeetAmountCell_(row[indexes.monthlyfee])];
+        });
+      }
+    }
+  }
+  var courses = sourceRows.map(function (row) {
     var className = String(row[0]).trim();
     var instrument = config.school === 'sangeet' ? requiredText_(row[1], 'Instrument', 80) : '';
     var name = instrument ? encodeURIComponent(className.toLowerCase()) + '|' + encodeURIComponent(instrument.toLowerCase()) : className;
@@ -2752,17 +3352,36 @@ function cashCourses_(config) {
     if (Object.prototype.hasOwnProperty.call(seen, key)) throw new Error('COURSES contains duplicate course names.');
     seen[key] = true;
     var feeIndex = instrument ? 2 : 1;
+    var admissionValue = config.freeAdmission ? 0 : row[feeIndex];
+    var monthlyValue = row[config.freeAdmission ? 1 : feeIndex + 1];
+    if (config.school === 'sangeet') {
+      admissionValue = sangeetAmountCell_(admissionValue);
+      monthlyValue = sangeetAmountCell_(monthlyValue);
+    }
     return { name: name, label: instrument ? className + ' · ' + instrument : className, className: className, instrument: instrument,
-      admissionFee: config.freeAdmission ? 0 : bookRallyAmount_(row[feeIndex], true), monthlyFee: bookRallyAmount_(row[config.freeAdmission ? 1 : feeIndex + 1], false) };
+      admissionFee: config.freeAdmission ? 0 : bookRallyAmount_(admissionValue, true), monthlyFee: bookRallyAmount_(monthlyValue, false) };
   });
   if (!courses.length) throw new Error('Add courses and fees to the ' + config.label + ' COURSES sheet.');
   return { ok: true, courses: courses };
+}
+
+function normalizeHeaderKey_(value) {
+  return String(value || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+function sangeetAmountCell_(value) {
+  return String(value == null ? '' : value).replace(/[₹,\s]/g, '');
 }
 
 function cashCourse_(name, config) {
   var course = cashCourses_(config).courses.find(function (item) { return item.name.toLowerCase() === String(name || '').trim().toLowerCase(); });
   if (!course) throw new Error('Choose a course from the current fee structure.');
   return course;
+}
+
+// Normalize currency symbols and formatted text from the Sangeet FEES tab.
+function sangeetAmountCell_(value) {
+  return String(value == null ? '' : value).replace(/[^0-9.-]/g, '');
 }
 
 function cashAdmin_(token, requireDedicated, config) {

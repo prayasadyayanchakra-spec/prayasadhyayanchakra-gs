@@ -964,3 +964,70 @@ a {
     margin-top: 14px !important;
   }
 }
+
+.publication-print-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid #e2e6ec;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 34px rgba(31, 41, 51, 0.06);
+}
+
+.publication-print-form label {
+  display: grid;
+  gap: 7px;
+  color: #344054;
+  font-weight: 700;
+}
+
+.publication-print-form input,
+.publication-print-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #cfd5df;
+  border-radius: 7px;
+  color: #1f2933;
+  font: inherit;
+}
+
+.publication-print-form textarea {
+  resize: vertical;
+}
+
+.publication-print-form small {
+  color: #66717f;
+  font-weight: 400;
+}
+
+.publication-print-form .full-width {
+  grid-column: 1 / -1;
+}
+
+.publication-print-form button {
+  justify-self: start;
+  min-width: 190px;
+  font: inherit;
+}
+
+.publication-print-status {
+  margin: 0;
+  color: #475467;
+}
+
+.publication-catalogue-status {
+  color: #8d5a12;
+}
+
+@media (max-width: 640px) {
+  .publication-print-form {
+    grid-template-columns: 1fr;
+  }
+
+  .publication-print-form .full-width {
+    grid-column: auto;
+  }
+}

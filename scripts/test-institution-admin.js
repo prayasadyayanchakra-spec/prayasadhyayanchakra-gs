@@ -7,7 +7,7 @@ const backendPaths = [
   path.join(__dirname, '..', 'pages', 'school-fund-management', 'PAYMENT_STATEMENT_APPS_SCRIPT.js'),
   path.join(__dirname, '..', 'public', 'pages', 'school-fund-management', 'PAYMENT_STATEMENT_APPS_SCRIPT.js')
 ];
-const expectedEndpoint = 'https://script.google.com/macros/s/AKfycbwH4aIV5DKwuoOLxuv2i8r7tvlfjshUCwLg2cFhwMEDgrswIRMqUmFzyvzzzHmyuWObTw/exec';
+const expectedEndpoint = 'https://script.google.com/macros/s/AKfycbz2eCdyRGE8mwZCb--H442EbU8xkNrtWIPBJ7OPcOAFtExwK7HA0NlS5TknvhkgZDzUiw/exec';
 
 for (const backendPath of backendPaths) {
   const source = fs.readFileSync(backendPath, 'utf8');
@@ -17,6 +17,7 @@ for (const backendPath of backendPaths) {
   const users = [];
   let savedUsers;
   const context = {
+    ADMISSIONS_ADMINS_PROPERTY: 'PRAYAS_ADMISSIONS_ADMIN_USERS',
     admissionAdminForToken_: () => ({ role: 'superadmin', username: 'root' }),
     requiredText_: (value, label) => {
       const text = String(value || '').trim();
@@ -65,7 +66,7 @@ for (const backendPath of backendPaths) {
 for (const backendPath of backendPaths) {
   assert.match(
     fs.readFileSync(backendPath, 'utf8'),
-    /var SCRIPT_VERSION = 'statement-admissions-v8';/
+    /var SCRIPT_VERSION = 'statement-admissions-v10';/
   );
 }
 
@@ -74,7 +75,7 @@ for (const frontendPath of [
   path.join(__dirname, '..', 'public', 'assets', 'js', 'native-forms-api.js')
 ]) {
   const source = fs.readFileSync(frontendPath, 'utf8');
-  assert.match(source, /const REQUIRED_VERSION = "statement-admissions-v8";/);
+  assert.match(source, /const REQUIRED_VERSION = "statement-admissions-v10";/);
   assert.ok(source.includes(expectedEndpoint), `Expected deployment URL in ${frontendPath}`);
 }
 
