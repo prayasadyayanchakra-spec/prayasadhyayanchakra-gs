@@ -769,6 +769,10 @@
                     <label for="classSelect">Class</label>
                     <select id="classSelect"></select>
                 </div>
+                <div class="form-row assigned-section-preview">
+                    <span>Assigned section</span>
+                    <strong id="sheetSectionSelection">Select a student</strong>
+                </div>
                 <div class="form-row">
                     <label for="academicYear">Academic Year</label>
                     <select id="academicYear" aria-label="Select academic year"></select>
@@ -844,6 +848,10 @@
                 <div class="info-field">
                     <span class="info-label" id="labelRoll">Roll No.</span>
                     <span class="info-value" id="sheetRollNumber">&mdash;</span>
+                </div>
+                <div class="info-field">
+                    <span class="info-label">Section</span>
+                    <span class="info-value" id="sheetSection">&mdash;</span>
                 </div>
                 <div class="info-field">
                     <span class="info-label" id="labelAcademicYear">Academic Year</span>
@@ -1069,6 +1077,7 @@ const STUDENT_FIELD_ALIASES = {
     admissionDate: ["ADMISSIONDATE", "ADMISSION DATE"],
     name: ["NAME", "STUDENTNAME", "FULLNAME"],
     className: ["CLASS", "CLASSNAME"],
+    section: ["SECTION", "CLASSSECTION"],
     rollNumber: ["ROLLNUMBER", "ROLLNO", "ROLL"],
     dateOfBirth: ["DATEOFBIRTH", "DOB"],
     admissionPaymentVerified: ["ADMISSIONPAYMENTVERIFIED", "ADMISSIONPAYMENTVARIFIED"]
@@ -1090,6 +1099,7 @@ let studentFieldIndexes = {};
 let paymentRows = [];
 let paymentFieldIndexes = {};
 let studentSearchActive = false;
+let selectedStudentSection = '';
 
 function $(id) {
     return document.getElementById(id);
@@ -1154,6 +1164,7 @@ function normalizeStudentRow(row) {
         admissionDate: studentCell(row, "admissionDate"),
         name: studentCell(row, "name"),
         className: studentCell(row, "className"),
+        section: studentCell(row, "section"),
         rollNumber: studentCell(row, "rollNumber"),
         dateOfBirth: studentCell(row, "dateOfBirth"),
         admissionPaymentVerified: studentCell(row, "admissionPaymentVerified").toUpperCase() === "Y"
@@ -1306,7 +1317,7 @@ function renderStudentOptions(rows) {
             ${row.paymentComplete ? '<span class="student-match-dot" title="Admission and monthly fees paid through today">●</span>' : ''}
             <span class="student-match-copy">
                 <span class="student-match-name">${escapeHTML(row.name || "Unnamed student")}</span>
-                <span class="student-match-meta">Roll ${escapeHTML(row.rollNumber || "-")} · ${escapeHTML(row.className || "Class unavailable")} · DOB ${escapeHTML(row.dateOfBirth || "-")}</span>
+                <span class="student-match-meta">Roll ${escapeHTML(row.rollNumber || "-")} · ${escapeHTML(row.className || "Class unavailable")} · Section ${escapeHTML(row.section || "-")} · DOB ${escapeHTML(row.dateOfBirth || "-")}</span>
             </span>
         </button>
     `).join("");
@@ -1334,6 +1345,8 @@ function selectStudentFromDropdown(value) {
     if (!row) return;
     $("studentName").value = row.name;
     $("rollNumber").value = row.rollNumber;
+    selectedStudentSection = row.section || '';
+    $("sheetSectionSelection").textContent = selectedStudentSection || 'No section assigned';
     const matchingClass = getClassNames().find((className) => classIdentity(className) === classIdentity(row.className));
     if (matchingClass) {
         populateClassSelect(matchingClass);
@@ -1844,6 +1857,7 @@ function updatePreview() {
     $("sheetStudentName").textContent = studentName || "\u2014";
     $("sheetClassName").textContent = className ? formatClassForPreview(className, language) : "\u2014";
     $("sheetRollNumber").textContent = rollNumber || "\u2014";
+    $("sheetSection").textContent = selectedStudentSection || "\u2014";
     $("sheetAcademicYear").textContent = academicYear || "\u2014";
     $("sheetDate").textContent = issueDate || "\u2014";
 
@@ -1977,12 +1991,16 @@ function bindEvents() {
     });
 
     $("schoolSelect").addEventListener("change", function() {
+        selectedStudentSection = '';
+        $("sheetSectionSelection").textContent = 'Select a student';
         updatePreview();
         loadStudentsForSchool();
     });
 
     $("studentName").addEventListener("input", function() {
         $("rollNumber").value = "";
+        selectedStudentSection = '';
+        $("sheetSectionSelection").textContent = 'Select a student';
         studentSearchActive = Boolean(normalizeStudentSearch(this.value));
         renderStudentPaymentDetails(null);
         applyStudentFilters();
@@ -1993,6 +2011,8 @@ function bindEvents() {
     });
 
     $("classSelect").addEventListener("change", function() {
+        selectedStudentSection = '';
+        $("sheetSectionSelection").textContent = 'Select a student';
         studentSearchActive = Boolean(this.value);
         syncSubjectEditor();
         renderMarksEntry();

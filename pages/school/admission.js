@@ -27,6 +27,34 @@
   let pendingSelection = null;
   let classRequestNumber = 0;
 
+  function simplifyPaymentChoices() {
+    const iconMarkup = {
+      'Google Pay': '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#4285f4" stroke-width="3"/><path d="M12 12h9" stroke="#34a853" stroke-width="3"/><path d="M12 3a9 9 0 0 1 7.8 4.5" stroke="#ea4335" stroke-width="3" fill="none"/><path d="M4.2 16.5A9 9 0 0 1 12 3" stroke="#fbbc05" stroke-width="3" fill="none"/></svg>',
+      PhonePe: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#5f259f"/><path d="M8 7.3h4.1c2.3 0 3.9 1.3 3.9 3.4 0 1.7-1 2.8-2.5 3.3l2.9 2.7h-3.1l-2.6-2.4H11v2.4H8V7.3Zm3 2.4v2.2h1c.7 0 1.1-.4 1.1-1.1 0-.7-.4-1.1-1.1-1.1h-1Z" fill="#fff"/></svg>',
+      Paytm: '<svg viewBox="0 0 48 24" aria-hidden="true"><text x="1" y="17" font-family="Arial,sans-serif" font-size="15" font-weight="800" fill="#007bc7">paytm</text></svg>',
+      Cash: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 9h.01M18 15h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+    };
+
+    form.querySelectorAll('.payment-option').forEach((option) => {
+      const radio = option.querySelector('input[name="paymentMethod"]');
+      const icon = option.querySelector('.payment-icon');
+      if (!radio || !icon) return;
+      option.setAttribute('aria-label', radio.value);
+      if (radio.value === 'Cash') option.classList.add('cash-option');
+      icon.innerHTML = iconMarkup[radio.value] || '';
+    });
+
+    document.querySelectorAll('#upi-panel > p, #admission-qr-instructions').forEach((element) => { element.hidden = true; });
+    openUpiButton.hidden = true;
+    cashNote.innerHTML = '<span id="cash-payment-status">Under review</span><button type="button" class="cash-paid-button" id="cash-paid">Paid</button>';
+    document.getElementById('cash-paid').addEventListener('click', () => {
+      document.getElementById('cash-payment-status').textContent = 'Under review';
+      const button = document.getElementById('cash-paid');
+      button.textContent = 'Under review';
+      button.disabled = true;
+    });
+  }
+
   function showNotice(message, isError) {
     notice.textContent = message;
     notice.className = `notice is-visible ${isError ? 'is-error' : 'is-success'}`;
@@ -181,9 +209,8 @@
     qrPanel.hidden = Boolean(paymentIntent && !qrClaim);
     qrImage.hidden = !qrAvailable || !validFee || Boolean(qrClaim);
     if (qrClaim) qrError.hidden = true;
-    document.getElementById('admission-qr-instructions').textContent = qrClaim
-      ? 'You indicated that you paid by QR. Do not pay again; continue below to submit the UTR.'
-      : "Scan this school's QR code and pay the exact admission fee shown above, then select I paid using QR.";
+    const qrInstructions = document.getElementById('admission-qr-instructions');
+    if (qrInstructions) qrInstructions.hidden = true;
     qrPaid.hidden = Boolean(paymentIntent && !qrClaim);
     qrPaid.disabled = paymentBusy || (!qrClaim && (!qrAvailable || !validFee));
     qrPaid.textContent = qrClaim ? (paymentIntent ? 'Refresh QR payment request' : 'Continue QR payment') : 'I paid using QR';
@@ -347,6 +374,7 @@
       closeButton.addEventListener('click', () => window.location.href = '../../index.html');
       resultPanel.append(heading, details, closeButton);
       showNotice('Your application has been saved successfully.', false);
+      window.setTimeout(() => { window.location.href = 'school.html#home'; }, 700);
       resultPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }).catch((error) => {
       showNotice(error.message, true);
@@ -355,6 +383,7 @@
     });
   }
 
+  simplifyPaymentChoices();
   restoreDraft();
   const requestedSchool = qrClaim ? qrClaim.school : paymentIntent ? paymentIntent.source : params.get('school') || schoolSelect.value;
   if (['bokakhat', 'brahmaputra', 'mohuramukh'].includes(requestedSchool)) schoolSelect.value = requestedSchool;

@@ -6,7 +6,7 @@
   <title>PRAYAS Admin</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../assets/css/advanced-theme.css?v=statement-upload-1">
-  <link rel="stylesheet" href="../assets/css/admissions-admin.css?v=3">
+  <link rel="stylesheet" href="../assets/css/admissions-admin.css?v=cash-pending-red-1">
 </head>
 <body class="admin-page">
   <nav class="navbar">
@@ -124,8 +124,8 @@
       <p id="admin-student-status" class="admin-student-status" aria-live="polite">Student details are locked.</p>
       <div class="admin-student-table-wrap">
         <table class="admin-student-table">
-          <thead><tr><th>Admission Date</th><th>Student ID</th><th>Name</th><th>Father Name</th><th>Mother Name</th><th>Phone Number</th><th>Email</th><th>Class</th><th>Roll Number</th><th>Date of Birth</th><th>Gender</th><th>Caste</th><th>Address</th><th>Aadhar Number</th></tr></thead>
-          <tbody id="admin-student-results"><tr><td colspan="14" class="admin-student-empty">Login as an admin to view student records.</td></tr></tbody>
+          <thead><tr><th>Admission Date</th><th>Student ID</th><th>Name</th><th>Father Name</th><th>Mother Name</th><th>Phone Number</th><th>Email</th><th>Class</th><th>Section</th><th>Roll Number</th><th>Date of Birth</th><th>Gender</th><th>Caste</th><th>Address</th><th>Aadhar Number</th></tr></thead>
+          <tbody id="admin-student-results"><tr><td colspan="15" class="admin-student-empty">Login as an admin to view student records.</td></tr></tbody>
         </table>
       </div>
     </section>
@@ -168,19 +168,47 @@
         </form>
         <form id="applied-students-filters" class="applied-filters">
           <label>Search<input name="search" type="search" placeholder="Name, application ID, phone or UTR"></label>
-          <label>School<select name="school"><option value="">All authorised schools</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option></select></label>
+          <label data-school-filter>School<select name="school"><option value="">All authorised schools</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option></select></label>
           <label>Class<input name="className" type="search" placeholder="Any class"></label>
+          <label>Section<input name="section" type="search" placeholder="Any section"></label>
           <label>Payment status<select name="paymentStatus"><option value="">All</option><option>PENDING VERIFICATION</option><option>VERIFIED / PAID</option><option>CASH – PENDING COLLECTION</option><option>REJECTED</option><option>REFUNDED</option></select></label>
           <label>Application status<select name="applicationStatus"><option value="">All</option><option>SUBMITTED</option><option>UNDER REVIEW</option><option>APPROVED</option><option>REJECTED</option></select></label>
           <label>From date<input name="dateFrom" type="date"></label>
           <label>To date<input name="dateTo" type="date"></label>
           <div class="applied-filter-actions"><button type="submit" class="applied-primary">Search</button><button type="button" id="applied-students-clear" class="applied-secondary">Clear</button><button type="button" id="applied-students-export" class="applied-secondary">Export Excel</button></div>
         </form>
+        <div class="student-register-panel">
+          <div class="student-register-heading"><div><h3>Student class, section and roll register</h3><p>Assign or update each student’s section and roll number. Roll numbers must be unique within each school, class and section.</p></div><button id="student-register-reload" type="button" class="applied-secondary">Reload register</button></div>
+          <form id="student-register-filters" class="applied-filters">
+            <label data-school-filter>School<select name="school"><option value="">All authorised schools</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option></select></label>
+            <label>Find student<input name="search" type="search" placeholder="Name, class, roll number or student ID"></label>
+            <div class="applied-filter-actions"><button type="submit" class="applied-primary">Search register</button><button id="student-register-clear" type="button" class="applied-secondary">Clear</button></div>
+          </form>
+          <p id="student-register-status" class="applied-status" role="status" aria-live="polite">Sign in to load the student register.</p>
+          <div class="applied-table-wrap"><table class="applied-table student-register-table"><thead><tr>
+            <th data-school-name-column><div class="student-register-column-heading"><span>School</span><button type="button" class="student-register-filter-toggle" data-filter-target="student-filter-school" aria-label="Filter by school" aria-expanded="false"><i class="fa-solid fa-filter" aria-hidden="true"></i></button></div><input id="student-filter-school" class="student-register-column-filter" type="search" data-filter-column="schoolName" placeholder="Filter schools" aria-label="Filter by school" hidden></th>
+            <th><div class="student-register-column-heading"><span>Student ID</span><button type="button" class="student-register-filter-toggle" data-filter-target="student-filter-id" aria-label="Filter by student ID" aria-expanded="false"><i class="fa-solid fa-filter" aria-hidden="true"></i></button></div><input id="student-filter-id" class="student-register-column-filter" type="search" data-filter-column="studentId" placeholder="Filter IDs" aria-label="Filter by student ID" hidden></th>
+            <th><div class="student-register-column-heading"><span>Student</span><button type="button" class="student-register-filter-toggle" data-filter-target="student-filter-name" aria-label="Filter by student name" aria-expanded="false"><i class="fa-solid fa-filter" aria-hidden="true"></i></button></div><input id="student-filter-name" class="student-register-column-filter" type="search" data-filter-column="name" placeholder="Filter names" aria-label="Filter by student name" hidden></th>
+            <th><div class="student-register-column-heading"><span>Class</span><button type="button" class="student-register-filter-toggle" data-filter-target="student-filter-class" aria-label="Filter by class" aria-expanded="false"><i class="fa-solid fa-filter" aria-hidden="true"></i></button></div><input id="student-filter-class" class="student-register-column-filter" type="search" data-filter-column="className" placeholder="Filter classes" aria-label="Filter by class" hidden></th>
+            <th>Section</th><th>Roll number</th><th>Assignment</th>
+          </tr></thead><tbody id="student-register-results"><tr><td colspan="7">Sign in to load students.</td></tr></tbody></table></div>
+        </div>
         <p id="applied-students-count" class="applied-count">0 applications</p>
         <div class="applied-table-wrap">
-          <table class="applied-table">
-            <thead>            <tr><th>Application ID</th><th>Date</th><th>School</th><th>Student</th><th>Class</th><th>Fee</th><th>Payment</th><th>Transaction Match</th><th>Application</th><th></th></tr></thead>
-            <tbody id="applied-students-results"><tr><td colspan="10">Sign in to load applications.</td></tr></tbody>
+          <table class="applied-table applications-table">
+            <thead><tr>
+              <th><div class="admin-table-heading"><span>Application ID</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-id" aria-label="Filter applications by ID" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-id" class="admin-table-column-filter" data-column-filter="application" data-filter-key="id" type="search" placeholder="Filter IDs" aria-label="Filter by application ID" hidden></th>
+              <th><div class="admin-table-heading"><span>Date</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-date" aria-label="Filter applications by date" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-date" class="admin-table-column-filter" data-column-filter="application" data-filter-key="date" type="search" placeholder="Filter dates" aria-label="Filter by date" hidden></th>
+              <th data-school-name-column>School</th>
+              <th><div class="admin-table-heading"><span>Student</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-student" aria-label="Filter applications by student" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-student" class="admin-table-column-filter" data-column-filter="application" data-filter-key="student" type="search" placeholder="Filter students" aria-label="Filter by student" hidden></th>
+              <th><div class="admin-table-heading"><span>Class</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-class" aria-label="Filter applications by class" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-class" class="admin-table-column-filter" data-column-filter="application" data-filter-key="className" type="search" placeholder="Filter classes" aria-label="Filter by class" hidden></th>
+              <th><div class="admin-table-heading"><span>Section</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-section" aria-label="Filter applications by section" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-section" class="admin-table-column-filter" data-column-filter="application" data-filter-key="section" type="search" placeholder="Filter sections" aria-label="Filter by section" hidden></th>
+              <th><div class="admin-table-heading"><span>Fee</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-fee" aria-label="Filter applications by fee" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-fee" class="admin-table-column-filter" data-column-filter="application" data-filter-key="fee" type="search" placeholder="Filter fees" aria-label="Filter by fee" hidden></th>
+              <th><div class="admin-table-heading"><span>Payment</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-payment" aria-label="Filter applications by payment" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-payment" class="admin-table-column-filter" data-column-filter="application" data-filter-key="payment" type="search" placeholder="Filter payments" aria-label="Filter by payment" hidden></th>
+              <th><div class="admin-table-heading"><span>Transaction Match</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-match" aria-label="Filter applications by transaction match" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-match" class="admin-table-column-filter" data-column-filter="application" data-filter-key="match" type="search" placeholder="Filter matches" aria-label="Filter by transaction match" hidden></th>
+              <th><div class="admin-table-heading"><span>Application</span><button class="admin-table-filter-toggle" type="button" data-filter-target="application-filter-status" aria-label="Filter applications by status" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="application-filter-status" class="admin-table-column-filter" data-column-filter="application" data-filter-key="status" type="search" placeholder="Filter status" aria-label="Filter by application status" hidden></th><th></th>
+            </tr></thead>
+            <tbody id="applied-students-results"><tr><td colspan="11">Sign in to load applications.</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -483,8 +511,9 @@
       </div>
       <form id="fee-payments-filters" class="applied-filters">
         <label>Search<input name="search" type="search" placeholder="Student, roll, payment ID or UTR"></label>
-        <label>School<select name="school"><option value="">All authorised schools</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option></select></label>
+        <label data-school-filter>School<select name="school"><option value="">All authorised schools</option><option value="bokakhat">Bokakhat</option><option value="brahmaputra">Brahmaputra</option><option value="mohuramukh">Mohuramukh</option></select></label>
         <label>Class<input name="className" type="search" placeholder="Any class"></label>
+          <label>Section<input name="section" type="search" placeholder="Any section"></label>
         <label>Payment status<select name="paymentStatus"><option value="">All</option><option>PENDING VERIFICATION</option><option>CASH – PENDING COLLECTION</option><option>VERIFIED / PAID</option><option>REJECTED</option></select></label>
         <label>Transaction match<select name="matchingStatus"><option value="">All</option><option>MATCHED</option><option>NOT MATCHED</option><option>DUPLICATE TRANSACTION</option><option>PENDING VERIFICATION</option><option>NOT APPLICABLE</option></select></label>
         <div class="applied-filter-actions"><button type="submit" class="applied-primary">Search</button><button type="button" id="fee-payments-reload" class="applied-secondary">Reload</button><button type="button" id="fee-payments-export" class="applied-secondary">Export Excel</button></div>
@@ -493,8 +522,19 @@
       <p id="fee-payments-count" class="applied-count">0 payments</p>
       <div class="applied-table-wrap">
         <table class="applied-table fee-payments-table">
-          <thead><tr><th>Payment ID</th><th>Student</th><th>School</th><th>Class</th><th>Fee period</th><th>Amount</th><th>Method / UTR</th><th>Payment</th><th>Transaction match</th><th>Action</th></tr></thead>
-          <tbody id="fee-payments-results"><tr><td colspan="10">Sign in to load fee payments.</td></tr></tbody>
+          <thead><tr>
+            <th><div class="admin-table-heading"><span>Payment ID</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-id" aria-label="Filter payments by ID" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-id" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="id" type="search" placeholder="Filter IDs" aria-label="Filter by payment ID" hidden></th>
+            <th><div class="admin-table-heading"><span>Student</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-student" aria-label="Filter payments by student" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-student" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="student" type="search" placeholder="Filter students" aria-label="Filter by student" hidden></th>
+            <th data-school-name-column>School</th>
+            <th><div class="admin-table-heading"><span>Class</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-class" aria-label="Filter payments by class" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-class" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="className" type="search" placeholder="Filter classes" aria-label="Filter by class" hidden></th>
+            <th><div class="admin-table-heading"><span>Section</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-section" aria-label="Filter payments by section" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-section" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="section" type="search" placeholder="Filter sections" aria-label="Filter by section" hidden></th>
+            <th><div class="admin-table-heading"><span>Fee period</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-period" aria-label="Filter payments by fee period" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-period" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="period" type="search" placeholder="Filter periods" aria-label="Filter by fee period" hidden></th>
+            <th><div class="admin-table-heading"><span>Amount</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-amount" aria-label="Filter payments by amount" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-amount" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="amount" type="search" placeholder="Filter amounts" aria-label="Filter by amount" hidden></th>
+            <th><div class="admin-table-heading"><span>Method / UTR</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-method" aria-label="Filter payments by method or UTR" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-method" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="method" type="search" placeholder="Filter method or UTR" aria-label="Filter by method or UTR" hidden></th>
+            <th><div class="admin-table-heading"><span>Payment</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-payment" aria-label="Filter payments by status" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-payment" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="payment" type="search" placeholder="Filter status" aria-label="Filter by payment status" hidden></th>
+            <th><div class="admin-table-heading"><span>Transaction match</span><button class="admin-table-filter-toggle" type="button" data-filter-target="fee-filter-match" aria-label="Filter payments by transaction match" aria-expanded="false"><i class="fas fa-filter" aria-hidden="true"></i></button></div><input id="fee-filter-match" class="admin-table-column-filter" data-column-filter="fee" data-filter-key="match" type="search" placeholder="Filter matches" aria-label="Filter by transaction match" hidden></th><th>Action</th>
+          </tr></thead>
+          <tbody id="fee-payments-results"><tr><td colspan="11">Sign in to load fee payments.</td></tr></tbody>
         </table>
       </div>
       <div id="fee-payment-history" class="application-history"></div>
@@ -504,15 +544,15 @@
 
   <footer class="home-footer"><div class="footer-bottom-container"><p>© 2026 PRAYAS ADHYAYAN CHAKRA</p><a href="../index.html">Return to public website</a></div></footer>
 
-  <script src="../assets/js/native-forms-api.js?v=deployment-v10-endpoint-2"></script>
+  <script src="../assets/js/native-forms-api.js?v=student-sections-v12"></script>
   <script src="../assets/js/responsive-site.js"></script>
   <script src="../assets/js/main-nav.js?v=secure-session-1"></script>
   <script src="../assets/js/chitrakala-admin.js?v=1"></script>
   <script src="../assets/js/trading-institution-admin.js?v=publications-payment-v1"></script>
   <script src="../assets/js/cash-institution-admin.js?v=2"></script>
-  <script src="../assets/js/admissions-admin.js?v=chitrakala-1"></script>
+  <script src="../assets/js/admissions-admin.js?v=cash-pending-red-1"></script>
   <script src="../assets/js/sangeet-admin.js?v=1"></script>
-  <script src="../assets/js/admin-student-details.js"></script>
+  <script src="../assets/js/admin-student-details.js?v=admin-column-filters-1"></script>
   <script src="../assets/js/admin-analytics.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="../assets/js/bank-statement-pdf.js"></script>

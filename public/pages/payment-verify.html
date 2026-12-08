@@ -362,6 +362,10 @@
             <input id="className" type="search" autocomplete="off" placeholder="Class">
           </div>
           <div class="form-row">
+            <label for="sectionName">Section</label>
+            <input id="sectionName" type="search" autocomplete="off" placeholder="Section A, B, C">
+          </div>
+          <div class="form-row">
             <label for="paymentMonth">Month</label>
             <input id="paymentMonth" type="search" autocomplete="off" placeholder="Month">
           </div>
@@ -403,6 +407,7 @@
               <th>Student Name</th>
               <th>Father Name</th>
               <th>Class</th>
+              <th>Section</th>
               <th>Roll Number</th>
               <th>School</th>
               <th>Month</th>
@@ -417,7 +422,7 @@
           </thead>
           <tbody id="resultBody">
             <tr>
-              <td class="empty-state" colspan="13">Loading payment data...</td>
+              <td class="empty-state" colspan="14">Loading payment data...</td>
             </tr>
           </tbody>
         </table>
@@ -457,6 +462,7 @@
       studentName: ["FULLNAME", "STUDENTNAME", "NAME"],
       fatherName: ["FATHERSNAME", "FATHERNAME", "GUARDIANNAME"],
       className: ["CLASS", "CLASSNAME"],
+      sectionName: ["SECTION", "CLASSSECTION"],
       rollNumber: ["ROLLNUMBER", "ROLLNO", "ROLL"],
       schoolName: ["SCHOOL", "SCHOOLNAME"],
       paymentReference: ["PAYMENTUTRREFERENCENUMBER", "UTRREFERENCENUMBER", "REFERENCENUMBER", "PAYMENTREFERENCE", "TRANSACTIONID", "UTR"],
@@ -661,6 +667,7 @@
         studentName: getCell(row, "studentName"),
         fatherName: getCell(row, "fatherName"),
         className: getCell(row, "className"),
+        sectionName: getCell(row, "sectionName"),
         rollNumber: getCell(row, "rollNumber"),
         schoolName: getCell(row, "schoolName") || source.label,
         paymentReference: getCell(row, "paymentReference"),
@@ -678,6 +685,7 @@
         fatherName: $("fatherName").value,
         rollNumber: $("rollNumber").value,
         className: $("className").value,
+        sectionName: $("sectionName").value,
         month: $("paymentMonth").value,
         verification: $("verificationFilter").value
       };
@@ -690,6 +698,7 @@
         if (!matchesFilter(row.fatherName, filters.fatherName)) return false;
         if (!matchesFilter(row.rollNumber, filters.rollNumber)) return false;
         if (!matchesFilter(row.className, filters.className)) return false;
+        if (!matchesFilter(row.sectionName, filters.sectionName)) return false;
         if (!matchesFilter(row.month, filters.month)) return false;
         if (filters.verification === "verified" && !isVerifiedRow(row)) return false;
         if (filters.verification === "not-verified" && isVerifiedRow(row)) return false;
@@ -712,7 +721,7 @@
       $("summaryVerified").textContent = rows.filter(isVerifiedRow).length;
 
       if (!rows.length) {
-        $("resultBody").innerHTML = '<tr><td class="empty-state" colspan="13">No matching payment found.</td></tr>';
+        $("resultBody").innerHTML = '<tr><td class="empty-state" colspan="14">No matching payment found.</td></tr>';
         return;
       }
 
@@ -722,6 +731,7 @@
             <td>${escapeHTML(row.studentName || "-")}</td>
             <td>${escapeHTML(row.fatherName || "-")}</td>
             <td>${escapeHTML(row.className || "-")}</td>
+            <td>${escapeHTML(row.sectionName || "-")}</td>
             <td>${escapeHTML(row.rollNumber || "-")}</td>
             <td>${escapeHTML(row.schoolName || "-")}</td>
             <td>${escapeHTML(row.month || "-")}</td>
@@ -861,7 +871,7 @@
     async function loadPaymentSheet() {
       const source = getSelectedPaymentSource();
       setStatus("Loading " + source.label + " payment sheet...", "");
-      $("resultBody").innerHTML = '<tr><td class="empty-state" colspan="13">Loading payment data...</td></tr>';
+      $("resultBody").innerHTML = '<tr><td class="empty-state" colspan="14">Loading payment data...</td></tr>';
       $("resultCount").textContent = "0 records";
 
       try {
@@ -888,12 +898,12 @@
       } catch (error) {
         paymentRows = [];
         setStatus(error.message || "Unable to load payment sheet.", "error");
-        $("resultBody").innerHTML = '<tr><td class="empty-state" colspan="8">Unable to load payment data.</td></tr>';
+      $("resultBody").innerHTML = '<tr><td class="empty-state" colspan="14">Unable to load payment data.</td></tr>';
       }
     }
 
     function clearFilters() {
-      ["studentName", "fatherName", "rollNumber", "className", "paymentMonth"].forEach(function(id) {
+      ["studentName", "fatherName", "rollNumber", "className", "sectionName", "paymentMonth"].forEach(function(id) {
         $(id).value = "";
       });
       $("verificationFilter").value = "all";

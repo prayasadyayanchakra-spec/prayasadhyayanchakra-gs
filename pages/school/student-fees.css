@@ -78,6 +78,44 @@
 .student-lookup button:hover, .payment-dialog-actions button:hover { background: #0c3767; }
 .student-lookup button:disabled, .payment-dialog-actions button:disabled { cursor: not-allowed; opacity: .55; }
 .fees-status { min-height: 22px; margin: 13px 0 20px; color: #5b6b82; font-size: .9rem; }
+
+.mobile-bottom-nav { display: none; }
+
+@media (max-width: 767px) {
+  .student-fees-page { padding-bottom: 72px; }
+  .mobile-bottom-nav {
+    position: fixed;
+    z-index: 20;
+    right: 7px;
+    bottom: max(7px, env(safe-area-inset-bottom));
+    left: 7px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: 50px;
+    padding: 4px;
+    border: 1px solid #d9e3ef;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .96);
+    box-shadow: 0 8px 24px rgba(16, 39, 71, .18);
+    backdrop-filter: blur(12px);
+  }
+  .mobile-bottom-nav a { display: flex; align-items: center; justify-content: center; gap: 1px; flex-direction: column; border-radius: 999px; color: #63748b; text-decoration: none; }
+  .mobile-bottom-nav a.is-active { background: #c1121f; color: #fff; }
+  .mobile-bottom-nav span { font-size: 20px; line-height: 20px; }
+  .mobile-bottom-nav small { font-size: .63rem; line-height: 12px; font-weight: 700; }
+}
+
+/* Payment choices use the app logos and keep Cash on its own row. */
+.payment-methods { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.payment-methods label { min-height: 64px; justify-content: center; padding: 8px; }
+.payment-methods label:last-child { grid-column: 1 / -1; width: min(190px, 100%); justify-self: center; }
+.payment-methods label:not(:last-child) > span:last-child { display: none; }
+.payment-methods input { position: absolute; opacity: 0; pointer-events: none; }
+.method-icon { display: grid; width: 46px; height: 46px; place-items: center; padding: 5px; border-radius: 12px; }
+.method-icon img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
+.school-qr-payment #school-qr-instructions,
+.school-qr-payment #school-qr-paid,
+#upi-payment-note { display: none !important; }
 .fees-status.is-error { color: #a12536; }
 .fees-status.is-success { color: #187244; }
 .student-fee-dashboard[hidden], #yearly-dues-section[hidden], .utr-field[hidden], .payment-note[hidden] { display: none; }

@@ -13,7 +13,7 @@ var DESTINATION_SPREADSHEET_ID = '1yQbDh-M9JiAcyAa9edc4MlJqYg94QUx9y7JohAtRows';
 var DESTINATION_SHEET_NAME = 'Statement Credits';
 var DESTINATION_HEADERS = ['Account Holder Name', 'Reference / UTR', 'Date', 'Credit Amount'];
 var DESTINATION_KEY_NOTE_PREFIX = 'PRAYAS_STATEMENT_TRANSACTION_KEY:';
-var SCRIPT_VERSION = 'statement-admissions-v10';
+var SCRIPT_VERSION = 'statement-admissions-v12';
 var TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key', 'IFSC', 'Masked Account Number', 'UPI ID', 'Mode', 'Branch'];
 var LEGACY_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
 var PREVIOUS_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
@@ -42,14 +42,18 @@ var ADMISSIONS_HEADERS = [
   'Email', 'Address', 'Admission Fee', 'Payment Method', 'UTR Reference Number',
   'Payment Status', 'Application Status', 'Verification Date', 'Verified By',
   'Payment Reference', 'Idempotency Key', 'Transaction Matching Status',
-  'Student ID', 'Roll Number'
+  'Student ID', 'Roll Number', 'Section'
 ];
 var ADMISSIONS_AUDIT_HEADERS = ['Application ID', 'Timestamp', 'Admin User', 'Action', 'Field', 'Previous Value', 'New Value'];
 var VERIFIED_STUDENT_HEADERS = [
   'Student ID', 'Roll Number', 'School Key', 'School Name', 'Student Full Name',
   "Father's Name", "Mother's Name", 'Date of Birth', 'Gender',
   'Aadhaar Number (Masked)', 'Caste', 'Class', 'Phone Number', 'Email',
-  'Address', 'Admission Date', 'Application ID', 'Approved At', 'Approved By'
+  'Address', 'Admission Date', 'Application ID', 'Approved At', 'Approved By', 'Section'
+];
+var STUDENT_ASSIGNMENT_HEADERS = [
+  'Student Key', 'School Key', 'Student ID', 'Student Name', 'Class',
+  'Roll Number', 'Section', 'Updated At', 'Updated By'
 ];
 var FEE_PAYMENT_HEADERS = [
   'Payment ID', 'Submission ID', 'Submitted At', 'Student ID', 'Roll Number',
@@ -971,6 +975,10 @@ function handleNativeAction_(payload) {
       return cashSaveClass_(payload, KABYA_CASH_CONFIG);
     case 'listApplications':
       return listAdmissionApplications_(payload);
+    case 'listStudents':
+      return listStudentsForAdmin_(payload);
+    case 'updateStudentAssignment':
+      return updateStudentAssignment_(payload);
     case 'listStatementUploads':
       return listStatementUploads_(payload);
     case 'listStatementErrors':
@@ -1038,7 +1046,21 @@ function getWebsiteRequestsSheet_() {
 }
 
 function getVerifiedStudentSheet_() {
-  return getOrCreateConfiguredSheet_('VERIFIED STUDENTS', VERIFIED_STUDENT_HEADERS);
+  var legacyHeaderCount = VERIFIED_STUDENT_HEADERS.length - 1;
+  var sheet = getOrCreateConfiguredSheet_('VERIFIED STUDENTS', VERIFIED_STUDENT_HEADERS.slice(0, legacyHeaderCount));
+  if (sheet.getMaxColumns() < VERIFIED_STUDENT_HEADERS.length) sheet.insertColumnAfter(sheet.getMaxColumns());
+  var sectionHeader = String(sheet.getRange(1, VERIFIED_STUDENT_HEADERS.length).getDisplayValue() || '').trim();
+  if (!sectionHeader) {
+    if (sheet.getLastRow() > 1 && sheet.getRange(2, VERIFIED_STUDENT_HEADERS.length, sheet.getLastRow() - 1, 1)
+      .getDisplayValues().some(function (row) { return String(row[0] || '').trim() !== ''; })) {
+      throw new Error('The VERIFIED STUDENTS tab has data in the unnamed column needed for Section.');
+    }
+    sheet.getRange(1, VERIFIED_STUDENT_HEADERS.length).setValue(VERIFIED_STUDENT_HEADERS[legacyHeaderCount]);
+  }
+  else if (sectionHeader !== VERIFIED_STUDENT_HEADERS[legacyHeaderCount]) {
+    throw new Error('The VERIFIED STUDENTS tab has an unexpected Section column header.');
+  }
+  return sheet;
 }
 
 function getFeePaymentSheet_() {
@@ -1480,20 +1502,29 @@ function classKey_(value) {
   return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
-function numericRollValue_(value) {
-  var match = String(value || '').trim().match(/^\d+/);
-  return match ? Number(match[0]) : 0;
-}
-
-function nextClassRollNumber_(schoolKey, className) {
-  var highest = 0;
+function ensureManualRollNumberAvailable_(schoolKey, className, section, rollNumber, applicationId) {
+  var normalizedRoll = String(rollNumber || '').trim().toUpperCase();
+  var normalizedSection = classKey_(section);
   var verified = getVerifiedStudentSheet_();
   if (verified.getLastRow() > 1) {
     verified.getRange(2, 1, verified.getLastRow() - 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues().forEach(function (row) {
-      if (row[2] === schoolKey && classKey_(row[11]) === classKey_(className)) {
-        highest = Math.max(highest, numericRollValue_(row[1]));
+      if (row[16] !== applicationId && row[2] === schoolKey && classKey_(row[11]) === classKey_(className) &&
+          classKey_(row[19]) === normalizedSection &&
+          String(row[1] || '').trim().toUpperCase() === normalizedRoll) {
+        throw new Error('That roll number is already assigned in this school, class, and section. Enter a different roll number.');
       }
     });
+  }
+  var assignments = getStudentAssignmentsSheet_();
+  var assignmentRows = assignments.getLastRow() > 1
+    ? assignments.getRange(2, 1, assignments.getLastRow() - 1, STUDENT_ASSIGNMENT_HEADERS.length).getDisplayValues()
+    : [];
+  if (assignmentRows.some(function (row) {
+      return row[1] === schoolKey && classKey_(row[4]) === classKey_(className) &&
+        classKey_(row[6]) === normalizedSection &&
+        String(row[5] || '').trim().toUpperCase() === normalizedRoll;
+    })) {
+    throw new Error('That roll number is already assigned in this school, class, and section. Enter a different roll number.');
   }
 
   var rosterUrl = STUDENT_ROSTER_SOURCES[schoolKey];
@@ -1505,15 +1536,28 @@ function nextClassRollNumber_(schoolKey, className) {
   var headers = rows[0].map(normalizeHeader);
   var classIndex = findColumn(headers, ['CLASS', 'CLASSNAME']);
   var rollIndex = findColumn(headers, ['ROLLNUMBER', 'ROLLNO', 'ROLL']);
+  var sectionIndex = findColumn(headers, ['SECTION', 'CLASSSECTION']);
+  var studentIdIndex = findColumn(headers, ['STUDENTID']);
+  var nameIndex = findColumn(headers, ['NAME', 'STUDENTNAME', 'FULLNAME']);
+  var fatherIndex = findColumn(headers, ['FATHERNAME', 'FATHER', 'FATHERSNAME']);
+  var dobIndex = findColumn(headers, ['DATEOFBIRTH', 'DOB']);
   if (classIndex < 0 || rollIndex < 0) {
     throw new Error('The existing student roster must include Class and Roll Number columns before approving students.');
   }
   rows.slice(1).forEach(function (row) {
-    if (classKey_(row[classIndex]) === classKey_(className)) {
-      highest = Math.max(highest, numericRollValue_(row[rollIndex]));
+    var sourceKey = studentAssignmentKey_(schoolKey, {
+      studentId: studentIdIndex < 0 ? '' : row[studentIdIndex],
+      className: row[classIndex], name: nameIndex < 0 ? '' : row[nameIndex],
+      fatherName: fatherIndex < 0 ? '' : row[fatherIndex],
+      dateOfBirth: dobIndex < 0 ? '' : row[dobIndex], rollNumber: row[rollIndex]
+    });
+    if (assignmentRows.some(function (assignment) { return assignment[0] === sourceKey; })) return;
+    var existingSection = sectionIndex < 0 ? '' : classKey_(row[sectionIndex]);
+    if (classKey_(row[classIndex]) === classKey_(className) && existingSection === normalizedSection &&
+        String(row[rollIndex] || '').trim().toUpperCase() === normalizedRoll) {
+      throw new Error('That roll number already exists in this school roster, class, and section. Enter a different roll number.');
     }
   });
-  return String(highest + 1);
 }
 
 function newStudentId_(schoolKey) {
@@ -1771,10 +1815,11 @@ function submitWebsiteRequest_(payload) {
   }
 }
 
-function findVerifiedStudentByRoll_(rollNumber, schoolKey, className, studentId) {
+function findVerifiedStudentByRoll_(rollNumber, schoolKey, className, studentId, section) {
   var roll = String(rollNumber || '').trim().toUpperCase();
   var requestedSchool = String(schoolKey || '').trim().toLowerCase();
   var requestedClass = classKey_(className);
+  var requestedSection = classKey_(section);
   if (!roll) throw new Error('Enter your roll number.');
   if (requestedSchool && !SCHOOL_FEE_SOURCES[requestedSchool]) throw new Error('Choose a valid school.');
   var sheet = getVerifiedStudentSheet_();
@@ -1784,7 +1829,9 @@ function findVerifiedStudentByRoll_(rollNumber, schoolKey, className, studentId)
   var matches = rows.filter(function (row) {
     return String(row[1] || '').trim().toUpperCase() === roll &&
       (!requestedSchool || row[2] === requestedSchool) &&
-      (!requestedClass || classKey_(row[11]) === requestedClass);
+      (!requestedClass || classKey_(row[11]) === requestedClass) &&
+      (!requestedSection || classKey_(row[19]) === requestedSection) &&
+      (!studentId || String(row[0]).trim() === String(studentId).trim());
   }).map(function (row) {
     return {
       studentId: row[0],
@@ -1793,6 +1840,7 @@ function findVerifiedStudentByRoll_(rollNumber, schoolKey, className, studentId)
       schoolName: row[3],
       fullName: row[4],
       className: row[11],
+      section: row[19] || '',
       admissionDate: row[15]
     };
   });
@@ -1804,6 +1852,13 @@ function findVerifiedStudentByRoll_(rollNumber, schoolKey, className, studentId)
       return { ambiguousSchools: schoolKeys.map(function (key) { return { schoolKey: key, schoolName: schools[key] }; }) };
     }
     if (!requestedClass) return { ambiguousClasses: true };
+    if (!requestedSection) {
+      var sections = {};
+      matches.forEach(function (student) { if (student.section) sections[classKey_(student.section)] = student.section; });
+      if (Object.keys(sections).length > 1) {
+        return { ambiguousSections: Object.keys(sections).map(function (key) { return sections[key]; }).sort() };
+      }
+    }
     throw new Error('Multiple verified students have the same school, class, and roll number. Contact your school.');
   }
   if (matches.length && studentId && String(studentId).trim() !== String(matches[0].studentId).trim()) {
@@ -2077,7 +2132,8 @@ function feeDashboardForStudent_(student) {
       schoolKey: student.schoolKey,
       schoolName: student.schoolName,
       fullName: student.fullName,
-      className: student.className
+      className: student.className,
+      section: student.section
     },
     monthlyDues: monthlyDues,
     yearlyDues: yearlyDues,
@@ -2087,9 +2143,10 @@ function feeDashboardForStudent_(student) {
 }
 
 function studentFeeDashboard_(payload) {
-  var match = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className);
+  var match = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className, '', payload.section);
   if (match.ambiguousSchools) return { ok: true, ambiguousSchools: match.ambiguousSchools };
   if (match.ambiguousClasses) return { ok: true, ambiguousClasses: true };
+  if (match.ambiguousSections) return { ok: true, ambiguousSections: match.ambiguousSections };
   if (!match.student) return { ok: true, found: false, message: 'Student not found or not yet verified.' };
   var result = feeDashboardForStudent_(match.student);
   result.found = true;
@@ -2097,7 +2154,7 @@ function studentFeeDashboard_(payload) {
 }
 
 function createStudentFeePaymentIntent_(payload) {
-  var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className, payload.studentId);
+  var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className, payload.studentId, payload.section);
   if (studentResult.ambiguousSchools || studentResult.ambiguousClasses) throw new Error('Select your school and class to distinguish students with the same roll number.');
   var student = studentResult.student;
   if (!student) throw new Error('Student not found or not yet verified.');
@@ -2149,7 +2206,7 @@ function submitStudentFeePayment_(payload) {
       var existing = sheet.getRange(existingRow, 1, 1, FEE_PAYMENT_HEADERS.length).getDisplayValues()[0];
       return { ok: true, duplicate: true, paymentId: existing[0], paymentStatus: existing[14] };
     }
-    var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className, payload.studentId);
+    var studentResult = findVerifiedStudentByRoll_(payload.rollNumber, payload.school, payload.className, payload.studentId, payload.section);
     if (studentResult.ambiguousSchools || studentResult.ambiguousClasses) throw new Error('Select your school and class to distinguish students with the same roll number.');
     var student = studentResult.student;
     if (!student) throw new Error('Student not found or not yet verified.');
@@ -2222,14 +2279,14 @@ function appendPaymentAudit_(paymentId, adminUser, action, field, previousValue,
 }
 
 function verifiedStudentNames_() {
-  var names = {};
+  var students = {};
   var sheet = getVerifiedStudentSheet_();
   if (sheet.getLastRow() > 1) {
     sheet.getRange(2, 1, sheet.getLastRow() - 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues().forEach(function (row) {
-      names[row[0]] = row[4];
+      students[row[0]] = { name: row[4], section: row[19] || '' };
     });
   }
-  return names;
+  return students;
 }
 
 function listFeePayments_(payload) {
@@ -2245,21 +2302,26 @@ function listFeePayments_(payload) {
   var statusFilter = String(payload.paymentStatus || '').trim().toLowerCase();
   var matchFilter = String(payload.matchingStatus || '').trim().toLowerCase();
   var classFilter = String(payload.className || '').trim().toLowerCase();
+  var sectionFilter = String(payload.section || '').trim().toLowerCase();
   var payments = rows.filter(function (row) {
     if (!row[0]) return false;
     if (admin.role !== 'superadmin' && row[5] !== admin.school) return false;
     if (admin.role === 'superadmin' && schoolFilter && row[5] !== schoolFilter) return false;
     var matchStatus = matchTransaction(row[11], row[13], row[10], row[0], row[5]);
-    var name = names[row[3]] || '';
-    var searchable = [row[0], row[3], row[4], name, row[13], row[8]].join(' ').toLowerCase();
+    var student = names[row[3]] || {};
+    var name = student.name || '';
+    var searchable = [row[0], row[3], row[4], name, student.section, row[13], row[8]].join(' ').toLowerCase();
     return (!statusFilter || String(row[14]).toLowerCase() === statusFilter) &&
       (!matchFilter || matchStatus.toLowerCase() === matchFilter) &&
       (!classFilter || String(row[7]).toLowerCase().indexOf(classFilter) >= 0) &&
+      (!sectionFilter || String(student.section || '').toLowerCase().indexOf(sectionFilter) >= 0) &&
       (!search || searchable.indexOf(search) >= 0);
   }).map(function (row) {
     var record = {};
     FEE_PAYMENT_HEADERS.forEach(function (header, index) { record[header] = row[index] || ''; });
-    record['Student Name'] = names[row[3]] || '';
+    var student = names[row[3]] || {};
+    record['Student Name'] = student.name || '';
+    record.Section = student.section || '';
     record['Transaction Matching Status'] = matchTransaction(row[11], row[13], row[10], row[0], row[5]);
     return record;
   }).reverse();
@@ -3541,6 +3603,7 @@ function listAdmissionApplications_(payload) {
     records = records.filter(function (record) { return record['School Name'] === SCHOOL_FEE_SOURCES[schoolFilter].name; });
   }
   var classFilter = String(payload.className || '').trim().toLowerCase();
+  var sectionFilter = String(payload.section || '').trim().toLowerCase();
   var paymentFilter = String(payload.paymentStatus || '').trim().toLowerCase();
   var applicationFilter = String(payload.applicationStatus || '').trim().toLowerCase();
   var dateFrom = String(payload.dateFrom || '').trim();
@@ -3550,9 +3613,10 @@ function listAdmissionApplications_(payload) {
     var date = String(record['Application Date'] || '').slice(0, 10);
     var searchable = [
       record['Application ID'], record['Student Full Name'], record['Phone Number'],
-      record['UTR Reference Number']
+      record['UTR Reference Number'], record.Section
     ].join(' ').toLowerCase();
     return (!classFilter || String(record['Admission Class']).toLowerCase() === classFilter) &&
+      (!sectionFilter || String(record.Section || '').toLowerCase().indexOf(sectionFilter) >= 0) &&
       (!paymentFilter || String(record['Payment Status']).toLowerCase() === paymentFilter) &&
       (!applicationFilter || String(record['Application Status']).toLowerCase() === applicationFilter) &&
       (!dateFrom || date >= dateFrom) && (!dateTo || date <= dateTo) &&
@@ -3560,6 +3624,190 @@ function listAdmissionApplications_(payload) {
   });
   records.reverse();
   return { ok: true, applications: records.slice(0, 1000), truncated: records.length > 1000 };
+}
+
+function getStudentAssignmentsSheet_() {
+  return getOrCreateConfiguredSheet_('STUDENT ASSIGNMENTS', STUDENT_ASSIGNMENT_HEADERS);
+}
+
+function studentAssignmentKey_(schoolKey, student) {
+  if (student.studentId) return schoolKey + '|ID|' + String(student.studentId).trim().toUpperCase();
+  return [schoolKey, student.className, student.name, student.fatherName, student.dateOfBirth, student.rollNumber]
+    .map(function (value) { return normalizeStoredKey(value); }).join('|');
+}
+
+function listStudentsForAdmin_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var requestedSchool = String(payload.school || '').trim().toLowerCase();
+  if (admin.role !== 'superadmin') {
+    if (!SCHOOL_FEE_SOURCES[admin.school]) throw new Error('Admin school access is not configured for student management.');
+    requestedSchool = admin.school;
+  } else if (requestedSchool && !SCHOOL_FEE_SOURCES[requestedSchool]) {
+    throw new Error('Choose a valid school.');
+  }
+
+  var assignmentRows = getStudentAssignmentsSheet_().getDataRange().getDisplayValues().slice(1);
+  var assignments = {};
+  assignmentRows.forEach(function (row) { if (row[0]) assignments[row[0]] = row; });
+  var studentsByKey = {};
+  var schoolKeys = requestedSchool ? [requestedSchool] : Object.keys(SCHOOL_FEE_SOURCES);
+  var warnings = [];
+
+  function addStudent(student) {
+    if (!student.schoolKey || !SCHOOL_FEE_SOURCES[student.schoolKey] || !student.name || !student.className) return;
+    student.schoolName = student.schoolName || SCHOOL_FEE_SOURCES[student.schoolKey].name;
+    student.studentKey = studentAssignmentKey_(student.schoolKey, student);
+    var assignment = assignments[student.studentKey];
+    if (assignment) {
+      student.rollNumber = assignment[5] || student.rollNumber;
+      student.section = assignment[6] || student.section;
+    }
+    if (!studentsByKey[student.studentKey]) studentsByKey[student.studentKey] = student;
+    else {
+      var previous = studentsByKey[student.studentKey];
+      Object.keys(student).forEach(function (key) {
+        if (student[key] !== '' && student[key] != null) previous[key] = student[key];
+      });
+      if (assignment) {
+        previous.rollNumber = assignment[5] || previous.rollNumber;
+        previous.section = assignment[6] || previous.section;
+      }
+    }
+  }
+
+  schoolKeys.forEach(function (schoolKey) {
+    try {
+      var response = UrlFetchApp.fetch(STUDENT_ROSTER_SOURCES[schoolKey], { muteHttpExceptions: true });
+      if (response.getResponseCode() !== 200) throw new Error('Roster request failed.');
+      var rows = Utilities.parseCsv(response.getContentText());
+      if (!rows.length) throw new Error('Roster has no header row.');
+      var headers = rows[0].map(normalizeHeader);
+      var indexes = {
+        studentId: findColumn(headers, ['STUDENTID']),
+        name: findColumn(headers, ['NAME', 'STUDENTNAME', 'FULLNAME']),
+        fatherName: findColumn(headers, ['FATHERNAME', 'FATHER', 'FATHERSNAME']),
+        className: findColumn(headers, ['CLASS', 'CLASSNAME']),
+        rollNumber: findColumn(headers, ['ROLLNUMBER', 'ROLLNO', 'ROLL']),
+        section: findColumn(headers, ['SECTION', 'CLASSSECTION']),
+        dateOfBirth: findColumn(headers, ['DATEOFBIRTH', 'DOB']),
+        phone: findColumn(headers, ['PHONENUMBER', 'PHONE', 'MOBILE'])
+      };
+      if (indexes.name < 0 || indexes.className < 0 || indexes.rollNumber < 0) throw new Error('Roster is missing Name, Class, or Roll Number columns.');
+      rows.slice(1).forEach(function (row) {
+        function cell(key) { return indexes[key] < 0 ? '' : String(row[indexes[key]] || '').trim(); }
+        addStudent({
+          schoolKey: schoolKey, schoolName: SCHOOL_FEE_SOURCES[schoolKey].name,
+          studentId: cell('studentId'), name: cell('name'), fatherName: cell('fatherName'),
+          className: cell('className'), rollNumber: cell('rollNumber'), section: cell('section'),
+          dateOfBirth: cell('dateOfBirth'), phone: cell('phone'), source: 'roster'
+        });
+      });
+    } catch (error) {
+      warnings.push(SCHOOL_FEE_SOURCES[schoolKey].name + ': ' + (error.message || 'roster unavailable'));
+    }
+  });
+
+  var verifiedSheet = getVerifiedStudentSheet_();
+  if (verifiedSheet.getLastRow() > 1) {
+    verifiedSheet.getRange(2, 1, verifiedSheet.getLastRow() - 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues().forEach(function (row) {
+      if (requestedSchool && row[2] !== requestedSchool) return;
+      addStudent({
+        schoolKey: row[2], schoolName: row[3], studentId: row[0], rollNumber: row[1],
+        name: row[4], fatherName: row[5], dateOfBirth: row[7], className: row[11],
+        section: row[19] || '', phone: row[12], source: 'verified'
+      });
+    });
+  }
+  return { ok: true, students: Object.keys(studentsByKey).map(function (key) { return studentsByKey[key]; }), warnings: warnings };
+}
+
+function updateStudentAssignment_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var schoolKey = requiredText_(payload.school, 'School', 40).toLowerCase();
+  if (!SCHOOL_FEE_SOURCES[schoolKey]) throw new Error('Choose a valid school.');
+  if (admin.role !== 'superadmin' && admin.school !== schoolKey) throw new Error('You can only update students at your authorised school.');
+  var studentKey = requiredText_(payload.studentKey, 'Student record', 500);
+  var section = requiredText_(payload.section, 'Section', 40);
+  var rollNumber = requiredText_(payload.rollNumber, 'Roll number', 32);
+  if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(section)) throw new Error('Enter a valid section, such as A, B, or C.');
+  if (!/^[A-Za-z0-9][A-Za-z0-9/-]{0,31}$/.test(rollNumber)) throw new Error('Enter a valid roll number.');
+
+  var directory = listStudentsForAdmin_({ token: payload.token, school: schoolKey });
+  var student = directory.students.find(function (item) { return item.studentKey === studentKey; });
+  if (!student) throw new Error('Student record not found in the current school register. Reload and try again.');
+  var duplicate = directory.students.some(function (item) {
+    var sameStudent = item.studentKey === studentKey ||
+      (item.studentId && student.studentId && item.studentId === student.studentId) ||
+      (item.schoolKey === student.schoolKey && classKey_(item.className) === classKey_(student.className) &&
+        String(item.rollNumber || '').trim().toUpperCase() === String(student.rollNumber || '').trim().toUpperCase() &&
+        normalizeStoredKey(item.name) === normalizeStoredKey(student.name) &&
+        normalizeStoredKey(item.fatherName) === normalizeStoredKey(student.fatherName));
+    return !sameStudent && item.schoolKey === schoolKey &&
+      classKey_(item.className) === classKey_(student.className) &&
+      classKey_(item.section) === classKey_(section) &&
+      String(item.rollNumber || '').trim().toUpperCase() === rollNumber.toUpperCase();
+  });
+  if (duplicate) throw new Error('That roll number is already assigned in this school, class, and section.');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = getStudentAssignmentsSheet_();
+    var concurrentConflict = sheet.getLastRow() > 1 && sheet.getRange(2, 1, sheet.getLastRow() - 1, STUDENT_ASSIGNMENT_HEADERS.length)
+      .getDisplayValues().some(function (row) {
+        var sameStudent = row[0] === studentKey || (student.studentId && row[2] === student.studentId) ||
+          (row[1] === schoolKey && classKey_(row[4]) === classKey_(student.className) &&
+            normalizeStoredKey(row[3]) === normalizeStoredKey(student.name));
+        return !sameStudent && row[1] === schoolKey && classKey_(row[4]) === classKey_(student.className) &&
+          classKey_(row[6]) === classKey_(section) &&
+          String(row[5] || '').trim().toUpperCase() === rollNumber.toUpperCase();
+      });
+    if (concurrentConflict) throw new Error('That roll number was just assigned to another student in this class and section. Reload and choose a different number.');
+    var rowNumber = findCellRow_(sheet, 1, studentKey);
+    var assignment = [studentKey, schoolKey, student.studentId || '', safeSheetText_(student.name),
+      safeSheetText_(student.className), safeSheetText_(rollNumber), safeSheetText_(section), getTimestamp(), safeSheetText_(admin.username)];
+    if (rowNumber) sheet.getRange(rowNumber, 1, 1, STUDENT_ASSIGNMENT_HEADERS.length).setValues([assignment]);
+    else sheet.appendRow(assignment);
+
+    if (student.studentId) {
+      var verifiedSheet = getVerifiedStudentSheet_();
+      var verifiedRow = findCellRow_(verifiedSheet, 1, student.studentId);
+      if (verifiedRow) {
+        var verifiedStudent = verifiedSheet.getRange(verifiedRow, 1, 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues()[0];
+        if (verifiedStudent[2] !== schoolKey) throw new Error('Student school mismatch. Refresh the register and try again.');
+        var previousRoll = verifiedStudent[1] || '';
+        var previousSection = verifiedStudent[19] || '';
+        verifiedSheet.getRange(verifiedRow, 2).setValue(safeSheetText_(rollNumber));
+        verifiedSheet.getRange(verifiedRow, 20).setValue(safeSheetText_(section));
+        var applicationId = verifiedStudent[16];
+        if (applicationId) {
+          var applicationSheet = getAdmissionSheet_();
+          var applicationRow = findCellRow_(applicationSheet, 1, applicationId);
+          if (applicationRow) {
+            applicationSheet.getRange(applicationRow, 26).setValue(safeSheetText_(rollNumber));
+            applicationSheet.getRange(applicationRow, 27).setValue(safeSheetText_(section));
+          }
+          appendAdmissionAudit_(applicationId, admin.username, 'UPDATE_STUDENT_ASSIGNMENT', 'Roll Number', previousRoll, rollNumber);
+          appendAdmissionAudit_(applicationId, admin.username, 'UPDATE_STUDENT_ASSIGNMENT', 'Section', previousSection, section);
+        }
+        var feePayments = getFeePaymentSheet_();
+        if (feePayments.getLastRow() > 1) {
+          feePayments.getRange(2, 1, feePayments.getLastRow() - 1, FEE_PAYMENT_HEADERS.length).getDisplayValues().forEach(function (row, index) {
+            if (row[3] === student.studentId) feePayments.getRange(index + 2, 5).setValue(safeSheetText_(rollNumber));
+          });
+        }
+        var verifiedPayments = getVerifiedPaymentSheet_();
+        if (verifiedPayments.getLastRow() > 1) {
+          verifiedPayments.getRange(2, 1, verifiedPayments.getLastRow() - 1, VERIFIED_PAYMENT_HEADERS.length).getDisplayValues().forEach(function (row, index) {
+            if (row[2] === student.studentId) verifiedPayments.getRange(index + 2, 4).setValue(safeSheetText_(rollNumber));
+          });
+        }
+      }
+    }
+    return { ok: true, studentKey: studentKey, rollNumber: rollNumber, section: section };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function admissionApplicationHistory_(payload) {
@@ -3583,7 +3831,7 @@ function admissionApplicationHistory_(payload) {
   };
 }
 
-function createVerifiedStudentRecord_(applicationRow, admin) {
+function createVerifiedStudentRecord_(applicationRow, admin, assignment) {
   var sheet = getVerifiedStudentSheet_();
   var existingRow = findCellRow_(sheet, 17, applicationRow[0]);
   if (existingRow) {
@@ -3596,16 +3844,17 @@ function createVerifiedStudentRecord_(applicationRow, admin) {
   });
   if (!schoolKey) throw new Error('The application school could not be resolved.');
   var studentId = newStudentId_(schoolKey);
-  var rollNumber = nextClassRollNumber_(schoolKey, applicationRow[10]);
+  var rollNumber = assignment.rollNumber;
+  var section = assignment.section;
   var approvedAt = getTimestamp();
   sheet.appendRow([
     studentId, rollNumber, schoolKey, applicationRow[2], applicationRow[3],
     applicationRow[4], applicationRow[5], applicationRow[6], applicationRow[7],
     applicationRow[8], applicationRow[9], applicationRow[10], applicationRow[11],
     applicationRow[12], applicationRow[13], applicationRow[1], applicationRow[0],
-    approvedAt, admin.username
+    approvedAt, admin.username, section
   ]);
-  return { studentId: studentId, rollNumber: rollNumber };
+  return { studentId: studentId, rollNumber: rollNumber, section: section };
 }
 
 function updateAdmissionApplication_(payload) {
@@ -3675,10 +3924,15 @@ function updateAdmissionApplication_(payload) {
       if (row[15] !== 'Cash' && matchStatus !== 'MATCHED') {
         throw new Error('The UTR and exact admission fee must match one unused credit transaction before approval.');
       }
+      var section = requiredText_(payload.section, 'Section', 40);
+      var rollNumber = requiredText_(payload.rollNumber, 'Roll number', 32);
+      if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/.test(section)) throw new Error('Enter a valid section name, such as A, B, or C.');
+      if (!/^[A-Za-z0-9][A-Za-z0-9/-]{0,31}$/.test(rollNumber)) throw new Error('Enter a valid roll number.');
+      ensureManualRollNumberAvailable_(schoolKey, row[10], section, rollNumber, applicationId);
       getVerifiedStudentSheet_();
       getVerifiedPaymentSheet_();
       getAdmissionAuditSheet_();
-      var student = createVerifiedStudentRecord_(row, admin);
+      var student = createVerifiedStudentRecord_(row, admin, { rollNumber: rollNumber, section: section });
       recordAdmissionPayment_(row, student.studentId, student.rollNumber, admin);
       oldValue = row[18];
       newValue = 'APPROVED';
@@ -3687,10 +3941,11 @@ function updateAdmissionApplication_(payload) {
       row[23] = matchStatus;
       row[24] = student.studentId;
       row[25] = student.rollNumber;
-      sheet.getRange(rowNumber, 18, 1, 9).setValues([row.slice(17, 26)]);
+      row[26] = student.section;
+      sheet.getRange(rowNumber, 18, 1, 10).setValues([row.slice(17, 27)]);
       appendAdmissionAudit_(applicationId, admin.username, action, field, oldValue, newValue);
-      appendAdmissionAudit_(applicationId, admin.username, 'STUDENT_CREATED', 'Student ID / Roll Number', '', student.studentId + ' / ' + student.rollNumber);
-      return { ok: true, applicationId: applicationId, studentId: student.studentId, rollNumber: student.rollNumber };
+      appendAdmissionAudit_(applicationId, admin.username, 'STUDENT_CREATED', 'Student ID / Roll Number / Section', '', student.studentId + ' / ' + student.rollNumber + ' / ' + student.section);
+      return { ok: true, applicationId: applicationId, studentId: student.studentId, rollNumber: student.rollNumber, section: student.section };
     } else if (action === 'reject-admission') {
       if (row[18] === 'APPROVED') throw new Error('An approved student cannot be rejected from this action.');
       field = 'Application Status';

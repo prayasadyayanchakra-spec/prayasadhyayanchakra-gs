@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#102747">
   <title>Student Fee Portal | PRAYAS</title>
   <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
-  <link rel="stylesheet" href="student-fees.css">
+  <link rel="stylesheet" href="student-fees.css?v=centered-payment-logos-2">
 </head>
 <body class="student-fees-page">
   <header class="fees-header">
@@ -24,14 +24,16 @@
       <label for="student-school">School</label>
       <select id="student-school" name="school">
         <option value="">Select your school</option>
-        <option value="bokakhat">Bokakhat</option>
-        <option value="brahmaputra">Brahmaputra</option>
-        <option value="mohuramukh">Mohuramukh</option>
+        <option value="bokakhat">Bokakhat Jatiya Bidyalay</option>
+        <option value="brahmaputra">Brahmaputra Jatiya Bidyalay</option>
+        <option value="mohuramukh">Mohuramukh Jatiya Bidyalay</option>
       </select>
       <label for="student-class">Class</label>
       <select id="student-class" name="class" aria-describedby="student-class-status" disabled>
         <option value="">Any class</option>
       </select>
+      <label for="student-section">Section</label>
+      <input id="student-section" name="section" type="text" autocomplete="off" maxlength="40" placeholder="A, B, C (if needed)">
       <label for="student-roll">Roll number</label>
       <input id="student-roll" name="rollNumber" type="text" autocomplete="off" maxlength="32" required>
       <button type="submit" id="student-lookup-button">View fees</button>
@@ -90,11 +92,9 @@
         <label><input type="radio" name="paymentMethod" value="Paytm"><span class="method-icon paytm">P</span><span>Paytm</span></label>
         <label><input type="radio" name="paymentMethod" value="Cash"><span class="method-icon cash">₹</span><span>Cash at school</span></label>
       </fieldset>
-      <section id="school-qr-payment" class="school-qr-payment" aria-label="School UPI QR payment">
-        <p id="school-qr-instructions">Select the UPI app you will use, scan the QR and pay the exact amount above. Then select I paid using QR.</p>
+      <section id="school-qr-payment" class="school-qr-payment" aria-label="School UPI QR payment" hidden>
         <img id="school-qr-image" alt="">
         <p id="school-qr-error" class="fees-status is-error" role="status" hidden></p>
-        <button id="school-qr-paid" type="button" disabled>I paid using QR</button>
       </section>
       <p id="upi-payment-note" class="payment-note" hidden>After paying, return to this page and enter the UTR. Returning from a payment app does not confirm payment.</p>
       <button id="refresh-fee-intent" class="secondary-button" type="button" hidden>Refresh payment request (do not pay again)</button>
@@ -106,9 +106,16 @@
     </form>
   </dialog>
 
-  <script src="../../assets/js/native-forms-api.js?v=deployment-v10-endpoint-2"></script>
+  <nav class="mobile-bottom-nav fees-bottom-nav" aria-label="Mobile navigation">
+    <a data-nav-key="home" href="school.html#home"><span>⌂</span><small>Home</small></a>
+    <a data-nav-key="schools" href="school.html#schools"><span>▦</span><small>Schools</small></a>
+    <a class="is-active" data-nav-key="fees" href="student-fees.html"><span>₹</span><small>Fees</small></a>
+    <a data-nav-key="rankers" href="school.html#rankers"><span>★</span><small>Rankers</small></a>
+  </nav>
+
+  <script src="../../assets/js/native-forms-api.js?v=student-sections-v12"></script>
   <script src="fee-structure.js"></script>
   <script src="school-payment-qr.js"></script>
-  <script src="student-fees.js"></script>
+  <script src="student-fees.js?v=centered-payment-paynow-1"></script>
 </body>
 </html>

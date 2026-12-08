@@ -5101,6 +5101,22 @@ th {
   }
 }
 
+/* Keep the school brand on one line and make the mobile menu compact. */
+@media (max-width: 560px) {
+  body.school-page .nav-logo-section { display: flex; align-items: center; min-width: 0; }
+  body.school-page .nav-logo-section .logo {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    font-size: .72rem !important;
+    line-height: 1 !important;
+    letter-spacing: -.45px !important;
+  }
+  body.school-page .nav-menu.active { gap: 3px; }
+  body.school-page .nav-menu a { min-height: 32px !important; padding: 5px 8px !important; font-size: .74rem !important; }
+  body.school-page .nav-menu .main-nav-icon { width: 14px; height: 14px; margin-right: 3px; }
+}
+
 @media (max-width: 380px) {
   body.school-page .logo {
     font-size: 0.82rem;

@@ -78,30 +78,6 @@
 
     <main inert>
         <section id="home">
-        <div class="mobile-home-redesign" aria-label="School portal shortcuts">
-            <nav class="mobile-service-switcher" aria-label="Primary services">
-                <a class="mobile-service-tile is-active" href="#home"><span class="mobile-service-icon">⌂</span><strong>Home</strong></a>
-                <a class="mobile-service-tile" href="#schools"><span class="mobile-service-icon">▦</span><strong>Schools</strong></a>
-                <a class="mobile-service-tile" href="student-fees.html"><span class="mobile-service-icon">₹</span><strong>Fees</strong></a>
-                <a class="mobile-service-tile" href="#rankers"><span class="mobile-service-icon">★</span><strong>Rankers</strong></a>
-            </nav>
-            <div class="mobile-context-row">
-                <span class="mobile-context-chip">PRAYAS schools · 2026–27</span>
-                <span class="mobile-context-badge"><strong>3</strong><small>schools</small></span>
-            </div>
-            <label class="mobile-search-field">
-                <span aria-hidden="true">⌕</span>
-                <input type="search" placeholder="Search school, fee or ranker" aria-label="Search school, fee or ranker">
-            </label>
-            <nav class="mobile-category-rail" aria-label="School portal categories">
-                <a class="is-active" href="#home"><span>▣</span><small>Updates</small></a>
-                <a href="#admission-title"><span>✦</span><small>Admissions</small></a>
-                <a href="#gallery"><span>▧</span><small>Gallery</small></a>
-                <a href="student-fees.html"><span>₹</span><small>Payments</small></a>
-                <a href="#rankers"><span>★</span><small>Results</small></a>
-                <a href="#about-us"><span>◎</span><small>About</small></a>
-            </nav>
-        </div>
         <section class="admission-hero" aria-labelledby="admission-title">
             <div class="admission-hero-copy">
                 <p class="admission-eyebrow">Admissions open</p>
@@ -373,10 +349,10 @@
     </main>
 
     <nav class="mobile-bottom-nav" aria-label="Mobile navigation" inert>
-        <a class="is-active" href="#home"><span>⌂</span><small>Home</small></a>
-        <a href="#schools"><span>▦</span><small>Schools</small></a>
-        <a href="student-fees.html"><span>₹</span><small>Fees</small></a>
-        <a href="#rankers"><span>★</span><small>Rankers</small></a>
+        <a class="is-active" data-nav-key="home" href="#home"><span>⌂</span><small>Home</small></a>
+        <a data-nav-key="schools" href="#schools"><span>▦</span><small>Schools</small></a>
+        <a data-nav-key="fees" href="student-fees.html"><span>₹</span><small>Fees</small></a>
+        <a data-nav-key="rankers" href="#rankers"><span>★</span><small>Rankers</small></a>
     </nav>
 
     <!-- Advanced Footer -->

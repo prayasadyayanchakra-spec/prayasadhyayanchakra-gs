@@ -256,6 +256,10 @@
         <label for="inputClass">Class</label>
         <input type="text" id="inputClass" placeholder="Enter class">
     </div>
+    <div class="form-row">
+        <label for="inputSection">Section</label>
+        <input type="text" id="inputSection" placeholder="Enter assigned section">
+    </div>
 
     <button class="btn" type="button" onclick="generateCard()">Generate Admit Card</button>
     <button class="btn" type="button" onclick="downloadCard()">Print / Save PDF</button>
@@ -292,6 +296,11 @@
     </div>
 
     <div class="info-row">
+        <div class="label">Section</div>
+        <div class="value" id="section_name">&mdash;</div>
+    </div>
+
+    <div class="info-row">
         <div class="label">Date</div>
         <div class="value" id="exam_date">&mdash;</div>
     </div>
@@ -321,11 +330,13 @@
         const name = document.getElementById("inputName").value.trim();
         const roll = document.getElementById("inputRoll").value.trim();
         const className = document.getElementById("inputClass").value.trim();
+        const section = document.getElementById("inputSection").value.trim();
         const today = new Date().toLocaleDateString("en-GB");
 
         document.getElementById("student_name").textContent = name || "\u2014";
         document.getElementById("roll_number").textContent = roll || "\u2014";
         document.getElementById("class_name").textContent = className || "\u2014";
+        document.getElementById("section_name").textContent = section || "\u2014";
         document.getElementById("exam_date").textContent = today;
     }
 

@@ -15,6 +15,17 @@
   let visibleUpcomingMonths = 4;
   let qrAvailable = false;
 
+  function decoratePaymentMethodLogos() {
+    const logos = { "Google Pay": "gpaylogo.webp", PhonePe: "phonepelogo.png", Paytm: "paytmlogo.jpg" };
+    paymentForm.querySelectorAll(".payment-methods label").forEach((label) => {
+      const radio = label.querySelector('input[name="paymentMethod"]');
+      const icon = label.querySelector(".method-icon");
+      if (!radio || !icon) return;
+      label.setAttribute("aria-label", radio.value);
+      if (logos[radio.value]) icon.innerHTML = `<img src="../../assets/images/SCHOOLS/${logos[radio.value]}" alt="">`;
+    });
+  }
+
   function setStatus(message, state) {
     status.textContent = message;
     status.className = "fees-status" + (state ? " is-" + state : "");
@@ -252,6 +263,9 @@
     button.hidden = hasReference;
     button.disabled = !isUpi || (!qrAvailable && !claimed) || busy;
     button.textContent = activePayment && activePayment.qrPaymentClaimed ? "Continue QR payment" : "I paid using QR";
+    document.getElementById("school-qr-instructions").hidden = true;
+    button.hidden = true;
+    button.disabled = true;
   }
 
   function configureSchoolQr(student) {
@@ -350,6 +364,7 @@
     const button = document.getElementById("fee-payment-submit");
     const isUpi = ["Google Pay", "PhonePe", "Paytm", "UPI"].includes(method);
     note.hidden = !isUpi || !activePayment.paymentReference;
+    note.hidden = true;
     utrField.hidden = method === "Cash";
     document.getElementById("fee-payment-utr").disabled = method === "Cash";
     document.getElementById("fee-payment-utr").required = isUpi && Boolean(activePayment.paymentReference);
@@ -358,6 +373,7 @@
     document.getElementById("refresh-fee-intent").hidden = !activePayment.paymentReference || method === "Cash";
     document.getElementById("refresh-fee-intent").disabled = busy;
     button.hidden = method === "UPI";
+    button.hidden = isUpi && !activePayment.paymentReference;
     button.disabled = !method || busy || ((activePayment.qrPaymentClaimed || activePayment.alreadyPaid) && !activePayment.paymentReference);
     button.textContent = !method
       ? "Choose a payment method"
@@ -365,7 +381,7 @@
         ? "Submit cash payment request"
         : activePayment.paymentReference
           ? "Submit UTR for verification"
-          : "Open " + method;
+          : "Redirecting to " + method + "…";
     updateQrControls();
     try {
       saveDraft();
@@ -403,6 +419,21 @@
     saveDraft();
     updateQrControls();
     if (openApp) window.location.href = buildPaymentUrl(result);
+  }
+
+  async function redirectToUpiApp(method) {
+    if (!activePayment || busy || activePayment.paymentReference || !["Google Pay", "PhonePe", "Paytm"].includes(method)) return;
+    busy = true;
+    paymentForm.querySelector(".payment-methods").disabled = true;
+    updateMethod(method);
+    try {
+      await createPaymentIntent(true);
+    } catch (error) {
+      setDialogStatus(error.message || "Unable to redirect to the selected UPI app.", "error");
+      busy = false;
+      paymentForm.querySelector(".payment-methods").disabled = false;
+      updateMethod(method);
+    }
   }
 
   async function continueQrPayment() {
@@ -649,7 +680,10 @@
     updateQrControls();
   });
   paymentForm.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => {
-    radio.addEventListener("change", () => updateMethod(radio.value));
+    radio.addEventListener("change", () => {
+      updateMethod(radio.value);
+      if (radio.checked && ["Google Pay", "PhonePe", "Paytm"].includes(radio.value)) redirectToUpiApp(radio.value);
+    });
   });
   document.getElementById("fee-payment-utr").addEventListener("input", (event) => {
     if (!activePayment) return;
@@ -666,6 +700,7 @@
     if (event.target === paymentDialog) paymentDialog.close();
   });
 
+  decoratePaymentMethodLogos();
   const savedDraft = readDraft();
   if (savedDraft) {
     document.getElementById("student-roll").value = savedDraft.rollNumber || "";

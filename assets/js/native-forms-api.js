@@ -1,5 +1,5 @@
 (function () {
-  const ENDPOINT = "https://script.google.com/macros/s/AKfycbz2eCdyRGE8mwZCb--H442EbU8xkNrtWIPBJ7OPcOAFtExwK7HA0NlS5TknvhkgZDzUiw/exec";
+  const ENDPOINT = "https://script.google.com/macros/s/AKfycbw5l_4Z5ShX2luZ30ox7VVGMS1Y9AEYZtaXARFMrOhF8dlKsf2aMR69S9KTb1y0lNWV7A/exec";
   const REQUIRED_VERSION = "statement-admissions-v10";
   const ADMIN_SESSION_KEY = "prayasSecureAdminToken";
   let versionCheck = null;

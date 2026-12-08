@@ -21,6 +21,9 @@
   const feeStatus = document.getElementById('fee-payments-status');
   const feeCount = document.getElementById('fee-payments-count');
   const feeHistory = document.getElementById('fee-payment-history');
+  const studentRegisterFilters = document.getElementById('student-register-filters');
+  const studentRegisterResults = document.getElementById('student-register-results');
+  const studentRegisterStatus = document.getElementById('student-register-status');
   document.querySelectorAll('#adminLoginLink, #adminSidebarLoginLink').forEach((link) => {
     link.addEventListener('click', () => section.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   });
@@ -38,6 +41,7 @@
   let user = null;
   let applications = [];
   let feePayments = [];
+  let students = [];
   let currentApplication = null;
 
   function setStatus(message, type) {
@@ -57,31 +61,148 @@
     return record['Payment Method'] === 'Cash' ? 'NOT APPLICABLE' : record['Transaction Matching Status'];
   }
 
+  function matchesColumnFilters(group, values) {
+    return Array.from(document.querySelectorAll(`[data-column-filter="${group}"]`)).every((input) => {
+      const filter = input.value.trim().toLowerCase();
+      return !filter || String(values[input.dataset.filterKey] || '').toLowerCase().includes(filter);
+    });
+  }
+
+  function renderStudentRegister(records) {
+    studentRegisterResults.replaceChildren();
+    if (!records.length) {
+      const row = studentRegisterResults.insertRow();
+      const cell = row.insertCell();
+      cell.colSpan = user && user.role === 'superadmin' ? 7 : 6;
+      cell.textContent = 'No student records found for this filter.';
+      return;
+    }
+    records.forEach((student) => {
+      const row = studentRegisterResults.insertRow();
+      [
+        ...(user && user.role === 'superadmin' ? [student.schoolName] : []),
+        student.studentId, student.name, student.className
+      ].forEach((value) => {
+        row.insertCell().textContent = value || '—';
+      });
+      const sectionCell = row.insertCell();
+      const sectionInput = document.createElement('input');
+      sectionInput.value = student.section || '';
+      sectionInput.required = true;
+      sectionInput.maxLength = 40;
+      sectionInput.setAttribute('aria-label', `Section for ${student.name || 'student'}`);
+      sectionInput.placeholder = 'A, B, C…';
+      sectionCell.appendChild(sectionInput);
+      const rollCell = row.insertCell();
+      const rollInput = document.createElement('input');
+      rollInput.value = student.rollNumber || '';
+      rollInput.required = true;
+      rollInput.maxLength = 32;
+      rollInput.setAttribute('aria-label', `Roll number for ${student.name || 'student'}`);
+      rollInput.placeholder = 'Enter roll number';
+      rollCell.appendChild(rollInput);
+      const actionCell = row.insertCell();
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'applied-primary';
+      save.textContent = 'Save';
+      save.addEventListener('click', async () => {
+        if (!sectionInput.value.trim() || !rollInput.value.trim()) {
+          if (!sectionInput.value.trim()) sectionInput.reportValidity();
+          else rollInput.reportValidity();
+          return;
+        }
+        save.disabled = true;
+        studentRegisterStatus.textContent = `Saving assignment for ${student.name}…`;
+        try {
+          await send('updateStudentAssignment', {
+            token, studentKey: student.studentKey, school: student.schoolKey,
+            section: sectionInput.value.trim(), rollNumber: rollInput.value.trim()
+          });
+          await loadStudentRegister();
+          studentRegisterStatus.textContent = `Saved section ${sectionInput.value.trim()} and roll ${rollInput.value.trim()} for ${student.name}.`;
+          studentRegisterStatus.className = 'applied-status is-success';
+        } catch (error) {
+          studentRegisterStatus.textContent = error.message;
+          studentRegisterStatus.className = 'applied-status is-error';
+          save.disabled = false;
+        }
+      });
+      actionCell.appendChild(save);
+    });
+  }
+
+  function filterStudentRegister() {
+    const filters = Object.fromEntries(new FormData(studentRegisterFilters).entries());
+    const query = String(filters.search || '').trim().toLowerCase();
+    const school = String(filters.school || '').trim().toLowerCase();
+    const columnFilters = Object.fromEntries(Array.from(document.querySelectorAll('.student-register-column-filter')).map((input) => [
+      input.dataset.filterColumn, input.value.trim().toLowerCase()
+    ]));
+    const matched = students.filter((student) => (!school || student.schoolKey === school) && (!query ||
+      [student.studentId, student.name, student.fatherName, student.className, student.section, student.rollNumber]
+        .join(' ').toLowerCase().includes(query)) && Object.entries(columnFilters).every(([key, value]) =>
+          !value || String(student[key] || '').toLowerCase().includes(value)));
+    renderStudentRegister(matched);
+  }
+
+  async function loadStudentRegister() {
+    if (!token || !studentRegisterResults) return;
+    const school = studentRegisterFilters.elements.school;
+    if (user.role !== 'superadmin') {
+      school.value = user.school;
+      school.disabled = true;
+    }
+    studentRegisterStatus.textContent = 'Loading student register…';
+    studentRegisterStatus.className = 'applied-status';
+    try {
+      const response = await send('listStudents', { token, school: user.role === 'superadmin' ? school.value : user.school });
+      students = response.students || [];
+      filterStudentRegister();
+      studentRegisterStatus.textContent = `Loaded ${students.length} students.${response.warnings && response.warnings.length ? ` Some published rosters could not be loaded: ${response.warnings.join(' · ')}` : ''}`;
+      studentRegisterStatus.className = response.warnings && response.warnings.length ? 'applied-status' : 'applied-status is-success';
+    } catch (error) {
+      studentRegisterStatus.textContent = error.message;
+      studentRegisterStatus.className = 'applied-status is-error';
+    }
+  }
+
   function renderApplications(records) {
     applications = records;
+    const visibleRecords = records.filter((application) => matchesColumnFilters('application', {
+      id: application['Application ID'], date: application['Application Date'], student: application['Student Full Name'],
+      className: application['Admission Class'], section: application.Section, fee: application['Admission Fee'],
+      payment: application['Payment Status'], match: matchingStatus(application), status: application['Application Status']
+    }));
     results.replaceChildren();
-    count.textContent = `${records.length}${records.length === 1000 ? '+' : ''} application${records.length === 1 ? '' : 's'}`;
-    if (!records.length) {
+    count.textContent = `${visibleRecords.length}${visibleRecords.length === 1000 ? '+' : ''} application${visibleRecords.length === 1 ? '' : 's'}`;
+    if (!visibleRecords.length) {
       const row = results.insertRow();
       const cell = row.insertCell();
-      cell.colSpan = 10;
+      cell.colSpan = user && user.role === 'superadmin' ? 11 : 10;
       cell.textContent = 'No applications match these filters.';
       return;
     }
 
-    records.forEach((application, index) => {
+    visibleRecords.forEach((application) => {
       const row = results.insertRow();
       [
-        application['Application ID'], application['Application Date'], application['School Name'],
-        application['Student Full Name'], application['Admission Class'], application['Admission Fee'],
+        application['Application ID'], application['Application Date'],
+        ...(user && user.role === 'superadmin' ? [application['School Name']] : []),
+        application['Student Full Name'], application['Admission Class'], application.Section, application['Admission Fee'],
         application['Payment Status'], matchingStatus(application), application['Application Status']
       ].forEach((value) => { row.insertCell().textContent = value || '—'; });
       const actionCell = row.insertCell();
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'applied-view-button';
-      button.textContent = 'View';
-      button.addEventListener('click', () => openApplication(index));
+      button.setAttribute('aria-label', 'View application details');
+      button.title = 'View application details';
+      const eye = document.createElement('i');
+      eye.className = 'fas fa-eye';
+      eye.setAttribute('aria-hidden', 'true');
+      button.appendChild(eye);
+      button.addEventListener('click', () => openApplication(application));
       actionCell.appendChild(button);
     });
   }
@@ -98,6 +219,7 @@
       setStatus(response.truncated
         ? 'Showing the newest 1,000 applications. Narrow the filters to find older records.'
         : `Signed in as ${user.displayName || user.username}${user.school ? ` · ${user.school}` : ''}.`, 'success');
+      if (user.role !== 'superadmin') setStatus(`Signed in as ${user.displayName || user.username}.`, 'success');
     } catch (error) {
       if (error.message.includes('session expired') || error.message.includes('Sign in')) signOut(false);
       setStatus(error.message, 'error');
@@ -109,6 +231,7 @@
     const list = document.createElement('dl');
     list.className = 'application-detail-list';
     Object.entries(application).forEach(([label, value]) => {
+      if (label === 'School Name' && user && user.role !== 'superadmin') return;
       const item = document.createElement('div');
       const term = document.createElement('dt');
       term.textContent = label;
@@ -136,7 +259,37 @@
     }
     if (application['Payment Status'] === 'CASH – PENDING COLLECTION') actionButton('Mark cash collected', 'mark-cash-collected');
     if (application['Payment Status'] === 'VERIFIED / PAID' && application['Application Status'] !== 'APPROVED') {
-      actionButton('Approve student', 'approve-admission');
+      const assignmentForm = document.createElement('form');
+      assignmentForm.className = 'student-assignment-form';
+      const sectionLabel = document.createElement('label');
+      sectionLabel.textContent = 'Section';
+      const sectionInput = document.createElement('input');
+      sectionInput.name = 'section';
+      sectionInput.required = true;
+      sectionInput.maxLength = 40;
+      sectionInput.placeholder = 'A, B, C…';
+      sectionLabel.appendChild(sectionInput);
+      const rollLabel = document.createElement('label');
+      rollLabel.textContent = 'Roll number';
+      const rollInput = document.createElement('input');
+      rollInput.name = 'rollNumber';
+      rollInput.required = true;
+      rollInput.maxLength = 32;
+      rollInput.placeholder = 'Enter manually';
+      rollLabel.appendChild(rollInput);
+      const approve = document.createElement('button');
+      approve.type = 'submit';
+      approve.className = 'applied-primary';
+      approve.textContent = 'Assign and approve student';
+      assignmentForm.append(sectionLabel, rollLabel, approve);
+      assignmentForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        updateApplication('approve-admission', '', {
+          section: sectionInput.value.trim(),
+          rollNumber: rollInput.value.trim()
+        });
+      });
+      actionsPanel.appendChild(assignmentForm);
     }
     if (!['APPROVED', 'REJECTED'].includes(application['Application Status'])) {
       actionButton('Reject application', 'reject-admission');
@@ -163,8 +316,8 @@
     }
   }
 
-  async function openApplication(index) {
-    currentApplication = applications[index];
+  async function openApplication(application) {
+    currentApplication = application;
     if (!currentApplication) return;
     createDetailList(currentApplication);
     renderActions(currentApplication);
@@ -195,18 +348,19 @@
     }
   }
 
-  async function updateApplication(updateType, value) {
+  async function updateApplication(updateType, value, assignment) {
     if (!currentApplication) return;
     try {
       const response = await send('updateApplication', {
         token,
         applicationId: currentApplication['Application ID'],
         updateType,
-        value: value || ''
+        value: value || '',
+        ...(assignment || {})
       });
       await loadApplications();
       setStatus(updateType === 'approve-admission'
-        ? `Student approved. Student ID ${response.studentId}; roll number ${response.rollNumber}.`
+        ? `Student approved. Student ID ${response.studentId}; section ${response.section}; roll number ${response.rollNumber}.`
         : 'Application updated and audit history recorded.', 'success');
       const selected = applications.find((record) => record['Application ID'] === currentApplication['Application ID']);
       if (selected) {
@@ -214,7 +368,7 @@
         createDetailList(selected);
         renderActions(selected);
         detailDialog.close();
-        await openApplication(applications.indexOf(selected));
+        await openApplication(selected);
       }
     } catch (error) {
       setStatus(error.message, 'error');
@@ -246,6 +400,8 @@
     }
     token = response.token;
     user = response.user;
+    document.querySelectorAll('.admin-table-column-filter').forEach((input) => { input.value = ''; input.hidden = true; });
+    document.querySelectorAll('.admin-table-filter-toggle').forEach((button) => button.setAttribute('aria-expanded', 'false'));
     let sessionSaved = true;
     try {
       window.PACNativeForms.saveAdminSessionToken(token);
@@ -258,14 +414,26 @@
     tools.hidden = !schoolAccess;
     logoutButton.hidden = false;
     schoolAdminForm.hidden = user.role !== 'superadmin';
-    if (user.role !== 'superadmin') filterForm.elements.school.disabled = true;
-    if (user.role !== 'superadmin') feeFilterForm.elements.school.disabled = true;
+    const isSuperAdmin = user.role === 'superadmin';
+    [filterForm, feeFilterForm, studentRegisterFilters].forEach((form) => {
+      const schoolFilter = form.elements.school;
+      const label = schoolFilter.closest('[data-school-filter]');
+      label.hidden = !isSuperAdmin;
+      schoolFilter.disabled = !isSuperAdmin;
+      schoolFilter.value = isSuperAdmin ? '' : user.school;
+    });
+    const schoolColumnFilter = document.querySelector('[data-filter-target="student-filter-school"]');
+    document.querySelectorAll('[data-school-name-column]').forEach((column) => { column.hidden = !isSuperAdmin; });
+    schoolColumnFilter.hidden = !isSuperAdmin;
+    document.getElementById('student-filter-school').hidden = !isSuperAdmin;
+    if (!isSuperAdmin) document.getElementById('student-filter-school').value = '';
     feeSection.hidden = !schoolAccess;
     document.querySelectorAll('[data-secure-admin-link]').forEach((link) => { link.hidden = !schoolAccess; });
     document.dispatchEvent(new CustomEvent('prayas:secure-admin-session', { detail: { token: token, user: user } }));
     if (schoolAccess) {
       loadApplications();
       loadFeePayments();
+      loadStudentRegister();
     }
     return sessionSaved;
   }
@@ -283,6 +451,8 @@
     user = null;
     applications = [];
     feePayments = [];
+    document.querySelectorAll('.admin-table-column-filter').forEach((input) => { input.value = ''; input.hidden = true; });
+    document.querySelectorAll('.admin-table-filter-toggle').forEach((button) => button.setAttribute('aria-expanded', 'false'));
     tools.hidden = true;
     feeSection.hidden = true;
     document.querySelectorAll('[data-secure-admin-link]').forEach((link) => { link.hidden = true; });
@@ -291,13 +461,27 @@
     bootstrapForm.hidden = true;
     loginForm.hidden = false;
     logoutButton.hidden = true;
-    filterForm.elements.school.disabled = false;
-    feeFilterForm.elements.school.disabled = false;
+    [filterForm, feeFilterForm, studentRegisterFilters].forEach((form) => {
+      const schoolFilter = form.elements.school;
+      schoolFilter.closest('[data-school-filter]').hidden = false;
+      schoolFilter.disabled = false;
+      schoolFilter.value = '';
+    });
+    document.querySelector('[data-filter-target="student-filter-school"]').hidden = false;
+    document.querySelectorAll('[data-school-name-column]').forEach((column) => { column.hidden = false; });
+    document.getElementById('student-filter-school').hidden = true;
+    document.getElementById('student-filter-school').value = '';
     results.replaceChildren();
     count.textContent = '0 applications';
     feeCount.textContent = '0 payments';
     feeResults.replaceChildren();
     feeHistory.replaceChildren();
+    students = [];
+    if (studentRegisterResults) studentRegisterResults.innerHTML = '<tr><td colspan="7">Sign in to load students.</td></tr>';
+    if (studentRegisterStatus) {
+      studentRegisterStatus.textContent = 'Sign in to load the student register.';
+      studentRegisterStatus.className = 'applied-status';
+    }
     if (currentToken) send('adminLogout', { token: currentToken }).catch((error) => console.error('Admin sign out failed:', error));
     if (!sessionCleared) setStatus('Signed out, but this tab could not clear its saved session.', 'error');
     else if (announce) setStatus('Signed out of Applied Students.', 'success');
@@ -320,6 +504,7 @@
       setFeeStatus(response.truncated
         ? 'Showing the newest 1,000 fee payments. Narrow the filters to find older records.'
         : `Signed in as ${user.displayName || user.username}${user.school ? ` · ${user.school}` : ''}.`, 'success');
+      if (user.role !== 'superadmin') setFeeStatus(`Signed in as ${user.displayName || user.username}.`, 'success');
     } catch (error) {
       if (error.message.includes('session expired') || error.message.includes('Sign in')) signOut(false);
       setFeeStatus(error.message, 'error');
@@ -327,20 +512,30 @@
   }
 
   function renderFeePayments(records) {
+    const visibleRecords = records.filter((payment) => matchesColumnFilters('fee', {
+      id: payment['Payment ID'], student: payment['Student Name'], className: payment.Class,
+      section: payment.Section, period: payment['Fee Period'], amount: payment.Amount,
+      method: `${payment['Payment Method'] || ''} ${payment['UTR Reference Number'] || ''}`,
+      payment: payment['Payment Status'], match: matchingStatus(payment)
+    }));
     feeResults.replaceChildren();
-    feeCount.textContent = `${records.length}${records.length === 1000 ? '+' : ''} payment${records.length === 1 ? '' : 's'}`;
-    if (!records.length) {
+    feeCount.textContent = `${visibleRecords.length}${visibleRecords.length === 1000 ? '+' : ''} payment${visibleRecords.length === 1 ? '' : 's'}`;
+    if (!visibleRecords.length) {
       const row = feeResults.insertRow();
       const cell = row.insertCell();
-      cell.colSpan = 10;
+      cell.colSpan = user && user.role === 'superadmin' ? 11 : 10;
       cell.textContent = 'No fee payments match these filters.';
       return;
     }
-    records.forEach((payment) => {
+    visibleRecords.forEach((payment) => {
       const row = feeResults.insertRow();
+      if (String(payment['Payment Status'] || '').trim() === 'CASH – PENDING COLLECTION') {
+        row.classList.add('is-cash-pending-collection');
+      }
       [
-        payment['Payment ID'], payment['Student Name'], payment['School Name'],
-        payment.Class, payment['Fee Period'], payment.Amount,
+        payment['Payment ID'], payment['Student Name'],
+        ...(user && user.role === 'superadmin' ? [payment['School Name']] : []),
+        payment.Class, payment.Section, payment['Fee Period'], payment.Amount,
         `${payment['Payment Method'] || '—'}${payment['UTR Reference Number'] ? ` · ${payment['UTR Reference Number']}` : ''}`,
         payment['Payment Status'], matchingStatus(payment)
       ].forEach((value) => { row.insertCell().textContent = value || '—'; });
@@ -511,6 +706,45 @@
   feeFilterForm.addEventListener('submit', (event) => { event.preventDefault(); loadFeePayments(); });
   document.getElementById('fee-payments-reload').addEventListener('click', loadFeePayments);
   document.getElementById('fee-payments-export').addEventListener('click', exportFeePayments);
+  studentRegisterFilters.addEventListener('submit', (event) => { event.preventDefault(); loadStudentRegister(); });
+  studentRegisterFilters.elements.school.addEventListener('change', loadStudentRegister);
+  document.querySelectorAll('.admin-table-filter-toggle').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = document.getElementById(button.dataset.filterTarget);
+      input.hidden = !input.hidden;
+      button.setAttribute('aria-expanded', String(!input.hidden));
+      if (!input.hidden) input.focus();
+      const group = input.dataset.columnFilter;
+      if (group === 'application') renderApplications(applications);
+      if (group === 'fee') renderFeePayments(feePayments);
+    });
+  });
+  document.querySelectorAll('.admin-table-column-filter').forEach((input) => {
+    input.addEventListener('input', () => {
+      if (input.dataset.columnFilter === 'application') renderApplications(applications);
+      if (input.dataset.columnFilter === 'fee') renderFeePayments(feePayments);
+    });
+  });
+  document.querySelectorAll('.student-register-filter-toggle').forEach((button) => {
+    button.addEventListener('click', () => {
+      const input = document.getElementById(button.dataset.filterTarget);
+      const opening = input.hidden;
+      input.hidden = !opening;
+      button.setAttribute('aria-expanded', String(opening));
+      if (opening) input.focus();
+      filterStudentRegister();
+    });
+  });
+  document.querySelectorAll('.student-register-column-filter').forEach((input) => {
+    input.addEventListener('input', filterStudentRegister);
+  });
+  document.getElementById('student-register-reload').addEventListener('click', loadStudentRegister);
+  document.getElementById('student-register-clear').addEventListener('click', () => {
+    studentRegisterFilters.elements.search.value = '';
+    document.querySelectorAll('.student-register-column-filter').forEach((input) => { input.value = ''; input.hidden = true; });
+    document.querySelectorAll('.student-register-filter-toggle').forEach((button) => button.setAttribute('aria-expanded', 'false'));
+    filterStudentRegister();
+  });
   document.getElementById('applied-students-clear').addEventListener('click', () => { filterForm.reset(); loadApplications(); });
   document.getElementById('applied-students-export').addEventListener('click', exportApplications);
   logoutButton.addEventListener('click', () => signOut(true));

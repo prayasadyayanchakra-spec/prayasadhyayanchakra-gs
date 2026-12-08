@@ -18,6 +18,8 @@ body.admin-page { overflow-x: clip; }
 .school-admin-form button { align-self: end; }
 .applied-auth-form h3, .applied-auth-form p { grid-column: 1 / -1; margin: 0; }
 .applied-auth-form label, .applied-filters label { display: grid; gap: 7px; color: #344054; font-weight: 650; }
+.applied-filters [data-school-filter][hidden] { display: none; }
+.admin-student-field[hidden] { display: none; }
 .applied-auth-form input, .applied-filters input, .applied-filters select { min-height: 42px; padding: 9px 11px; border: 1px solid #cfd5df; border-radius: 7px; }
 .applied-primary, .applied-secondary { min-height: 40px; padding: 9px 14px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 700; }
 .applied-primary { color: #fff; background: #b42332; }
@@ -30,8 +32,32 @@ body.admin-page { overflow-x: clip; }
 .applied-table { width: 100%; border-collapse: collapse; min-width: 880px; }
 .applied-table th, .applied-table td { padding: 11px 12px; border-bottom: 1px solid #e9edf2; text-align: left; vertical-align: top; }
 .applied-table th { color: #475467; background: #f7f8fa; font-size: .82rem; }
+.admin-table-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.admin-table-filter-toggle { display: inline-grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; padding: 0; border: 0; border-radius: 5px; color: #475467; background: transparent; cursor: pointer; }
+.admin-table-filter-toggle:hover, .admin-table-filter-toggle[aria-expanded="true"] { color: #b42332; background: #fff0f1; }
+.admin-table-filter-toggle:focus-visible { outline: 2px solid #b42332; outline-offset: 2px; }
+.admin-table-filter-toggle[hidden] { display: none; }
+.admin-table-column-filter { box-sizing: border-box; width: 100%; min-width: 90px; min-height: 32px; margin-top: 7px; padding: 5px 7px; border: 1px solid #cfd5df; border-radius: 6px; font: inherit; font-size: .76rem; }
+.admin-table-column-filter[hidden] { display: none; }
 .applied-table td { font-size: .87rem; }
-.applied-view-button { padding: 7px 10px; border: 0; border-radius: 6px; background: #fff0f1; color: #8d1725; font-weight: 700; cursor: pointer; }
+.applications-table { min-width: 1050px; }
+.applications-table th { padding: 8px 9px; font-size: .7rem; }
+.applications-table td { padding: 8px 9px; font-size: .74rem; }
+.applied-table td input { box-sizing: border-box; width: 105px; min-height: 38px; padding: 7px 8px; border: 1px solid #cfd5df; border-radius: 7px; }
+.student-register-panel { margin: 24px 0; padding: 18px; border: 1px solid #e4e7ec; border-radius: 11px; background: #fbfcfe; }
+.student-register-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.student-register-heading h3 { margin: 0 0 6px; }
+.student-register-heading p { margin: 0; color: #667085; }
+.student-register-table { min-width: 990px; }
+.student-register-column-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.student-register-filter-toggle { display: inline-grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 6px; color: #475467; background: transparent; cursor: pointer; }
+.student-register-filter-toggle:hover, .student-register-filter-toggle[aria-expanded="true"] { color: #b42332; background: #fff0f1; }
+.student-register-filter-toggle[hidden] { display: none; }
+.student-register-filter-toggle:focus-visible { outline: 2px solid #b42332; outline-offset: 2px; }
+.student-register-table .student-register-column-filter { box-sizing: border-box; width: 100%; min-width: 100px; min-height: 34px; margin-top: 8px; padding: 6px 8px; border: 1px solid #cfd5df; border-radius: 6px; font: inherit; font-size: .8rem; }
+.student-register-column-filter[hidden] { display: none; }
+.student-register-table input { box-sizing: border-box; width: 110px; min-height: 38px; padding: 7px 8px; border: 1px solid #cfd5df; border-radius: 7px; }
+.applied-view-button { display: inline-grid; width: 32px; height: 32px; place-items: center; padding: 0; border: 0; border-radius: 6px; background: #fff0f1; color: #8d1725; font-size: .95rem; cursor: pointer; }
 .application-detail-dialog { width: min(760px, calc(100% - 24px)); max-height: 88vh; overflow: auto; padding: 22px; border: 0; border-radius: 14px; box-shadow: 0 20px 70px #10182850; margin: auto; }
 .application-detail-dialog::backdrop { background: #10182880; }
 .application-detail-header { display: flex; justify-content: space-between; align-items: center; gap: 15px; text-align: center; }
@@ -43,6 +69,9 @@ body.admin-page { overflow-x: clip; }
 .application-detail-list dd { margin: 5px 0 0; font-weight: 650; }
 .application-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .application-actions select { min-height: 38px; padding: 7px; border: 1px solid #cfd5df; border-radius: 7px; }
+.student-assignment-form { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: end; gap: 10px; padding: 14px; border: 1px solid #e4e7ec; border-radius: 9px; background: #f9fafb; }
+.student-assignment-form label { display: grid; flex: 1 1 150px; gap: 5px; color: #475467; font-size: .85rem; font-weight: 650; }
+.student-assignment-form input { min-height: 40px; padding: 8px 10px; border: 1px solid #cfd5df; border-radius: 7px; font: inherit; }
 .application-history { padding-top: 14px; border-top: 1px solid #e4e7ec; }
 .application-history li { margin: 8px 0; color: #475467; font-size: .86rem; }
 @media (max-width: 760px) {
@@ -51,12 +80,14 @@ body.admin-page { overflow-x: clip; }
 }
 @media (max-width: 520px) {
   .applied-students-header { align-items: center; }
+  .student-register-heading { flex-direction: column; }
   .applied-auth-form, .applied-filters, .application-detail-list, .school-admin-form { grid-template-columns: 1fr; }
   .school-admin-form h3 { grid-column: auto; }
   .applied-filter-actions { grid-column: auto; }
 }
 
-.fee-payments-table { min-width: 1150px; }
+.fee-payments-table { min-width: 1250px; }
+.fee-payments-table tr.is-cash-pending-collection td { color: #b42332; background: #fff0f1; }
 .fee-payments-table td:last-child { min-width: 190px; }
 .publications-print-requests-table { min-width: 1500px; }
 .publications-print-requests-table input { width: 115px; min-height: 38px; padding: 7px 8px; border: 1px solid #cfd5df; border-radius: 7px; }

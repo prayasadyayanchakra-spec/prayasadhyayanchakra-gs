@@ -1372,6 +1372,7 @@ const STUDENT_DETAIL_FIELDS = {
   phoneNumber: ['PHONENUMBER', 'PHONE', 'MOBILE'],
   email: ['EMAIL'],
   className: ['CLASS', 'CLASSNAME'],
+  section: ['SECTION', 'CLASSSECTION'],
   rollNumber: ['ROLLNUMBER', 'ROLLNO', 'ROLL'],
   dateOfBirth: ['DATEOFBIRTH', 'DOB'],
   gender: ['GENDER'],
@@ -1388,6 +1389,7 @@ const STUDENT_DETAIL_EXPORT_COLUMNS = [
   { key: 'phoneNumber', label: 'Phone Number' },
   { key: 'email', label: 'Email' },
   { key: 'className', label: 'Class' },
+  { key: 'section', label: 'Section' },
   { key: 'rollNumber', label: 'Roll Number' },
   { key: 'dateOfBirth', label: 'Date of Birth' },
   { key: 'gender', label: 'Gender' },
@@ -1467,6 +1469,7 @@ function shapeStudentDetailRow(row) {
     phoneNumber: getStudentDetailCell(row, 'phoneNumber'),
     email: getStudentDetailCell(row, 'email'),
     className: getStudentDetailCell(row, 'className'),
+    section: getStudentDetailCell(row, 'section'),
     rollNumber: getStudentDetailCell(row, 'rollNumber'),
     dateOfBirth: getStudentDetailCell(row, 'dateOfBirth'),
     gender: getStudentDetailCell(row, 'gender'),
@@ -1506,7 +1509,7 @@ function renderAdminStudentRows(rows) {
   setAdminStudentCount(rows.length);
 
   if (!rows.length) {
-    body.innerHTML = '<tr><td colspan="14" class="admin-student-empty">No matching student details found.</td></tr>';
+    body.innerHTML = '<tr><td colspan="15" class="admin-student-empty">No matching student details found.</td></tr>';
     return;
   }
 
@@ -1520,6 +1523,7 @@ function renderAdminStudentRows(rows) {
       <td>${escapeHtml(row.phoneNumber || '-')}</td>
       <td>${escapeHtml(row.email || '-')}</td>
       <td>${escapeHtml(row.className || '-')}</td>
+      <td>${escapeHtml(row.section || '-')}</td>
       <td>${escapeHtml(row.rollNumber || '-')}</td>
       <td>${escapeHtml(row.dateOfBirth || '-')}</td>
       <td>${escapeHtml(row.gender || '-')}</td>
@@ -1599,7 +1603,7 @@ async function loadAdminStudentDetails() {
   adminStudentFilteredRows = [];
   setAdminStudentCount(0);
   setAdminStudentStatus(`Loading ${source.label} student details...`);
-  if (body) body.innerHTML = '<tr><td colspan="14" class="admin-student-empty">Loading student details...</td></tr>';
+  if (body) body.innerHTML = '<tr><td colspan="15" class="admin-student-empty">Loading student details...</td></tr>';
 
   try {
     const rows = await fetchSchoolData(source.url);
@@ -1607,6 +1611,24 @@ async function loadAdminStudentDetails() {
 
     mapStudentDetailFields(rows[0]);
     adminStudentRows = rows.slice(1).map(shapeStudentDetailRow);
+    const secureAdminToken = window.PACNativeForms && window.PACNativeForms.getAdminSessionToken();
+    if (secureAdminToken && window.PACNativeForms) {
+      try {
+        const assignmentData = await window.PACNativeForms.request('listStudents', { token: secureAdminToken, school: getSelectedAdminStudentSource().key });
+        const assignmentRows = assignmentData.students || [];
+        adminStudentRows = adminStudentRows.map((student) => {
+          const assignment = assignmentRows.find((record) => (student.studentId && record.studentId === student.studentId) || (
+            normalizeStudentFilter(record.name) === normalizeStudentFilter(student.name) &&
+            normalizeStudentFilter(record.fatherName) === normalizeStudentFilter(student.fatherName) &&
+            normalizeStudentFilter(record.dateOfBirth) === normalizeStudentFilter(student.dateOfBirth) &&
+            normalizeStudentFilter(record.className) === normalizeStudentFilter(student.className)
+          ));
+          return assignment ? { ...student, rollNumber: assignment.rollNumber || student.rollNumber, section: assignment.section || student.section } : student;
+        });
+      } catch (assignmentError) {
+        console.warn('Secure student assignments are unavailable in this portal session:', assignmentError);
+      }
+    }
     renderAdminStudentRows(adminStudentRows);
     setAdminStudentStatus(`Loaded ${adminStudentRows.length} ${source.label} student records.`, 'success');
   } catch (error) {
@@ -1660,7 +1682,7 @@ function hideAdminStudentDetailsSection() {
   adminStudentFilteredRows = [];
   setAdminStudentCount(0);
   setAdminStudentStatus('Student details are locked.');
-  if (body) body.innerHTML = '<tr><td colspan="14" class="admin-student-empty">Login as an admin to view student details.</td></tr>';
+  if (body) body.innerHTML = '<tr><td colspan="15" class="admin-student-empty">Login as an admin to view student details.</td></tr>';
 }
 
 function initializeAdminStudentDetailsSection() {
@@ -2054,6 +2076,27 @@ function initializeSlideshow() {
   if (nextBtn) nextBtn.addEventListener('click', nextSlide);
 }
 
+function initializeMobileBottomNavigation() {
+  const navigation = document.querySelector('.mobile-bottom-nav');
+  if (!navigation) return;
+
+  const links = [...navigation.querySelectorAll('[data-nav-key]')];
+  const setActive = (key) => {
+    links.forEach((link) => link.classList.toggle('is-active', link.dataset.navKey === key));
+  };
+  const syncFromHash = () => {
+    const hash = window.location.hash.slice(1);
+    setActive(hash === 'schools' ? 'schools' : hash === 'rankers' ? 'rankers' : 'home');
+  };
+
+  links.forEach((link) => {
+    link.addEventListener('click', () => setActive(link.dataset.navKey));
+  });
+
+  window.addEventListener('hashchange', syncFromHash);
+  syncFromHash();
+}
+
 // Initialize everything when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
   initializeNavToggle();
@@ -2067,4 +2110,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initializeLoginSection();
   initializeAdminStudentDetailsSection();
   initializeSlideshow();
+  initializeMobileBottomNavigation();
 });

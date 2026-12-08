@@ -23,6 +23,7 @@
     phoneNumber: ["PHONENUMBER", "PHONE", "MOBILE"],
     email: ["EMAIL"],
     className: ["CLASS", "CLASSNAME"],
+    section: ["SECTION", "CLASSSECTION"],
     rollNumber: ["ROLLNUMBER", "ROLLNO", "ROLL"],
     dateOfBirth: ["DATEOFBIRTH", "DOB"],
     gender: ["GENDER"],
@@ -40,6 +41,7 @@
     { key: "phoneNumber", label: "Phone Number" },
     { key: "email", label: "Email" },
     { key: "className", label: "Class" },
+    { key: "section", label: "Section" },
     { key: "rollNumber", label: "Roll Number" },
     { key: "dateOfBirth", label: "Date of Birth" },
     { key: "gender", label: "Gender" },
@@ -132,6 +134,7 @@
       phoneNumber: getCell(row, "phoneNumber"),
       email: getCell(row, "email"),
       className: getCell(row, "className"),
+      section: getCell(row, "section"),
       rollNumber: getCell(row, "rollNumber"),
       dateOfBirth: getCell(row, "dateOfBirth"),
       gender: getCell(row, "gender"),
@@ -161,7 +164,7 @@
     setCount(rows.length);
 
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="14" class="admin-student-empty">No matching student details found.</td></tr>';
+      body.innerHTML = '<tr><td colspan="15" class="admin-student-empty">No matching student details found.</td></tr>';
       return;
     }
 
@@ -175,6 +178,7 @@
         <td>${escapeHTML(row.phoneNumber || "-")}</td>
         <td>${escapeHTML(row.email || "-")}</td>
         <td>${escapeHTML(row.className || "-")}</td>
+        <td>${escapeHTML(row.section || "-")}</td>
         <td>${escapeHTML(row.rollNumber || "-")}</td>
         <td>${escapeHTML(row.dateOfBirth || "-")}</td>
         <td>${escapeHTML(row.gender || "-")}</td>
@@ -202,7 +206,8 @@
     const results = studentRows.filter((row) => (
       matches(row.name, nameFilter) &&
       matches(row.className, classFilter) &&
-      matches(row.caste, casteFilter)
+      matches(row.caste, casteFilter) &&
+      Array.from(document.querySelectorAll('.student-detail-column-filter')).every((input) => matches(row[input.dataset.filterKey], input.value))
     ));
 
     renderRows(results);
@@ -217,6 +222,46 @@
     };
   }
 
+  function initializeColumnFilters() {
+    const headers = document.querySelectorAll('.admin-student-table thead th');
+    EXPORT_COLUMNS.forEach((column, index) => {
+      const header = headers[index];
+      if (!header) return;
+      const label = column.label;
+      const heading = document.createElement('div');
+      heading.className = 'admin-table-heading';
+      const text = document.createElement('span');
+      text.textContent = label;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'admin-table-filter-toggle';
+      button.dataset.filterTarget = `student-detail-filter-${column.key}`;
+      button.setAttribute('aria-label', `Filter by ${label}`);
+      button.setAttribute('aria-expanded', 'false');
+      const icon = document.createElement('i');
+      icon.className = 'fas fa-filter';
+      icon.setAttribute('aria-hidden', 'true');
+      button.appendChild(icon);
+      const input = document.createElement('input');
+      input.type = 'search';
+      input.id = button.dataset.filterTarget;
+      input.className = 'admin-table-column-filter student-detail-column-filter';
+      input.dataset.filterKey = column.key;
+      input.placeholder = `Filter ${label.toLowerCase()}`;
+      input.setAttribute('aria-label', `Filter by ${label}`);
+      input.hidden = true;
+      heading.append(text, button);
+      header.replaceChildren(heading, input);
+      button.addEventListener('click', () => {
+        input.hidden = !input.hidden;
+        button.setAttribute('aria-expanded', String(!input.hidden));
+        if (!input.hidden) input.focus();
+        filterRows();
+      });
+      input.addEventListener('input', filterRows);
+    });
+  }
+
   async function loadStudentDetails() {
     if (!currentAdmin) {
       hideSection();
@@ -227,8 +272,8 @@
     studentRows = [];
     filteredRows = [];
     setCount(0);
-    setStatus(`Loading ${source.label} student details...`);
-    $("admin-student-results").innerHTML = '<tr><td colspan="14" class="admin-student-empty">Loading student details...</td></tr>';
+    setStatus(currentAdmin.role === "superadmin" ? `Loading ${source.label} student details...` : "Loading student details...");
+    $("admin-student-results").innerHTML = '<tr><td colspan="15" class="admin-student-empty">Loading student details...</td></tr>';
 
     try {
       const response = await fetch(source.url, { cache: "no-store" });
@@ -239,8 +284,24 @@
 
       mapFields(rows[0]);
       studentRows = rows.slice(1).map(shapeRow);
-      renderRows(studentRows);
-      setStatus(`Loaded ${studentRows.length} ${source.label} student records.`, "success");
+      const secureAdminToken = window.PACNativeForms && window.PACNativeForms.getAdminSessionToken();
+      if (secureAdminToken && window.PACNativeForms) {
+        try {
+          const assignmentData = await window.PACNativeForms.request('listStudents', { token: secureAdminToken, school: getSelectedSource().key });
+          const assignmentRows = assignmentData.students || [];
+          studentRows = studentRows.map((student) => {
+            const assignment = assignmentRows.find((record) => (student.studentId && record.studentId === student.studentId) || (
+              normalize(record.name) === normalize(student.name) && normalize(record.fatherName) === normalize(student.fatherName) &&
+              normalize(record.dateOfBirth) === normalize(student.dateOfBirth) && normalize(record.className) === normalize(student.className)
+            ));
+            return assignment ? { ...student, rollNumber: assignment.rollNumber || student.rollNumber, section: assignment.section || student.section } : student;
+          });
+        } catch (assignmentError) {
+          console.warn('Secure student assignments are unavailable in this admin session:', assignmentError);
+        }
+      }
+      filterRows();
+      setStatus(currentAdmin.role === "superadmin" ? `Loaded ${studentRows.length} ${source.label} student records.` : `Loaded ${studentRows.length} student records.`, "success");
     } catch (error) {
       studentRows = [];
       filteredRows = [];
@@ -260,6 +321,7 @@
     )).join("");
     schoolSelect.value = allowedSchool || "bokakhat";
     schoolSelect.disabled = Boolean(allowedSchool);
+    schoolSelect.closest(".admin-student-field").hidden = Boolean(allowedSchool);
   }
 
   function csvEscape(value) {
@@ -281,7 +343,7 @@
     const link = document.createElement("a");
     const date = new Date().toISOString().slice(0, 10);
     link.href = URL.createObjectURL(blob);
-    link.download = `${key}-student-details-${date}.csv`;
+    link.download = `${currentAdmin.role === "superadmin" ? `${key}-` : ""}student-details-${date}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -311,10 +373,15 @@
     currentAdmin = null;
     studentRows = [];
     filteredRows = [];
+    document.querySelectorAll('.student-detail-column-filter').forEach((input) => { input.value = ''; input.hidden = true; });
+    document.querySelectorAll('.student-detail-column-filter').forEach((input) => {
+      const button = document.querySelector(`[data-filter-target="${input.id}"]`);
+      if (button) button.setAttribute('aria-expanded', 'false');
+    });
     setCount(0);
     setStatus("Student details are locked.");
     const body = $("admin-student-results");
-    if (body) body.innerHTML = '<tr><td colspan="14" class="admin-student-empty">Login as an admin to view student details.</td></tr>';
+    if (body) body.innerHTML = '<tr><td colspan="15" class="admin-student-empty">Login as an admin to view student details.</td></tr>';
   }
 
   function init() {
@@ -326,6 +393,7 @@
     const downloadButton = $("admin-student-download");
     if (!section || !form || !schoolSelect || !clearButton || !reloadButton || !downloadButton) return;
 
+    initializeColumnFilters();
     hideSection();
 
     form.addEventListener("submit", (event) => {
@@ -339,7 +407,12 @@
         const input = $(id);
         if (input) input.value = "";
       });
-      renderRows(studentRows);
+      document.querySelectorAll('.student-detail-column-filter').forEach((input) => { input.value = ''; input.hidden = true; });
+      document.querySelectorAll('.student-detail-column-filter').forEach((input) => {
+        const button = document.querySelector(`[data-filter-target="${input.id}"]`);
+        if (button) button.setAttribute('aria-expanded', 'false');
+      });
+      filterRows();
       setStatus("Filters cleared.");
     });
     reloadButton.addEventListener("click", loadStudentDetails);
@@ -347,6 +420,10 @@
 
     document.addEventListener("prayas:admin-login", (event) => {
       showSection(event.detail);
+    });
+    document.addEventListener("prayas:secure-admin-session", (event) => {
+      if (event.detail && event.detail.user) showSection(event.detail.user);
+      else hideSection();
     });
   }
 

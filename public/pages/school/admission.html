@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>Online Admission | PRAYAS</title>
-  <link rel="stylesheet" href="admission.css?v=3">
+  <link rel="stylesheet" href="admission.css?v=4">
 </head>
 <body>
   <main class="admission-page">
@@ -13,7 +13,7 @@
     <header class="admission-heading">
       <p class="eyebrow">PRAYAS SCHOOL PORTAL</p>
       <h1>Online Admission</h1>
-      <p>Complete the application and choose a payment method. Your application is recorded only after you submit it.</p>
+      <p>Complete the application and choose a payment method. Your application is recorded only after you submit it. School administrators assign the section and roll number after approval.</p>
       <ol class="progress-list" aria-label="Admission steps">
         <li class="is-current" data-progress="details"><span>1</span> Student details</li>
         <li data-progress="payment"><span>2</span> Payment</li>
@@ -70,10 +70,10 @@
         <p class="muted">The admission fee is loaded from the selected school's published fee structure.</p>
         <fieldset class="payment-options">
           <legend class="sr-only">Choose payment method</legend>
-          <label class="payment-option"><input type="radio" name="paymentMethod" value="Google Pay" required><span class="payment-icon gpay" aria-hidden="true">G</span><span><strong>Google Pay</strong><small>UPI payment</small></span></label>
-          <label class="payment-option"><input type="radio" name="paymentMethod" value="PhonePe"><span class="payment-icon phonepe" aria-hidden="true">पे</span><span><strong>PhonePe</strong><small>UPI payment</small></span></label>
-          <label class="payment-option"><input type="radio" name="paymentMethod" value="Paytm"><span class="payment-icon paytm" aria-hidden="true">P</span><span><strong>Paytm</strong><small>UPI payment</small></span></label>
-          <label class="payment-option"><input type="radio" name="paymentMethod" value="Cash"><span class="payment-icon cash" aria-hidden="true">₹</span><span><strong>Cash</strong><small>Pay at school</small></span></label>
+          <label class="payment-option"><input type="radio" name="paymentMethod" value="Google Pay" required><span class="payment-icon gpay" aria-hidden="true"><img src="../../assets/images/SCHOOLS/gpaylogo.webp" alt=""></span><span><strong>Google Pay</strong><small>UPI payment</small></span></label>
+          <label class="payment-option"><input type="radio" name="paymentMethod" value="PhonePe"><span class="payment-icon phonepe" aria-hidden="true"><img src="../../assets/images/SCHOOLS/phonepelogo.png" alt=""></span><span><strong>PhonePe</strong><small>UPI payment</small></span></label>
+          <label class="payment-option"><input type="radio" name="paymentMethod" value="Paytm"><span class="payment-icon paytm" aria-hidden="true"><img src="../../assets/images/SCHOOLS/paytmlogo.jpg" alt=""></span><span><strong>Paytm</strong><small>UPI payment</small></span></label>
+          <label class="payment-option"><input type="radio" name="paymentMethod" value="Cash"><span class="payment-icon cash" aria-hidden="true">₹</span><span><strong>CASH IN SCHOOL</strong><small>Pay at school</small></span></label>
         </fieldset>
         <div class="payment-summary" aria-live="polite">
           <h3>Payment summary</h3>
@@ -85,13 +85,9 @@
           </dl>
         </div>
         <div id="upi-panel" class="upi-panel" hidden>
-          <p>Generate a secure payment request, then open the selected UPI app. Returning to this page does not confirm payment.</p>
-          <button type="button" class="secondary-button" id="open-upi-button">Create payment request and open app</button>
           <section id="admission-qr" class="admission-qr" aria-label="School UPI QR payment" hidden>
-            <p id="admission-qr-instructions">Scan this school's QR code and pay the exact admission fee shown above, then select I paid using QR.</p>
             <img id="admission-qr-image" alt="" hidden>
             <p id="admission-qr-error" class="qr-error" role="status" hidden></p>
-            <button type="button" class="secondary-button" id="admission-qr-paid" disabled>I paid using QR</button>
           </section>
           <label id="utr-field" hidden>UTR / UPI transaction reference *
             <input id="utr" name="utr" autocomplete="off" minlength="8" maxlength="30" pattern="[A-Za-z0-9\x2D]{8,30}">
@@ -99,7 +95,7 @@
           </label>
           <p id="payment-reference" class="payment-reference" hidden></p>
         </div>
-        <p id="cash-note" class="cash-note" hidden>Cash applications are recorded as <strong>CASH – PENDING COLLECTION</strong> until school staff collect the fee.</p>
+        <p id="cash-note" class="cash-note" hidden><strong>CASH IN SCHOOL</strong></p>
       </section>
 
       <section class="form-card submit-card" aria-labelledby="review-title">
@@ -110,8 +106,8 @@
       </section>
     </form>
   </main>
-  <script src="../../assets/js/native-forms-api.js?v=deployment-v10-endpoint-2"></script>
+  <script src="../../assets/js/native-forms-api.js?v=student-sections-v12"></script>
   <script src="school-payment-qr.js"></script>
-  <script src="admission.js?v=3"></script>
+  <script src="admission.js?v=school-qr-exclusive-1"></script>
 </body>
 </html>

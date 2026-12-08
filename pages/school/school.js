@@ -2054,6 +2054,27 @@ function initializeSlideshow() {
   if (nextBtn) nextBtn.addEventListener('click', nextSlide);
 }
 
+function initializeMobileBottomNavigation() {
+  const navigation = document.querySelector('.mobile-bottom-nav');
+  if (!navigation) return;
+
+  const links = [...navigation.querySelectorAll('[data-nav-key]')];
+  const setActive = (key) => {
+    links.forEach((link) => link.classList.toggle('is-active', link.dataset.navKey === key));
+  };
+  const syncFromHash = () => {
+    const hash = window.location.hash.slice(1);
+    setActive(hash === 'schools' ? 'schools' : hash === 'rankers' ? 'rankers' : 'home');
+  };
+
+  links.forEach((link) => {
+    link.addEventListener('click', () => setActive(link.dataset.navKey));
+  });
+
+  window.addEventListener('hashchange', syncFromHash);
+  syncFromHash();
+}
+
 // Initialize everything when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
   initializeNavToggle();
@@ -2067,4 +2088,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initializeLoginSection();
   initializeAdminStudentDetailsSection();
   initializeSlideshow();
+  initializeMobileBottomNavigation();
 });

@@ -85,5 +85,22 @@ button:disabled { cursor: wait; opacity: .65; }
 }
 
 @media (max-width: 370px) {
-  .payment-options { grid-template-columns: 1fr; }
+  .payment-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Compact icon-first payment choices. */
+.payment-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.payment-option { min-height: 64px; justify-content: center; padding: 8px; }
+.payment-option > span:last-child { display: none; }
+.payment-option input { position: absolute; opacity: 0; pointer-events: none; }
+.payment-option.cash-option { grid-column: 1 / -1; width: min(180px, 100%); justify-self: center; }
+.payment-icon { width: 42px; height: 42px; flex-basis: 42px; }
+.payment-icon img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 6px; }
+.payment-option:focus-within { outline: 2px solid #b42332; outline-offset: 2px; }
+.payment-option.cash-option { justify-content: center; gap: 12px; }
+.payment-option.cash-option > span:last-child { display: block; text-align: left; }
+.payment-option.cash-option strong { white-space: nowrap; }
+.upi-panel { text-align: center; }
+.admission-qr { margin-top: 0; border: 0; padding: 0; }
+.admission-qr img { width: min(250px, 100%); margin: 0 auto 14px; }
+.admission-qr .secondary-button { width: min(250px, 100%); }
