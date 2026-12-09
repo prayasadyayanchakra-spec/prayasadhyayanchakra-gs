@@ -101,11 +101,12 @@
     badge.textContent = due.status;
     if (due.status === "DUE") badge.classList.add("is-due");
     if (due.status === "PAID") badge.classList.add("is-paid");
+    if (due.status === "EXEMPTED") badge.classList.add("is-exempt");
     if (due.status.indexOf("PENDING") >= 0) badge.classList.add("is-pending");
     top.append(details, badge);
     article.appendChild(top);
 
-    if (due.feeType === "monthly" && Number.isFinite(due.baseFee) && Number.isFinite(due.lateFine)) {
+    if (due.feeType === "monthly" && due.status !== "EXEMPTED" && Number.isFinite(due.baseFee) && Number.isFinite(due.lateFine)) {
       const breakdown = document.createElement("small");
       breakdown.textContent = "Monthly fee " + money(due.baseFee) + " + late fine " + money(due.lateFine) +
         " (" + due.lateDays + " days)";
@@ -131,7 +132,9 @@
       article.appendChild(button);
     } else {
       const note = document.createElement("small");
-      note.textContent = due.status === "PAID" ? "Verified payment recorded." : "A payment request is being reviewed.";
+      note.textContent = due.status === "PAID" ? "Verified payment recorded."
+        : due.status === "EXEMPTED" ? "Monthly fee exempted by PRAYAS."
+          : "A payment request is being reviewed.";
       article.appendChild(note);
     }
     return article;
@@ -190,6 +193,7 @@
   function renderDashboard(data) {
     currentStudent = data.student;
     document.getElementById("student-name").textContent = data.student.fullName;
+    document.getElementById("prayas-student-badge").hidden = !data.student.isPrayasStudent;
     document.getElementById("student-section").value = data.student.section || '';
     document.getElementById("student-detail").textContent =
       `${data.student.schoolName} · Class ${data.student.className}${data.student.section ? ` · Section ${data.student.section}` : ''} · Roll ${data.student.rollNumber} · Student ID ${data.student.studentId}`;

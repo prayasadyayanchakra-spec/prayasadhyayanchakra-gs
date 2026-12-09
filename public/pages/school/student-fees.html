@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#102747">
   <title>Student Fee Portal | PRAYAS</title>
   <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
-  <link rel="stylesheet" href="student-fees.css?v=centered-payment-logos-2">
+  <link rel="stylesheet" href="student-fees.css?v=prayas-student-exemptions-1">
+  <meta name="theme-color" content="#b42332">
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body class="student-fees-page">
   <header class="fees-header">
@@ -44,7 +46,7 @@
     <section id="student-fee-dashboard" class="student-fee-dashboard" hidden>
       <div class="student-overview">
         <div>
-          <p class="fees-eyebrow">Verified student</p>
+          <p class="fees-eyebrow">Verified student <span id="prayas-student-badge" class="prayas-student-badge" hidden><span class="prayas-student-dot" aria-hidden="true"></span>Prayas Student</span></p>
           <h2 id="student-name"></h2>
           <p id="student-detail"></p>
         </div>
@@ -113,9 +115,10 @@
     <a data-nav-key="rankers" href="school.html#rankers"><span>★</span><small>Rankers</small></a>
   </nav>
 
-  <script src="../../assets/js/native-forms-api.js?v=student-sections-v12"></script>
+  <script src="../../assets/js/native-forms-api.js?v=prayas-student-exemptions-v13"></script>
   <script src="fee-structure.js"></script>
   <script src="school-payment-qr.js"></script>
-  <script src="student-fees.js?v=centered-payment-paynow-1"></script>
+  <script src="student-fees.js?v=prayas-student-exemptions-1"></script>
+  <script src="/assets/js/pwa-install.js" defer></script>
 </body>
 </html>

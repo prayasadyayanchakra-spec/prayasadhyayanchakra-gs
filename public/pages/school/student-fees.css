@@ -148,6 +148,10 @@
 .due-status.is-due { background: #fff0e4; color: #9c4c08; }
 .due-status.is-paid { background: #e8f6ee; color: #1b6c42; }
 .due-status.is-pending { background: #fff6d8; color: #7e6210; }
+.due-status.is-exempt { background: #fce8e8; color: #a3131e; }
+.prayas-student-badge { display: inline-flex; align-items: center; gap: 6px; margin-left: 9px; color: #9f1520; font-size: .78rem; font-weight: 850; letter-spacing: .02em; vertical-align: middle; }
+.prayas-student-badge[hidden] { display: none; }
+.prayas-student-dot { width: 9px; height: 9px; border-radius: 50%; background: #1f9d55; box-shadow: 0 0 0 3px #1f9d5526; }
 .due-card button { min-height: 36px; border: 0; border-radius: 9px; background: #e8f0fa; color: #123d6b; cursor: pointer; font: inherit; font-size: .85rem; font-weight: 800; }
 .due-card button:hover { background: #d7e5f5; }
 .due-card button:disabled { background: #f0f2f5; color: #7b8490; cursor: default; }

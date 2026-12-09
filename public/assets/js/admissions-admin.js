@@ -10,7 +10,8 @@
   const schoolAdminForm = document.getElementById('school-admin-form');
   const results = document.getElementById('applied-students-results');
   const count = document.getElementById('applied-students-count');
-  const logoutButton = document.getElementById('admissions-logout');
+  const logoutButtons = document.querySelectorAll('#admissions-logout, #adminNavLogout');
+  const navLogoutButton = document.getElementById('adminNavLogout');
   const detailDialog = document.getElementById('application-detail-dialog');
   const detailBody = document.getElementById('application-detail-body');
   const historyPanel = document.getElementById('application-history');
@@ -25,7 +26,13 @@
   const studentRegisterResults = document.getElementById('student-register-results');
   const studentRegisterStatus = document.getElementById('student-register-status');
   document.querySelectorAll('#adminLoginLink, #adminSidebarLoginLink').forEach((link) => {
-    link.addEventListener('click', () => section.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    link.addEventListener('click', () => {
+      if (link.id === 'adminLoginLink' && user && navLogoutButton) {
+        navLogoutButton.hidden = !navLogoutButton.hidden;
+        return;
+      }
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
   document.querySelectorAll('[data-admin-protected-target]').forEach((link) => {
     link.addEventListener('click', (event) => {
@@ -73,7 +80,7 @@
     if (!records.length) {
       const row = studentRegisterResults.insertRow();
       const cell = row.insertCell();
-      cell.colSpan = user && user.role === 'superadmin' ? 7 : 6;
+      cell.colSpan = user && user.role === 'superadmin' ? 10 : 7;
       cell.textContent = 'No student records found for this filter.';
       return;
     }
@@ -81,10 +88,19 @@
       const row = studentRegisterResults.insertRow();
       [
         ...(user && user.role === 'superadmin' ? [student.schoolName] : []),
-        student.studentId, student.name, student.className
+        student.studentId, student.name
       ].forEach((value) => {
         row.insertCell().textContent = value || '—';
       });
+      const classCell = row.insertCell();
+      const classInput = document.createElement('input');
+      classInput.value = student.className || '';
+      classInput.required = true;
+      classInput.maxLength = 80;
+      classInput.setAttribute('aria-label', `Class for ${student.name || 'student'}`);
+      classInput.placeholder = 'Class';
+      classInput.className = 'student-register-class-input';
+      classCell.appendChild(classInput);
       const sectionCell = row.insertCell();
       const sectionInput = document.createElement('input');
       sectionInput.value = student.section || '';
@@ -101,26 +117,66 @@
       rollInput.setAttribute('aria-label', `Roll number for ${student.name || 'student'}`);
       rollInput.placeholder = 'Enter roll number';
       rollCell.appendChild(rollInput);
+      const specialCell = row.insertCell();
+      if (student.isPrayasStudent) {
+        const badge = document.createElement('span');
+        badge.className = 'prayas-student-badge';
+        badge.innerHTML = '<span class="prayas-student-dot" aria-hidden="true"></span>Prayas Student';
+        specialCell.appendChild(badge);
+      } else {
+        specialCell.textContent = '—';
+      }
+      const isSuperAdmin = user && user.role === 'superadmin';
+      const monthlyExemptionCell = row.insertCell();
+      monthlyExemptionCell.hidden = !isSuperAdmin;
+      const monthlyExemption = document.createElement('input');
+      monthlyExemption.type = 'checkbox';
+      monthlyExemption.checked = Boolean(student.monthlyFeeExempt);
+      monthlyExemption.disabled = !student.studentId || student.source !== 'verified';
+      monthlyExemption.setAttribute('aria-label', `Exempt ${student.name || 'student'} from monthly fees`);
+      monthlyExemptionCell.appendChild(monthlyExemption);
+      const admissionExemptionCell = row.insertCell();
+      admissionExemptionCell.hidden = !isSuperAdmin;
+      const admissionExemption = document.createElement('input');
+      admissionExemption.type = 'checkbox';
+      admissionExemption.checked = Boolean(student.admissionFeeExempt);
+      admissionExemption.disabled = !student.studentId || student.source !== 'verified';
+      admissionExemption.setAttribute('aria-label', `Exempt ${student.name || 'student'} from admission fees`);
+      admissionExemptionCell.appendChild(admissionExemption);
       const actionCell = row.insertCell();
       const save = document.createElement('button');
       save.type = 'button';
       save.className = 'applied-primary';
       save.textContent = 'Save';
       save.addEventListener('click', async () => {
-        if (!sectionInput.value.trim() || !rollInput.value.trim()) {
-          if (!sectionInput.value.trim()) sectionInput.reportValidity();
+        if (!classInput.value.trim() || !sectionInput.value.trim() || !rollInput.value.trim()) {
+          if (!classInput.value.trim()) classInput.reportValidity();
+          else if (!sectionInput.value.trim()) sectionInput.reportValidity();
           else rollInput.reportValidity();
+          return;
+        }
+        const classChanged = classInput.value.trim().toLowerCase() !== String(student.className || '').trim().toLowerCase();
+        const now = new Date();
+        const classUpdateOpen = now.getMonth() > 2 || (now.getMonth() === 2 && now.getDate() >= 25);
+        if (classChanged && !classUpdateOpen) {
+          studentRegisterStatus.textContent = 'Class changes for the new academic year open on March 25. Section and roll number updates remain available.';
+          studentRegisterStatus.className = 'applied-status is-error';
           return;
         }
         save.disabled = true;
         studentRegisterStatus.textContent = `Saving assignment for ${student.name}…`;
         try {
-          await send('updateStudentAssignment', {
+          const assignmentResult = await send('updateStudentAssignment', {
             token, studentKey: student.studentKey, school: student.schoolKey,
-            section: sectionInput.value.trim(), rollNumber: rollInput.value.trim()
+            className: classInput.value.trim(), section: sectionInput.value.trim(), rollNumber: rollInput.value.trim()
           });
           await loadStudentRegister();
-          studentRegisterStatus.textContent = `Saved section ${sectionInput.value.trim()} and roll ${rollInput.value.trim()} for ${student.name}.`;
+          if (classChanged && assignmentResult.className !== classInput.value.trim()) {
+            studentRegisterStatus.textContent = 'The school admin service must be redeployed before class changes can be saved. Section and roll number updates were saved.';
+            studentRegisterStatus.className = 'applied-status is-error';
+            return;
+          }
+          studentRegisterStatus.textContent = `Saved class ${classInput.value.trim()}, section ${sectionInput.value.trim()}, and roll ${rollInput.value.trim()} for ${student.name}.`;
           studentRegisterStatus.className = 'applied-status is-success';
         } catch (error) {
           studentRegisterStatus.textContent = error.message;
@@ -129,6 +185,33 @@
         }
       });
       actionCell.appendChild(save);
+      if (isSuperAdmin) {
+        const saveExemptions = document.createElement('button');
+        saveExemptions.type = 'button';
+        saveExemptions.className = 'applied-secondary';
+        saveExemptions.textContent = 'Save exemptions';
+        saveExemptions.disabled = !student.studentId || student.source !== 'verified';
+        saveExemptions.title = saveExemptions.disabled ? 'A verified student profile is required to manage exemptions.' : '';
+        saveExemptions.addEventListener('click', async () => {
+          saveExemptions.disabled = true;
+          studentRegisterStatus.textContent = `Saving fee exemptions for ${student.name}…`;
+          try {
+            await send('updateStudentFeeExemptions', {
+              token, studentId: student.studentId, school: student.schoolKey,
+              monthlyFeeExempt: monthlyExemption.checked,
+              admissionFeeExempt: admissionExemption.checked
+            });
+            await loadStudentRegister();
+            studentRegisterStatus.textContent = `Fee exemptions saved for ${student.name}.`;
+            studentRegisterStatus.className = 'applied-status is-success';
+          } catch (error) {
+            studentRegisterStatus.textContent = error.message;
+            studentRegisterStatus.className = 'applied-status is-error';
+            saveExemptions.disabled = false;
+          }
+        });
+        actionCell.appendChild(saveExemptions);
+      }
     });
   }
 
@@ -258,7 +341,7 @@
       actionButton('Verify matched transaction', 'verify-payment');
     }
     if (application['Payment Status'] === 'CASH – PENDING COLLECTION') actionButton('Mark cash collected', 'mark-cash-collected');
-    if (application['Payment Status'] === 'VERIFIED / PAID' && application['Application Status'] !== 'APPROVED') {
+    if (['VERIFIED / PAID', 'EXEMPTED'].includes(application['Payment Status']) && application['Application Status'] !== 'APPROVED') {
       const assignmentForm = document.createElement('form');
       assignmentForm.className = 'student-assignment-form';
       const sectionLabel = document.createElement('label');
@@ -412,7 +495,8 @@
     document.getElementById('admissions-auth').hidden = true;
     const schoolAccess = user.role === 'superadmin' || user.role === 'school-admin';
     tools.hidden = !schoolAccess;
-    logoutButton.hidden = false;
+    document.getElementById('admissions-logout').hidden = false;
+    if (navLogoutButton) navLogoutButton.hidden = true;
     schoolAdminForm.hidden = user.role !== 'superadmin';
     const isSuperAdmin = user.role === 'superadmin';
     [filterForm, feeFilterForm, studentRegisterFilters].forEach((form) => {
@@ -424,6 +508,7 @@
     });
     const schoolColumnFilter = document.querySelector('[data-filter-target="student-filter-school"]');
     document.querySelectorAll('[data-school-name-column]').forEach((column) => { column.hidden = !isSuperAdmin; });
+    document.querySelectorAll('[data-superadmin-only]').forEach((column) => { column.hidden = !isSuperAdmin; });
     schoolColumnFilter.hidden = !isSuperAdmin;
     document.getElementById('student-filter-school').hidden = !isSuperAdmin;
     if (!isSuperAdmin) document.getElementById('student-filter-school').value = '';
@@ -460,7 +545,7 @@
     document.getElementById('admissions-auth').hidden = false;
     bootstrapForm.hidden = true;
     loginForm.hidden = false;
-    logoutButton.hidden = true;
+    logoutButtons.forEach((button) => { button.hidden = true; });
     [filterForm, feeFilterForm, studentRegisterFilters].forEach((form) => {
       const schoolFilter = form.elements.school;
       schoolFilter.closest('[data-school-filter]').hidden = false;
@@ -469,6 +554,7 @@
     });
     document.querySelector('[data-filter-target="student-filter-school"]').hidden = false;
     document.querySelectorAll('[data-school-name-column]').forEach((column) => { column.hidden = false; });
+    document.querySelectorAll('[data-superadmin-only]').forEach((column) => { column.hidden = true; });
     document.getElementById('student-filter-school').hidden = true;
     document.getElementById('student-filter-school').value = '';
     results.replaceChildren();
@@ -747,7 +833,7 @@
   });
   document.getElementById('applied-students-clear').addEventListener('click', () => { filterForm.reset(); loadApplications(); });
   document.getElementById('applied-students-export').addEventListener('click', exportApplications);
-  logoutButton.addEventListener('click', () => signOut(true));
+  logoutButtons.forEach((button) => button.addEventListener('click', () => signOut(true)));
   document.getElementById('application-detail-close').addEventListener('click', () => detailDialog.close());
   detailDialog.addEventListener('click', (event) => {
     if (event.target === detailDialog) detailDialog.close();

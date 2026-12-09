@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>Online Admission | PRAYAS</title>
-  <link rel="stylesheet" href="admission.css?v=4">
+  <link rel="stylesheet" href="admission.css?v=prayas-student-exemptions-1">
+  <meta name="theme-color" content="#b42332">
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
   <main class="admission-page">
@@ -68,9 +70,10 @@
           <div><p class="eyebrow">STEP 2</p><h2 id="payment-title">Payment method</h2></div>
         </div>
         <p class="muted">The admission fee is loaded from the selected school's published fee structure.</p>
+        <p id="admission-exemption-note" class="prayas-exemption-note" hidden><span class="prayas-student-badge"><span class="prayas-student-dot" aria-hidden="true"></span>Prayas Student</span> Admission fee exempted by the superadmin.</p>
         <fieldset class="payment-options">
           <legend class="sr-only">Choose payment method</legend>
-          <label class="payment-option"><input type="radio" name="paymentMethod" value="Google Pay" required><span class="payment-icon gpay" aria-hidden="true"><img src="../../assets/images/SCHOOLS/gpaylogo.webp" alt=""></span><span><strong>Google Pay</strong><small>UPI payment</small></span></label>
+          <label class="payment-option"><input type="radio" name="paymentMethod" value="Google Pay"><span class="payment-icon gpay" aria-hidden="true"><img src="../../assets/images/SCHOOLS/gpaylogo.webp" alt=""></span><span><strong>Google Pay</strong><small>UPI payment</small></span></label>
           <label class="payment-option"><input type="radio" name="paymentMethod" value="PhonePe"><span class="payment-icon phonepe" aria-hidden="true"><img src="../../assets/images/SCHOOLS/phonepelogo.png" alt=""></span><span><strong>PhonePe</strong><small>UPI payment</small></span></label>
           <label class="payment-option"><input type="radio" name="paymentMethod" value="Paytm"><span class="payment-icon paytm" aria-hidden="true"><img src="../../assets/images/SCHOOLS/paytmlogo.jpg" alt=""></span><span><strong>Paytm</strong><small>UPI payment</small></span></label>
           <label class="payment-option"><input type="radio" name="paymentMethod" value="Cash"><span class="payment-icon cash" aria-hidden="true">₹</span><span><strong>CASH IN SCHOOL</strong><small>Pay at school</small></span></label>
@@ -106,8 +109,9 @@
       </section>
     </form>
   </main>
-  <script src="../../assets/js/native-forms-api.js?v=student-sections-v12"></script>
+  <script src="../../assets/js/native-forms-api.js?v=prayas-student-exemptions-v13"></script>
   <script src="school-payment-qr.js"></script>
-  <script src="admission.js?v=school-qr-exclusive-1"></script>
+  <script src="admission.js?v=prayas-student-exemptions-1"></script>
+  <script src="/assets/js/pwa-install.js" defer></script>
 </body>
 </html>

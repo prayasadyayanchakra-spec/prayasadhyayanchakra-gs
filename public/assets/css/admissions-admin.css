@@ -1,4 +1,7 @@
 body.admin-page { overflow-x: clip; }
+.admin-page .admin-page-main { width: calc(100% - 32px); max-width: none; }
+.admin-page .admin-student-details-section { width: 100%; max-width: none; }
+
 .admin-page > .navbar { position: sticky; top: 0; z-index: 1000; }
 .admin-page-main section[id] { scroll-margin-top: 85px; }
 .section-logo-container { font-size: 2.5rem; margin-bottom: 12px; display: inline-block; }
@@ -57,6 +60,10 @@ body.admin-page { overflow-x: clip; }
 .student-register-table .student-register-column-filter { box-sizing: border-box; width: 100%; min-width: 100px; min-height: 34px; margin-top: 8px; padding: 6px 8px; border: 1px solid #cfd5df; border-radius: 6px; font: inherit; font-size: .8rem; }
 .student-register-column-filter[hidden] { display: none; }
 .student-register-table input { box-sizing: border-box; width: 110px; min-height: 38px; padding: 7px 8px; border: 1px solid #cfd5df; border-radius: 7px; }
+.student-register-table .student-register-class-input { width: 130px; }
+.student-register-table input[type="checkbox"] { width: 18px; min-height: 18px; accent-color: #b42332; }
+.prayas-student-badge { display: inline-flex; align-items: center; gap: 6px; color: #9f1520; font-size: .78rem; font-weight: 850; white-space: nowrap; }
+.prayas-student-dot { display: inline-block; width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: #1f9d55; box-shadow: 0 0 0 3px #1f9d5526; }
 .applied-view-button { display: inline-grid; width: 32px; height: 32px; place-items: center; padding: 0; border: 0; border-radius: 6px; background: #fff0f1; color: #8d1725; font-size: .95rem; cursor: pointer; }
 .application-detail-dialog { width: min(760px, calc(100% - 24px)); max-height: 88vh; overflow: auto; padding: 22px; border: 0; border-radius: 14px; box-shadow: 0 20px 70px #10182850; margin: auto; }
 .application-detail-dialog::backdrop { background: #10182880; }
@@ -92,6 +99,44 @@ body.admin-page { overflow-x: clip; }
 .publications-print-requests-table { min-width: 1500px; }
 .publications-print-requests-table input { width: 115px; min-height: 38px; padding: 7px 8px; border: 1px solid #cfd5df; border-radius: 7px; }
 .fee-payments-table td:last-child button { margin: 0 5px 5px 0; }
+.admin-tms-school-brand { display:flex; align-items:center; gap:18px; margin-bottom:20px; padding:18px 22px; border:1px solid #e1e6ed; border-radius:16px; background:linear-gradient(135deg,#fff,#f7f9fc); }
+.admin-school-top-brand { display:flex; align-items:center; gap:24px; margin:20px auto 0; width:min(1400px, calc(100% - 40px)); padding:22px 30px; border:1px solid #e1e6ed; border-radius:18px; background:linear-gradient(135deg,#fff,#f7f9fc); box-shadow:0 10px 28px #15223810; }
+.admin-school-top-brand img { width:130px; height:130px; object-fit:contain; padding:10px; border-radius:16px; background:#fff; box-shadow:0 6px 20px #15223818; }
+.admin-school-top-brand h1 { margin:0 0 5px; font-size:clamp(1.5rem,3vw,2.4rem); }
+.admin-school-top-brand p { margin:0; }
+.admin-timetable-days { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.admin-timetable-day { border:1px solid #cfd5df; border-radius:999px; background:#fff; color:#344054; padding:9px 15px; font-weight:700; cursor:pointer; }
+.admin-timetable-day.is-selected { background:#b42332; border-color:#b42332; color:#fff; }
+.admin-timetable-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 16px; }
+.admin-timetable-table { min-width:900px; }
+.admin-timetable-cell { min-width:150px; white-space:normal !important; }
+.admin-timetable-cell strong { display:block; }
+.admin-timetable-cell small { display:block; color:#667085; margin:3px 0 7px; }
+.admin-timetable-cell button { border:1px dashed #b42332; border-radius:6px; background:#fff7f7; color:#9b1c2b; padding:6px 8px; cursor:pointer; font-weight:700; }
+.admin-timetable-cell .admin-timetable-edit { border:0; background:#edf1f6; color:#344054; margin-right:5px; }
+#admin-tms-assignment-form { display:none !important; }
+body.school-admin-compact .admin-school-top-brand .eyebrow,
+body.school-admin-compact #admin-tms-school-brand .eyebrow,
+body.school-admin-compact #admin-student-access-message,
+body.school-admin-compact #admissions-status,
+body.school-admin-compact #fee-payments-status,
+body.school-admin-compact #admissions-logout,
+body.school-admin-compact #applied-students-section .applied-students-header .eyebrow,
+body.school-admin-compact #applied-students-section .applied-students-header h2,
+body.school-admin-compact #applied-students-section .applied-students-header > div > p:not(.eyebrow),
+body.school-admin-compact #student-register-filters + .student-register-panel .student-register-heading h3,
+body.school-admin-compact #student-register-filters + .student-register-panel .student-register-heading p,
+body.school-admin-compact #admin-tms-section .applied-students-header .eyebrow,
+body.school-admin-compact #admin-tms-section .applied-students-header h2,
+body.school-admin-compact #admin-tms-section .applied-students-header > div > p:not(.eyebrow),
+body.school-admin-compact #fee-payments-section .applied-students-header .eyebrow,
+body.school-admin-compact #fee-payments-section .applied-students-header h2,
+body.school-admin-compact #fee-payments-section .applied-students-header > div > p:not(.eyebrow) { display:none; }
+.admin-tms-school-brand img { width:120px; height:120px; object-fit:contain; padding:8px; border-radius:14px; background:#fff; box-shadow:0 5px 18px #15223818; }
+.admin-tms-school-brand h3 { margin:0 0 5px; font-size:1.55rem; }
+.admin-tms-school-brand p { margin:0; }
+@media (max-width: 560px) { .admin-tms-school-brand { align-items:flex-start; flex-direction:column; } .admin-tms-school-brand img { width:150px; height:150px; } }
+@media (max-width: 560px) { .admin-school-top-brand { align-items:flex-start; flex-direction:column; width:calc(100% - 24px); padding:18px; } .admin-school-top-brand img { width:150px; height:150px; } }
 .admin-statement-field select {
   width: 100%;
   min-height: 2.75rem;

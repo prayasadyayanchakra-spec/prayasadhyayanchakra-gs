@@ -51,6 +51,7 @@ var VERIFIED_STUDENT_HEADERS = [
   'Aadhaar Number (Masked)', 'Caste', 'Class', 'Phone Number', 'Email',
   'Address', 'Admission Date', 'Application ID', 'Approved At', 'Approved By'
 ];
+var PRAYAS_STUDENT_HEADERS = ['Student ID', 'School Key', 'Monthly Fee Exempt', 'Admission Fee Exempt', 'Approved By', 'Approved At'];
 var FEE_PAYMENT_HEADERS = [
   'Payment ID', 'Submission ID', 'Submitted At', 'Student ID', 'Roll Number',
   'School Key', 'School Name', 'Class', 'Fee Period', 'Fee Type', 'Amount',
@@ -981,6 +982,10 @@ function handleNativeAction_(payload) {
       return listStatementErrors_(payload);
     case 'listFeePayments':
       return listFeePayments_(payload);
+    case 'listStudents':
+      return listStudents_(payload);
+    case 'updateStudentFeeExemptions':
+      return updateStudentFeeExemptions_(payload);
     case 'applicationHistory':
       return admissionApplicationHistory_(payload);
     case 'feePaymentHistory':
@@ -989,10 +994,205 @@ function handleNativeAction_(payload) {
       return updateAdmissionApplication_(payload);
     case 'updateFeePayment':
       return updateFeePayment_(payload);
+    case 'tmsSubmitTeacher':
+      return tmsSubmitTeacher_(payload);
+    case 'tmsTeacherRequests':
+      return tmsTeacherRequests_(payload);
+    case 'tmsReviewTeacher':
+      return tmsReviewTeacher_(payload);
+    case 'tmsAssignTeacher':
+      return tmsAssignTeacher_(payload);
+    case 'tmsRemoveTeacherAssignment':
+      return tmsRemoveTeacherAssignment_(payload);
+    case 'tmsSchoolAttendanceReport':
+      return tmsSchoolAttendanceReport_(payload);
+    case 'tmsLoginTeacher':
+      return tmsLoginTeacher_(payload);
+    case 'tmsTeacherContext':
+      return tmsTeacherContext_(payload);
+    case 'tmsStudentsForClass':
+      return tmsStudentsForClass_(payload);
+    case 'tmsSaveAttendance':
+      return tmsSaveAttendance_(payload);
+    case 'tmsAttendanceHistory':
+      return tmsAttendanceHistory_(payload);
     default:
       throw new Error('Unsupported request.');
   }
 }
+
+var TMS_TEACHER_HEADERS = ['Teacher ID', 'School ID', 'Name', 'Phone', 'Email', 'Qualifications', 'Subjects', 'Temp Password Hash', 'Password Salt', 'Status', 'Submitted At', 'Reviewed At', 'Reviewed By'];
+var TMS_ASSIGNMENT_HEADERS = ['Assignment ID', 'Teacher ID', 'School ID', 'Subject', 'Class', 'Section', 'Weekly Periods', 'Updated At', 'Updated By', 'Weekday', 'Period ID', 'Period Time', 'Class ID', 'Section ID', 'Subject ID'];
+var TMS_ATTENDANCE_HEADERS = ['Submission ID', 'Teacher ID', 'School ID', 'Class', 'Section', 'Subject', 'Attendance Date', 'Student ID', 'Student Name', 'Roll Number', 'Status', 'Submitted At'];
+
+function listStudents_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  var requestedSchool = String(payload.school || '').trim().toLowerCase();
+  var schools = admin.role === 'superadmin' && !requestedSchool ? Object.keys(STUDENT_ROSTER_SOURCES) : [admin.role === 'superadmin' ? requestedSchool : admin.school];
+  schools = schools.filter(function (school) { return STUDENT_ROSTER_SOURCES[school]; });
+  if (!schools.length) throw new Error('Choose an authorised school.');
+  if (admin.role !== 'superadmin' && schools[0] !== admin.school) throw new Error('You can only view your authorised school.');
+  var verifiedSheet = getVerifiedStudentSheet_();
+  var verified = verifiedSheet.getLastRow() > 1 ? verifiedSheet.getRange(2, 1, verifiedSheet.getLastRow() - 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues() : [];
+  var prayas = prayasStudentMap_();
+  var students = [], warnings = [];
+  schools.forEach(function (schoolKey) {
+    var source = STUDENT_ROSTER_SOURCES[schoolKey];
+    try {
+      var response = UrlFetchApp.fetch(source, { muteHttpExceptions: true });
+      if (response.getResponseCode() >= 400) throw new Error('HTTP ' + response.getResponseCode());
+      var rows = parseCsv(response.getContentText()), headers = (rows.shift() || []).map(normalizeHeader);
+      var classIndex = findColumn(headers, ['CLASS', 'ADMISSIONCLASS']), sectionIndex = findColumn(headers, ['SECTION']), nameIndex = findColumn(headers, ['STUDENTFULLNAME', 'NAME', 'STUDENTNAME']), fatherIndex = findColumn(headers, ['FATHERNAME', 'FATHERSNAME']), dobIndex = findColumn(headers, ['DATEOFBIRTH', 'DOB']), rollIndex = findColumn(headers, ['ROLLNUMBER', 'ROLLNO', 'ROLL']), idIndex = findColumn(headers, ['STUDENTID', 'ID']);
+      rows.forEach(function (row) {
+        var name = cell(row, nameIndex); if (!name) return;
+        var studentId = cell(row, idIndex), fatherName = cell(row, fatherIndex), dateOfBirth = cell(row, dobIndex);
+        var match = verified.find(function (item) { return (studentId && String(item[0]) === studentId) || (!studentId && String(item[2]) === schoolKey && normalizeKey(item[4]) === normalizeKey(name) && normalizeKey(item[5]) === normalizeKey(fatherName) && normalizeKey(item[7]) === normalizeKey(dateOfBirth)); });
+        var resolvedStudentId = studentId || (match ? match[0] : ''), approval = prayas[resolvedStudentId] || {};
+        students.push({ studentKey: studentId || schoolKey + '::' + name + '::' + dateOfBirth, studentId: resolvedStudentId, schoolKey: schoolKey, schoolName: source.name, name: name, fatherName: fatherName, dateOfBirth: dateOfBirth, className: cell(row, classIndex) || (match ? match[11] : ''), section: cell(row, sectionIndex), rollNumber: cell(row, rollIndex) || (match ? match[1] : ''), source: match ? 'verified' : 'roster', isPrayasStudent: Boolean(approval.monthlyFeeExempt || approval.admissionFeeExempt), monthlyFeeExempt: Boolean(approval.monthlyFeeExempt), admissionFeeExempt: Boolean(approval.admissionFeeExempt) });
+      });
+    } catch (error) { warnings.push(source.name + ': ' + error.message); }
+  });
+  return { ok: true, students: students, warnings: warnings };
+}
+
+function tmsSheet_(name, headers) {
+  if (name === 'ASSIGNMENTS') return tmsAssignmentSheet_(headers);
+  return getOrCreateConfiguredSheet_('TMS ' + name, headers);
+}
+
+function tmsAssignmentSheet_(headers) {
+  var spreadsheet = getAdmissionSpreadsheet_();
+  var sheet = spreadsheet.getSheetByName('TMS ASSIGNMENTS');
+  if (!sheet) return getOrCreateConfiguredSheet_('TMS ASSIGNMENTS', headers, spreadsheet);
+
+  // Migrate the original assignment sheet in place so existing records are preserved.
+  var legacyHeaders = headers.slice(0, 9);
+  var columnCount = Math.max(sheet.getLastColumn(), legacyHeaders.length);
+  var actualHeaders = sheet.getRange(1, 1, 1, columnCount).getDisplayValues()[0];
+  var isLegacyAssignmentSheet = legacyHeaders.every(function(header, index) {
+    return String(actualHeaders[index] || '').trim() === header;
+  });
+
+  if (isLegacyAssignmentSheet && headers.length > legacyHeaders.length) {
+    sheet.getRange(1, legacyHeaders.length + 1, 1, headers.length - legacyHeaders.length)
+      .setValues([headers.slice(legacyHeaders.length)]);
+    return sheet;
+  }
+
+  return getOrCreateConfiguredSheet_('TMS ASSIGNMENTS', headers, spreadsheet);
+}
+function tmsAdmin_(payload, roles) {
+  var actor = admissionAdminForToken_(payload.token);
+  if (roles.indexOf(actor.role) < 0) throw new Error('You are not authorised for this TMS action.');
+  return actor;
+}
+function tmsId_(prefix) { return prefix + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 16).toUpperCase(); }
+function tmsValue_(value, label, max) { return requiredText_(value, label, max || 160); }
+function tmsRows_(sheet) { return sheet.getLastRow() < 2 ? [] : sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues(); }
+function tmsRecord_(headers, row) { var out = {}; headers.forEach(function(h, i) { out[h] = row[i] === undefined ? '' : row[i]; }); return out; }
+function tmsAllowedSchool_(actor, school) { return actor.role === 'superadmin' || String(actor.school) === String(school); }
+
+function tmsSubmitTeacher_(payload) {
+  var actor = tmsAdmin_(payload, ['school-admin']);
+  var school = actor.school;
+  var name = tmsValue_(payload.name, 'Teacher name', 120), email = tmsValue_(payload.email, 'Email', 160).toLowerCase();
+  var password = tmsValue_(payload.password, 'Temporary password', 128);
+  if (password.length < 8) throw new Error('Temporary password must be at least 8 characters.');
+  var sheet = tmsSheet_('TEACHERS', TMS_TEACHER_HEADERS), rows = tmsRows_(sheet);
+  if (rows.some(function(r) { return String(r[4]).toLowerCase() === email && String(r[9]) !== 'REJECTED'; })) throw new Error('A teacher with this email is already registered.');
+  var salt = Utilities.getUuid(), id = tmsId_('TCH');
+  sheet.appendRow([id, school, name, tmsValue_(payload.phone, 'Phone', 40), email, tmsValue_(payload.qualifications, 'Qualifications', 240), tmsValue_(payload.subjects, 'Subjects', 240), admissionPasswordHash_(password, salt), salt, 'PENDING', getTimestamp(), '', '']);
+  return { ok: true, teacherId: id, status: 'PENDING' };
+}
+
+function tmsTeacherRequests_(payload) {
+  var actor = tmsAdmin_(payload, ['superadmin', 'school-admin']);
+  var teachers = tmsRows_(tmsSheet_('TEACHERS', TMS_TEACHER_HEADERS)).map(function(r) { return tmsRecord_(TMS_TEACHER_HEADERS, r); });
+  if (actor.role !== 'superadmin') teachers = teachers.filter(function(t) { return String(t['School ID']) === String(actor.school); });
+  var assignments = tmsRows_(tmsSheet_('ASSIGNMENTS', TMS_ASSIGNMENT_HEADERS)).map(function(r) { return tmsRecord_(TMS_ASSIGNMENT_HEADERS, r); });
+  teachers.forEach(function(t) { t.assignments = assignments.filter(function(a) { return String(a['Teacher ID']) === String(t['Teacher ID']); }); delete t['Temp Password Hash']; delete t['Password Salt']; });
+  return { ok: true, teachers: teachers };
+}
+
+function tmsReviewTeacher_(payload) {
+  var actor = tmsAdmin_(payload, ['superadmin']);
+  var decision = String(payload.decision || '').toUpperCase(); if (['APPROVED', 'REJECTED'].indexOf(decision) < 0) throw new Error('Choose approve or reject.');
+  var sheet = tmsSheet_('TEACHERS', TMS_TEACHER_HEADERS), rowNo = findCellRow_(sheet, 1, payload.teacherId); if (!rowNo) throw new Error('Teacher request not found.');
+  var teacherRow = sheet.getRange(rowNo, 1, 1, TMS_TEACHER_HEADERS.length).getValues()[0];
+  sheet.getRange(rowNo, 10, 1, 4).setValues([[decision, teacherRow[10], getTimestamp(), actor.username]]);
+  return { ok: true, teacherId: payload.teacherId, status: decision };
+}
+
+function tmsAssignTeacher_(payload) {
+  var actor = tmsAdmin_(payload, ['school-admin']);
+  var teachers = tmsRows_(tmsSheet_('TEACHERS', TMS_TEACHER_HEADERS));
+  var teacher = teachers.find(function(r) { return String(r[0]) === String(payload.teacherId); });
+  if (!teacher || String(teacher[1]) !== String(actor.school) || String(teacher[9]) !== 'APPROVED') throw new Error('Only approved teachers from your school can be assigned.');
+  var subject = tmsValue_(payload.subject, 'Subject', 100), className = tmsValue_(payload.className, 'Class', 80), section = tmsValue_(payload.section, 'Section', 40), periods = Number(payload.weeklyPeriods), weekday = String(payload.weekday || 'Monday').trim(), periodId = String(payload.periodId || 'P1').trim();
+  if (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(weekday) < 0) throw new Error('Choose a weekday from Monday to Saturday.');
+  if (!/^P[1-9][0-9]*$/.test(periodId)) throw new Error('Choose a valid period.');
+  if (!Number.isInteger(periods) || periods < 1 || periods > 50) throw new Error('Weekly periods must be between 1 and 50.');
+  var sheet = tmsSheet_('ASSIGNMENTS', TMS_ASSIGNMENT_HEADERS), id = tmsId_('ASN');
+  var rows = tmsRows_(sheet), conflict = rows.some(function(r) { return String(r[2]) === String(actor.school) && String(r[9]) === weekday && String(r[10]) === periodId && String(r[4]) === className && String(r[5]) === section && String(r[0]) !== String(payload.assignmentId || ''); });
+  if (conflict) throw new Error('This class and section already has an assignment for that weekday and period.');
+  var teacherConflict = rows.some(function(r) { return String(r[2]) === String(actor.school) && String(r[9]) === weekday && String(r[10]) === periodId && String(r[1]) === String(payload.teacherId) && String(r[0]) !== String(payload.assignmentId || ''); });
+  if (teacherConflict) throw new Error('This teacher already has an assignment in that period on the selected weekday.');
+  var values = [payload.assignmentId || id, payload.teacherId, actor.school, subject, className, section, periods, getTimestamp(), actor.username, weekday, periodId, String(payload.periodTime || '').trim(), String(payload.classId || className), String(payload.sectionId || section), String(payload.subjectId || subject)];
+  if (payload.assignmentId) { var rowNo = findCellRow_(sheet, 1, payload.assignmentId); if (!rowNo) throw new Error('Assignment not found.'); sheet.getRange(rowNo, 1, 1, TMS_ASSIGNMENT_HEADERS.length).setValues([values]); } else sheet.appendRow(values);
+  return { ok: true, assignmentId: payload.assignmentId || id };
+}
+
+function tmsRemoveTeacherAssignment_(payload) {
+  var actor = tmsAdmin_(payload, ['school-admin']);
+  var sheet = tmsSheet_('ASSIGNMENTS', TMS_ASSIGNMENT_HEADERS), rowNo = findCellRow_(sheet, 1, payload.assignmentId);
+  if (!rowNo) throw new Error('Assignment not found.');
+  if (String(sheet.getRange(rowNo, 3).getValue()) !== String(actor.school)) throw new Error('You can only remove assignments for your school.');
+  sheet.deleteRow(rowNo); return { ok: true, assignmentId: payload.assignmentId };
+}
+
+function tmsLoginTeacher_(payload) {
+  var email = String(payload.email || '').trim().toLowerCase(), password = String(payload.password || '');
+  var rows = tmsRows_(tmsSheet_('TEACHERS', TMS_TEACHER_HEADERS)), teacher = rows.find(function(r) { return String(r[4]).toLowerCase() === email; });
+  if (!teacher || String(teacher[9]) !== 'APPROVED' || !secureStringEquals_(admissionPasswordHash_(password, teacher[8]), teacher[7])) throw new Error('Invalid credentials or teacher approval is still pending.');
+  var safe = { teacherId: teacher[0], schoolId: teacher[1], name: teacher[2], email: teacher[4] }, token = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put('tms-teacher-session:' + token, JSON.stringify(safe), ADMISSIONS_SESSION_TTL_SECONDS);
+  return { ok: true, token: token, teacher: safe };
+}
+
+function tmsTeacherContext_(payload) {
+  var raw = CacheService.getScriptCache().get('tms-teacher-session:' + payload.teacherToken); if (!raw) throw new Error('Teacher session expired. Sign in again.');
+  var teacher = JSON.parse(raw), assignments = tmsRows_(tmsSheet_('ASSIGNMENTS', TMS_ASSIGNMENT_HEADERS)).filter(function(r) { return String(r[1]) === String(teacher.teacherId) && String(r[2]) === String(teacher.schoolId); }).map(function(r) { return tmsRecord_(TMS_ASSIGNMENT_HEADERS, r); });
+  return { ok: true, teacher: teacher, assignments: assignments };
+}
+
+function tmsTeacherFromToken_(token) { var raw = CacheService.getScriptCache().get('tms-teacher-session:' + token); if (!raw) throw new Error('Teacher session expired. Sign in again.'); return JSON.parse(raw); }
+function tmsStudentsForClass_(payload) {
+  var teacher = tmsTeacherFromToken_(payload.teacherToken), assignments = tmsRows_(tmsSheet_('ASSIGNMENTS', TMS_ASSIGNMENT_HEADERS));
+  var allowed = assignments.some(function(r) { return String(r[1]) === String(teacher.teacherId) && String(r[2]) === String(teacher.schoolId) && String(r[4]) === String(payload.className) && String(r[5]) === String(payload.section) && String(r[3]) === String(payload.subject); });
+  if (!allowed) throw new Error('This class, section, and subject are not assigned to you.');
+  var source = STUDENT_ROSTER_SOURCES[teacher.schoolId]; if (!source) return { ok: true, students: [] };
+  var response = UrlFetchApp.fetch(source, { muteHttpExceptions: true }); if (response.getResponseCode() >= 400) throw new Error('Student register is unavailable.');
+  var rows = parseCsv(response.getContentText()), headers = rows.shift() || [], find = function(names) { return headers.findIndex(function(h) { return names.indexOf(normalizeKey(h)) >= 0; }); };
+  var classIndex = find(['CLASS', 'ADMISSION CLASS']), sectionIndex = find(['SECTION']), nameIndex = find(['STUDENT FULL NAME', 'NAME', 'STUDENT NAME']), rollIndex = find(['ROLL NUMBER', 'ROLL']), idIndex = find(['STUDENT ID', 'ID']);
+  return { ok: true, students: rows.map(function(r) { return { studentId: cell(r, idIndex), name: cell(r, nameIndex), rollNumber: cell(r, rollIndex), className: cell(r, classIndex), section: cell(r, sectionIndex) }; }).filter(function(s) { return s.name && (!s.className || s.className === String(payload.className)) && (!s.section || s.section === String(payload.section)); }) };
+}
+
+function tmsSaveAttendance_(payload) {
+  var teacher = tmsTeacherFromToken_(payload.teacherToken), students = payload.students || [], date = tmsValue_(payload.date, 'Attendance date', 20), subject = tmsValue_(payload.subject, 'Subject', 100), className = tmsValue_(payload.className, 'Class', 80), section = tmsValue_(payload.section, 'Section', 40);
+  if (!students.length) throw new Error('Select at least one student.');
+  var assignmentRows = tmsRows_(tmsSheet_('ASSIGNMENTS', TMS_ASSIGNMENT_HEADERS));
+  if (!assignmentRows.some(function(r) { return String(r[1]) === String(teacher.teacherId) && String(r[2]) === String(teacher.schoolId) && String(r[3]) === subject && String(r[4]) === className && String(r[5]) === section; })) throw new Error('This class is not assigned to you.');
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = tmsSheet_('ATTENDANCE', TMS_ATTENDANCE_HEADERS), existing = tmsRows_(sheet);
+    if (existing.some(function(r) { return String(r[2]) === String(teacher.schoolId) && String(r[3]) === className && String(r[4]) === section && String(r[5]) === subject && String(r[6]) === date; })) throw new Error('Attendance has already been submitted for this class, section, subject, and date.');
+    var submission = tmsId_('ATT'), rows = students.map(function(s) { var status = String(s.status || '').toUpperCase(); if (['PRESENT', 'ABSENT'].indexOf(status) < 0) throw new Error('Each student must be marked Present or Absent.'); return [submission, teacher.teacherId, teacher.schoolId, className, section, subject, date, s.studentId || '', tmsValue_(s.name, 'Student name', 160), s.rollNumber || '', status, getTimestamp()]; });
+    appendRows(sheet, rows); return { ok: true, submissionId: submission, count: rows.length };
+  } finally { lock.releaseLock(); }
+}
+
+function tmsAttendanceHistory_(payload) { var teacher = tmsTeacherFromToken_(payload.teacherToken); return { ok: true, records: tmsRows_(tmsSheet_('ATTENDANCE', TMS_ATTENDANCE_HEADERS)).filter(function(r) { return String(r[1]) === String(teacher.teacherId) && String(r[2]) === String(teacher.schoolId); }).map(function(r) { return tmsRecord_(TMS_ATTENDANCE_HEADERS, r); }) }; }
+function tmsSchoolAttendanceReport_(payload) { var actor = tmsAdmin_(payload, ['superadmin', 'school-admin']), rows = tmsRows_(tmsSheet_('ATTENDANCE', TMS_ATTENDANCE_HEADERS)); if (actor.role !== 'superadmin') rows = rows.filter(function(r) { return String(r[2]) === String(actor.school); }); return { ok: true, records: rows.map(function(r) { return tmsRecord_(TMS_ATTENDANCE_HEADERS, r); }) }; }
 
 function getAdmissionSpreadsheet_() {
   var id = PropertiesService.getScriptProperties().getProperty(ADMISSIONS_SPREADSHEET_PROPERTY);
@@ -1043,6 +1243,37 @@ function getWebsiteRequestsSheet_() {
 
 function getVerifiedStudentSheet_() {
   return getOrCreateConfiguredSheet_('VERIFIED STUDENTS', VERIFIED_STUDENT_HEADERS);
+}
+
+function getPrayasStudentSheet_() {
+  return getOrCreateConfiguredSheet_('PRAYAS STUDENTS', PRAYAS_STUDENT_HEADERS);
+}
+
+function booleanSheetValue_(value) {
+  return /^(true|yes|1|approved)$/i.test(String(value || '').trim());
+}
+
+function prayasStudentMap_() {
+  var sheet = getPrayasStudentSheet_(), map = {};
+  if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, PRAYAS_STUDENT_HEADERS.length).getDisplayValues().forEach(function (row) {
+    if (row[0]) map[String(row[0])] = { monthlyFeeExempt: booleanSheetValue_(row[2]), admissionFeeExempt: booleanSheetValue_(row[3]) };
+  });
+  return map;
+}
+
+function updateStudentFeeExemptions_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  if (admin.role !== 'superadmin') throw new Error('Only the Super Admin can approve Prayas Student fee exemptions.');
+  var studentId = requiredText_(payload.studentId, 'Student ID', 80), school = String(payload.school || '').trim().toLowerCase();
+  if (!SCHOOL_FEE_SOURCES[school]) throw new Error('Choose a valid school.');
+  var verified = getVerifiedStudentSheet_(), studentRow = findCellRow_(verified, 1, studentId);
+  if (!studentRow) throw new Error('The verified student record was not found.');
+  var verifiedRow = verified.getRange(studentRow, 1, 1, VERIFIED_STUDENT_HEADERS.length).getDisplayValues()[0];
+  if (verifiedRow[2] !== school) throw new Error('The student does not belong to the selected school.');
+  var sheet = getPrayasStudentSheet_(), rowNumber = findCellRow_(sheet, 1, studentId), values = [studentId, school, Boolean(payload.monthlyFeeExempt), Boolean(payload.admissionFeeExempt), admin.username, getTimestamp()];
+  if (rowNumber) sheet.getRange(rowNumber, 1, 1, PRAYAS_STUDENT_HEADERS.length).setValues([values]);
+  else sheet.appendRow(values);
+  return { ok: true, studentId: studentId, isPrayasStudent: values[2] || values[3], monthlyFeeExempt: values[2], admissionFeeExempt: values[3] };
 }
 
 function getFeePaymentSheet_() {
@@ -1524,6 +1755,7 @@ function newStudentId_(schoolKey) {
   var prefix = schoolKey === 'brahmaputra' ? 'BRA' : schoolKey === 'mohuramukh' ? 'MOH' : 'BOK';
   var id = '';
   var sheet = getVerifiedStudentSheet_();
+  var prayas = prayasStudentMap_();
   do {
     id = 'PAC-' + prefix + '-' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy') + '-' +
       Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase();
@@ -1797,7 +2029,10 @@ function findVerifiedStudentByRoll_(rollNumber, schoolKey, className, studentId)
       schoolName: row[3],
       fullName: row[4],
       className: row[11],
-      admissionDate: row[15]
+      admissionDate: row[15],
+      monthlyFeeExempt: Boolean(prayas[row[0]] && prayas[row[0]].monthlyFeeExempt),
+      admissionFeeExempt: Boolean(prayas[row[0]] && prayas[row[0]].admissionFeeExempt),
+      isPrayasStudent: Boolean(prayas[row[0]] && (prayas[row[0]].monthlyFeeExempt || prayas[row[0]].admissionFeeExempt))
     };
   });
   if (matches.length > 1) {
@@ -2013,7 +2248,7 @@ function feeDashboardForStudent_(student) {
 
   var monthlyDues = [];
   var today = studentFeeDate_();
-  for (var periodNumber = firstPeriod; classFee.monthlyFee != null && classFee.monthlyFee > 0 && periodNumber <= lastPeriod; periodNumber += 1) {
+  for (var periodNumber = firstPeriod; !student.monthlyFeeExempt && classFee.monthlyFee != null && classFee.monthlyFee > 0 && periodNumber <= lastPeriod; periodNumber += 1) {
     var year = Math.floor((periodNumber - 1) / 12);
     var month = ((periodNumber - 1) % 12) + 1;
     var period = monthPeriod_(year, month);
@@ -2081,7 +2316,10 @@ function feeDashboardForStudent_(student) {
       schoolKey: student.schoolKey,
       schoolName: student.schoolName,
       fullName: student.fullName,
-      className: student.className
+      className: student.className,
+      isPrayasStudent: Boolean(student.isPrayasStudent),
+      monthlyFeeExempt: Boolean(student.monthlyFeeExempt),
+      admissionFeeExempt: Boolean(student.admissionFeeExempt)
     },
     monthlyDues: monthlyDues,
     yearlyDues: yearlyDues,
@@ -2106,6 +2344,7 @@ function createStudentFeePaymentIntent_(payload) {
   var student = studentResult.student;
   if (!student) throw new Error('Student not found or not yet verified.');
   var feeType = String(payload.feeType || '').trim().toLowerCase();
+  if (feeType === 'monthly' && student.monthlyFeeExempt) throw new Error('This student is approved as a Prayas Student and does not have a monthly fee due.');
   var period = requiredText_(payload.period, 'Fee period', 16);
   validateStudentFeePeriod_(student, feeType, period);
   if (studentPeriodExists_(student, feeType, period)) throw new Error('A payment is already recorded or pending for this fee period.');

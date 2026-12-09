@@ -28,7 +28,7 @@
   function decorateExistingNavigation() {
     const links = document.querySelectorAll(".navbar .nav-links a, .navbar .nav-links button, .school-page > header .nav-menu a");
     links.forEach((link) => {
-      if (link.querySelector("svg, .main-nav-icon")) return;
+      if (link.querySelector("svg, .main-nav-icon, i[class*='fa-'], i[class*='fa ']")) return;
       const name = iconForLabel(link.textContent);
       if (name) link.insertAdjacentHTML("afterbegin", icon(name));
     });

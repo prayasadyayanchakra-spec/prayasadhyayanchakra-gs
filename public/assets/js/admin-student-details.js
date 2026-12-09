@@ -172,7 +172,7 @@
       <tr>
         <td>${escapeHTML(row.admissionDate || "-")}</td>
         <td>${escapeHTML(row.studentId || "-")}</td>
-        <td>${escapeHTML(row.name || "-")}</td>
+        <td>${escapeHTML(row.name || "-")}${row.isPrayasStudent ? ' <span class="prayas-student-badge"><span class="prayas-student-dot" aria-hidden="true"></span>Prayas Student</span>' : ''}</td>
         <td>${escapeHTML(row.fatherName || "-")}</td>
         <td>${escapeHTML(row.motherName || "-")}</td>
         <td>${escapeHTML(row.phoneNumber || "-")}</td>
@@ -292,9 +292,15 @@
           studentRows = studentRows.map((student) => {
             const assignment = assignmentRows.find((record) => (student.studentId && record.studentId === student.studentId) || (
               normalize(record.name) === normalize(student.name) && normalize(record.fatherName) === normalize(student.fatherName) &&
-              normalize(record.dateOfBirth) === normalize(student.dateOfBirth) && normalize(record.className) === normalize(student.className)
+              normalize(record.dateOfBirth) === normalize(student.dateOfBirth)
             ));
-            return assignment ? { ...student, rollNumber: assignment.rollNumber || student.rollNumber, section: assignment.section || student.section } : student;
+            return assignment ? {
+              ...student,
+              className: assignment.className || student.className,
+              rollNumber: assignment.rollNumber || student.rollNumber,
+              section: assignment.section || student.section,
+              isPrayasStudent: Boolean(assignment.isPrayasStudent)
+            } : student;
           });
         } catch (assignmentError) {
           console.warn('Secure student assignments are unavailable in this admin session:', assignmentError);

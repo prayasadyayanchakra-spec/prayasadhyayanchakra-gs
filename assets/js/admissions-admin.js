@@ -10,7 +10,8 @@
   const schoolAdminForm = document.getElementById('school-admin-form');
   const results = document.getElementById('applied-students-results');
   const count = document.getElementById('applied-students-count');
-  const logoutButton = document.getElementById('admissions-logout');
+  const logoutButtons = document.querySelectorAll('#admissions-logout, #adminNavLogout');
+  const navLogoutButton = document.getElementById('adminNavLogout');
   const detailDialog = document.getElementById('application-detail-dialog');
   const detailBody = document.getElementById('application-detail-body');
   const historyPanel = document.getElementById('application-history');
@@ -22,7 +23,13 @@
   const feeCount = document.getElementById('fee-payments-count');
   const feeHistory = document.getElementById('fee-payment-history');
   document.querySelectorAll('#adminLoginLink, #adminSidebarLoginLink').forEach((link) => {
-    link.addEventListener('click', () => section.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    link.addEventListener('click', () => {
+      if (link.id === 'adminLoginLink' && user && navLogoutButton) {
+        navLogoutButton.hidden = !navLogoutButton.hidden;
+        return;
+      }
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   });
   document.querySelectorAll('[data-admin-protected-target]').forEach((link) => {
     link.addEventListener('click', (event) => {
@@ -256,7 +263,8 @@
     document.getElementById('admissions-auth').hidden = true;
     const schoolAccess = user.role === 'superadmin' || user.role === 'school-admin';
     tools.hidden = !schoolAccess;
-    logoutButton.hidden = false;
+    document.getElementById('admissions-logout').hidden = false;
+    if (navLogoutButton) navLogoutButton.hidden = true;
     schoolAdminForm.hidden = user.role !== 'superadmin';
     if (user.role !== 'superadmin') filterForm.elements.school.disabled = true;
     if (user.role !== 'superadmin') feeFilterForm.elements.school.disabled = true;
@@ -290,7 +298,7 @@
     document.getElementById('admissions-auth').hidden = false;
     bootstrapForm.hidden = true;
     loginForm.hidden = false;
-    logoutButton.hidden = true;
+    logoutButtons.forEach((button) => { button.hidden = true; });
     filterForm.elements.school.disabled = false;
     feeFilterForm.elements.school.disabled = false;
     results.replaceChildren();
@@ -513,7 +521,7 @@
   document.getElementById('fee-payments-export').addEventListener('click', exportFeePayments);
   document.getElementById('applied-students-clear').addEventListener('click', () => { filterForm.reset(); loadApplications(); });
   document.getElementById('applied-students-export').addEventListener('click', exportApplications);
-  logoutButton.addEventListener('click', () => signOut(true));
+  logoutButtons.forEach((button) => button.addEventListener('click', () => signOut(true)));
   document.getElementById('application-detail-close').addEventListener('click', () => detailDialog.close());
   detailDialog.addEventListener('click', (event) => {
     if (event.target === detailDialog) detailDialog.close();

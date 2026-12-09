@@ -185,6 +185,15 @@
   function init() {
     const refresh = $("admin-analytics-refresh");
     if (!refresh) return;
+    document.querySelectorAll('a[href="#admin-analytics-section"]').forEach((link) => {
+      link.addEventListener("click", (event) => {
+        const section = $("admin-analytics-section");
+        if (!section) return;
+        event.preventDefault();
+        const target = section.hidden ? $("applied-students-section") : section;
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
     refresh.addEventListener("click", loadAnalytics);
     document.addEventListener("prayas:admin-login", (event) => show(event.detail));
   }

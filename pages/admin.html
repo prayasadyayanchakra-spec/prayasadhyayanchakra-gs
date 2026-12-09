@@ -16,9 +16,12 @@
     </a>
     <ul class="nav-links">
       <li><a href="../index.html"><i class="fas fa-home"></i> Public Home</a></li>
+      <li><a href="#admin-analytics-section"><i class="fas fa-chart-line"></i> Dashboard</a></li>
       <li><a href="#applied-students-section"><i class="fas fa-clipboard-list"></i> Admission</a></li>
       <li><a href="#fee-payments-section" data-admin-protected-target><i class="fas fa-credit-card"></i> Payment</a></li>
       <li><a href="#applied-students-section"><i class="fas fa-users"></i> Students</a></li>
+      <li><a href="#admin-tms-section" data-admin-protected-target><i class="fas fa-chalkboard-user"></i> Teachers</a></li>
+      <li><a href="#admin-timetable-section" data-admin-protected-target><i class="fas fa-calendar-week"></i> Timetable</a></li>
       <li id="chitrakala-admin-nav" hidden><a href="#chitrakala-admin-section"><i class="fas fa-paintbrush"></i> Chitrakala</a></li>
       <li id="book-rally-admin-nav" hidden><a href="#book-rally-admin-section"><i class="fas fa-book"></i> Book Rally</a></li>
       <li id="computer-admin-nav" hidden><a href="#computer-admin-section"><i class="fas fa-computer"></i> Computer</a></li>
@@ -27,9 +30,11 @@
       <li id="amar-pathar-admin-nav" hidden><a href="#amar-pathar-admin-section"><i class="fas fa-bookmark"></i> Amar Pathar</a></li>
       <li id="kabya-admin-nav" hidden><a href="#kabya-admin-section"><i class="fas fa-pen-fancy"></i> Kabya Kanan</a></li>
       <li><button id="adminLoginLink" class="nav-login-link admin-nav-login" type="button"><i class="fas fa-lock"></i> Admin</button></li>
+      <li><button id="adminNavLogout" class="nav-login-link admin-nav-logout" type="button" hidden><i class="fas fa-right-from-bracket"></i> Logout</button></li>
     </ul>
   </nav>
 
+  <div id="admin-school-top-brand" class="admin-school-top-brand" hidden><img id="admin-school-top-logo" alt=""><div><p class="eyebrow">School administration</p><h1 id="admin-school-top-name"></h1><p id="admin-school-top-subtitle">Teacher Management System</p></div></div>
   <div class="admin-shell">
     <aside class="admin-sidebar" aria-label="Admin navigation">
       <div class="admin-sidebar-brand">
@@ -47,6 +52,7 @@
         <a href="payment-verify.html"><span>✓</span>Payment Verify</a>
         <a href="#applied-students-section"><span>✎</span>Applied Students</a>
         <a href="#fee-payments-section" data-secure-admin-link hidden><span>₹</span>Fee Payments</a>
+        <a href="#admin-tms-section" data-admin-protected-target><span><i class="fas fa-chalkboard-user" aria-hidden="true"></i></span>Teacher Management</a>
         <a href="publications/publications.html"><span>▥</span>Publication Ledger</a>
         <a href="book-rally/bookrally.html?admin=superadmin#publication-party-balances"><span>◈</span>Publication Party Balances</a>
         <a href="amar-pathar/amarpathar.html?admin=superadmin#amar-party-balances"><span>◆</span>Amar Pathar Party Balance</a>
@@ -472,6 +478,20 @@
       <h3>Approved cash payments</h3>
       <div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Payment</th><th>Student ID</th><th>Class</th><th>Fee type</th><th>Month</th><th>Amount</th><th>Date</th><th>Approved by</th></tr></thead><tbody id="kabya-admin-payments"></tbody></table></div>
     </section>
+    <section id="admin-tms-section" class="applied-students-section" hidden>
+      <div id="admin-tms-school-brand" class="admin-tms-school-brand" hidden><img id="admin-tms-school-logo" alt=""><div><p class="eyebrow">School administration</p><h3 id="admin-tms-school-name"></h3><p id="admin-tms-school-subtitle">Teacher Management System</p></div></div>
+      <div class="applied-students-header"><div><div class="section-logo-container"><i class="fas fa-chalkboard-teacher"></i></div><p class="eyebrow">Teacher Management System</p><h2>Teachers and attendance</h2><p id="admin-tms-scope">Manage teachers for your school.</p></div><button id="admin-tms-refresh" class="applied-secondary" type="button">Refresh</button></div>
+      <form id="admin-tms-teacher-form" class="school-admin-form"><h3>Add teacher account</h3><label>Name<input name="name" required></label><label>Phone<input name="phone" required></label><label>Email<input name="email" type="email" required></label><label>Qualifications<input name="qualifications" required></label><label>Subjects<input name="subjects" placeholder="English, Science" required></label><label>Temporary password<input name="password" type="password" minlength="8" required></label><button class="applied-primary" type="submit">Submit for Super Admin approval</button></form>
+      <form id="admin-tms-assignment-form" class="school-admin-form"><h3>Assign approved teacher</h3><label>Teacher<select name="teacherId" id="admin-tms-teacher-select" required></select></label><label>Subject<input name="subject" required></label><label>Class<input name="className" required></label><label>Section<input name="section" required></label><label>Weekly periods<input name="weeklyPeriods" type="number" min="1" max="50" required></label><button class="applied-primary" type="submit">Save assignment</button></form>
+      <p id="admin-tms-status" class="applied-status" role="status"></p><div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Teacher</th><th data-tms-school-column>School</th><th>Email</th><th>Status</th><th>Assignments</th><th>Action</th></tr></thead><tbody id="admin-tms-results"><tr><td colspan="6">Sign in to manage teachers.</td></tr></tbody></table></div>
+    </section>
+    <section id="admin-timetable-section" class="applied-students-section" hidden>
+      <div class="applied-students-header"><div><p class="eyebrow">Weekly timetable</p><h2>Class timetable</h2><p id="admin-timetable-selected">Monday</p></div><button id="admin-timetable-refresh" class="applied-secondary" type="button">Refresh</button></div>
+      <div id="admin-timetable-days" class="admin-timetable-days" role="tablist" aria-label="Weekday filters"></div>
+      <div class="admin-timetable-actions"><button id="admin-timetable-copy" class="applied-secondary" type="button">Copy to another day</button><button id="admin-timetable-clear" class="applied-secondary" type="button">Clear selected day</button><button id="admin-timetable-save" class="applied-primary" type="button">Save changes</button></div>
+      <div class="applied-table-wrap"><table class="applied-table admin-timetable-table"><thead id="admin-timetable-head"></thead><tbody id="admin-timetable-body"></tbody></table></div>
+      <form id="admin-timetable-assignment-form" class="school-admin-form" hidden><h3>Assign timetable cell</h3><input name="assignmentId" type="hidden"><input name="weekday" type="hidden"><input name="periodId" type="hidden"><label>Teacher<select name="teacherId" id="admin-timetable-teacher" required></select></label><label>Subject<input name="subject" required></label><label>Class<select name="className" id="admin-timetable-class" required><option value="">Select class</option></select></label><label>Section<select name="section" id="admin-timetable-section" required><option value="">Select section</option></select></label><label>Period time<input name="periodTime" placeholder="09:00–09:45"></label><label>Periods configured<input name="weeklyPeriods" type="number" min="1" max="50" value="6" required></label><div><button class="applied-primary" type="submit">Save cell</button><button id="admin-timetable-cancel" class="applied-secondary" type="button">Cancel</button></div></form>
+    </section>
     <section id="fee-payments-section" class="applied-students-section" hidden>
       <div class="applied-students-header">
         <div>
@@ -511,6 +531,7 @@
   <script src="../assets/js/trading-institution-admin.js?v=publications-payment-v1"></script>
   <script src="../assets/js/cash-institution-admin.js?v=2"></script>
   <script src="../assets/js/admissions-admin.js?v=chitrakala-1"></script>
+  <script src="../assets/js/admin-teacher-management.js?v=1"></script>
   <script src="../assets/js/sangeet-admin.js?v=1"></script>
   <script src="../assets/js/admin-student-details.js"></script>
   <script src="../assets/js/admin-analytics.js"></script>

@@ -7,6 +7,8 @@
   const notice = document.getElementById('admission-notice');
   const upiPanel = document.getElementById('upi-panel');
   const cashNote = document.getElementById('cash-note');
+  const paymentOptions = document.querySelector('.payment-options');
+  const admissionExemptionNote = document.getElementById('admission-exemption-note');
   const utrField = document.getElementById('utr-field');
   const utrInput = document.getElementById('utr');
   const qrPanel = document.getElementById('admission-qr');
@@ -24,6 +26,10 @@
   let paymentBusy = false;
   let pendingSelection = null;
   let classRequestNumber = 0;
+  let admissionFeeExempt = false;
+  let exemptionCheckTimer = 0;
+  let exemptionCheckNumber = 0;
+  let lastExemptionIdentity = '';
 
   function simplifyPaymentChoices() {
     form.querySelectorAll('.payment-option').forEach((option) => {
@@ -110,9 +116,61 @@
     document.getElementById('summary-student').textContent = form.elements.fullName.value.trim() || 'Enter student name';
     document.getElementById('summary-class').textContent = classSelect.value || 'Not selected';
     const selected = feeByClass.get(classSelect.value);
-    document.getElementById('summary-fee').textContent = selected && selected.admissionFee != null
+    document.getElementById('summary-fee').textContent = admissionFeeExempt ? 'Exempt — Prayas Student' : selected && selected.admissionFee != null
       ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(selected.admissionFee)
       : '—';
+  }
+
+  async function checkAdmissionExemption(force) {
+    const identity = {
+      school: schoolSelect.value,
+      fullName: form.elements.fullName.value.trim(),
+      fatherName: form.elements.fatherName.value.trim(),
+      dateOfBirth: form.elements.dateOfBirth.value
+    };
+    if (!identity.school || !identity.fullName || !identity.fatherName || !identity.dateOfBirth) {
+      admissionFeeExempt = false;
+      admissionExemptionNote.hidden = true;
+      paymentOptions.hidden = false;
+      updateSummary();
+      togglePaymentPanels();
+      return false;
+    }
+    if (paymentIntent || utrInput.value.trim()) return false;
+    const identityKey = [identity.school, identity.fullName.toLowerCase(), identity.fatherName.toLowerCase(), identity.dateOfBirth].join('|');
+    if (!force && identityKey === lastExemptionIdentity) return admissionFeeExempt;
+    const checkNumber = ++exemptionCheckNumber;
+    const result = await window.PACNativeForms.request('checkAdmissionFeeExemption', identity);
+    if (checkNumber !== exemptionCheckNumber) return false;
+    lastExemptionIdentity = identityKey;
+    admissionFeeExempt = Boolean(result.exempt);
+    admissionExemptionNote.hidden = !admissionFeeExempt;
+    paymentOptions.hidden = admissionFeeExempt;
+    if (admissionFeeExempt) {
+      form.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => { radio.checked = false; });
+      paymentIntent = null;
+      qrClaim = null;
+      utrInput.value = '';
+    }
+    updateSummary();
+    togglePaymentPanels();
+    return admissionFeeExempt;
+  }
+
+  function scheduleAdmissionExemptionCheck() {
+    window.clearTimeout(exemptionCheckTimer);
+    exemptionCheckNumber += 1;
+    if (paymentIntent || utrInput.value.trim()) return;
+    exemptionCheckTimer = window.setTimeout(() => {
+      checkAdmissionExemption(false).catch((error) => {
+        admissionFeeExempt = false;
+        admissionExemptionNote.hidden = true;
+        paymentOptions.hidden = false;
+        updateSummary();
+        togglePaymentPanels();
+        console.warn('Admission fee exemption could not be checked:', error);
+      });
+    }, 350);
   }
 
   async function loadClasses(school, preferredClass) {
@@ -170,6 +228,18 @@
   }
 
   function togglePaymentPanels() {
+    if (admissionFeeExempt) {
+      paymentOptions.hidden = true;
+      admissionExemptionNote.hidden = false;
+      upiPanel.hidden = true;
+      cashNote.hidden = true;
+      utrField.hidden = true;
+      utrInput.required = false;
+      qrPanel.hidden = true;
+      return;
+    }
+    paymentOptions.hidden = false;
+    admissionExemptionNote.hidden = true;
     const method = form.querySelector('input[name="paymentMethod"]:checked')?.value || '';
     const isUpi = ['Google Pay', 'PhonePe', 'Paytm'].includes(method);
     upiPanel.hidden = !isUpi;
@@ -195,6 +265,7 @@
       classSelect.focus();
       return false;
     }
+    if (admissionFeeExempt) return true;
     const method = form.querySelector('input[name="paymentMethod"]:checked')?.value || '';
     if (!method) {
       showNotice('Choose a payment method.', true);
@@ -256,9 +327,15 @@
   async function submitApplication(event) {
     event.preventDefault();
     if (paymentBusy) return;
+    try {
+      await checkAdmissionExemption(true);
+    } catch (error) {
+      showNotice('The student fee exemption could not be verified. Please try again or contact the school.', true);
+      return;
+    }
     if (!validateForm()) return;
-    const method = form.querySelector('input[name="paymentMethod"]:checked')?.value || '';
-    if (method !== 'Cash' && !paymentIntent) {
+    const method = admissionFeeExempt ? 'EXEMPT' : form.querySelector('input[name="paymentMethod"]:checked')?.value || '';
+    if (method !== 'Cash' && method !== 'EXEMPT' && !paymentIntent) {
       await continueQrPayment();
       if (!paymentIntent || !validateForm()) return;
     }
@@ -284,7 +361,7 @@
       address: form.elements.address.value.trim(),
       paymentMethod: method,
       paymentReference: paymentIntent ? paymentIntent.paymentReference : '',
-      utr: method === 'Cash' ? '' : utrInput.value.trim()
+      utr: method === 'Cash' || method === 'EXEMPT' ? '' : utrInput.value.trim()
     };
 
     window.PACNativeForms.request('submitAdmission', payload).then((result) => {
@@ -329,6 +406,8 @@
       return;
     }
     paymentIntent = null;
+    admissionFeeExempt = false;
+    lastExemptionIdentity = '';
     loadClasses(schoolSelect.value, '');
     configureQr();
     togglePaymentPanels();
@@ -352,6 +431,11 @@
     updateSummary();
     saveDraft();
   });
+  ['fullName', 'fatherName', 'dateOfBirth'].forEach((name) => {
+    form.elements[name].addEventListener('input', scheduleAdmissionExemptionCheck);
+    form.elements[name].addEventListener('change', scheduleAdmissionExemptionCheck);
+  });
+  schoolSelect.addEventListener('change', scheduleAdmissionExemptionCheck);
   form.querySelectorAll('input[name="paymentMethod"]').forEach((radio) => radio.addEventListener('change', () => {
     const locked = (paymentIntent && utrInput.value.trim() ? paymentIntent : null) || pendingSelection;
     if (locked) {
