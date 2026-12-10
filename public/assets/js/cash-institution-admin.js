@@ -13,6 +13,7 @@
   const paymentsBody = document.getElementById(`${prefix}-admin-payments`);
   let token = '';
   let dedicated = false;
+  let superAdmin = false;
   let courses = [];
   let students = [];
 
@@ -149,9 +150,10 @@
       if (token === currentToken) message(error.message, true);
     } finally { button.disabled = false; }
   });
-  if (classForm) classForm.addEventListener('submit', async (event) => {
+  if (classForm && prefix !== 'sangeet') classForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!dedicated || !classForm.reportValidity()) return;
+    if (!superAdmin) { message('Only the Super Admin can manage class fees.', true); return; }
+    if (!classForm.reportValidity()) return;
     const currentToken = token;
     const button = classForm.querySelector('button[type="submit"]');
     button.disabled = true;
@@ -168,12 +170,13 @@
   document.addEventListener('prayas:secure-admin-session', (event) => {
     const session = event.detail;
     dedicated = Boolean(session && session.user && session.user.role === role && session.user.school === prefix);
+    superAdmin = Boolean(session && session.token && session.user && session.user.role === 'superadmin');
     const allowed = session && session.token && session.user && (dedicated || session.user.role === 'superadmin');
     token = allowed ? session.token : '';
     section.hidden = !allowed;
     nav.hidden = !allowed;
     form.hidden = !dedicated;
-    if (classForm) { classForm.hidden = !dedicated; classForm.reset(); }
+    if (classForm) { classForm.hidden = !superAdmin; classForm.reset(); }
     form.reset();
     courses = [];
     students = [];

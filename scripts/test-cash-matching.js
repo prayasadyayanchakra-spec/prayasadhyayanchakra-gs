@@ -87,6 +87,26 @@ for (const base of ["pages", "public/pages"]) {
     assert.equal(writes[0][6], "NOT APPLICABLE");
   });
 
+  test(`${base}: only Super Admin can save class fees`, () => {
+    const context = backend();
+    context.admissionAdminForToken_ = (token) => ({ role: token === "dedicated" ? "kabya-admin" : "superadmin", username: "admin" });
+    const appended = [];
+    context.cashSheet_ = () => ({
+      getLastRow: () => 1,
+      appendRow: (values) => appended.push(values)
+    });
+    context.LockService = { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) };
+    const config = { school: "kabya", freeAdmission: true, courses: [] };
+
+    assert.equal(context.cashSaveClass_({ token: "admin", className: "Class I", monthlyFee: "25" }, config).ok, true);
+    assert.equal(JSON.stringify(appended), JSON.stringify([["Class I", 25]]));
+    assert.throws(
+      () => context.cashSaveClass_({ token: "dedicated", className: "Class II", monthlyFee: "30" }, config),
+      /Only the Super Admin can manage class fees/
+    );
+    assert.equal(appended.length, 1);
+  });
+
   test(`${base}: monthly UPI approval rechecks the bank-date fine`, () => {
     const context = backend();
     const row = Array(21).fill("");

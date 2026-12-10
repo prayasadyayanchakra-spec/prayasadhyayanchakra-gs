@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Prayas Adhyayan Chakra</title>
   <link rel='stylesheet' href='assets/css/advanced-theme.css?v=20261129-school-nav-reveal'>
+  <link rel="stylesheet" href="assets/css/prayas-news.css?v=19">
   <style>
     .home-page .hero-feature-layout {
       display: grid;
@@ -13,6 +14,33 @@
       align-items: center;
       width: min(1250px, 100%);
       margin-inline: auto;
+    }
+
+    .home-page .hero-content > .hero-corner-logo {
+      position: absolute;
+      top: clamp(16px, 2.4vw, 28px);
+      right: clamp(16px, 2.4vw, 28px);
+      z-index: 2;
+      display: block;
+      width: clamp(88px, 11vw, 136px);
+      aspect-ratio: 1;
+      padding: 8px;
+      border: 3px solid rgba(255, 255, 255, 0.96);
+      border-radius: 18px;
+      background: linear-gradient(145deg, #fff, #fff2f4);
+      box-shadow: 0 10px 26px rgba(71, 12, 24, 0.24), 0 0 0 1px rgba(162, 13, 43, 0.16);
+      object-fit: contain;
+      transition: transform 260ms ease, box-shadow 260ms ease, border-color 260ms ease;
+    }
+
+    .home-page .hero-content > .hero-corner-logo:hover {
+      transform: translateY(-4px) rotate(2deg) scale(1.03);
+      border-color: #fff;
+      box-shadow: 0 16px 32px rgba(71, 12, 24, 0.3), 0 0 0 2px rgba(162, 13, 43, 0.22);
+    }
+
+    .home-page .hero-content > h1 {
+      max-width: calc(100% - 170px) !important;
     }
 
     .home-page .hero-founder {
@@ -178,6 +206,31 @@
       }
     }
 
+    @media (max-width: 640px) {
+      .home-page .hero-content > .hero-corner-logo {
+        top: 14px;
+        right: 14px;
+        width: clamp(62px, 18vw, 84px);
+        padding: 5px;
+        border-width: 2px;
+        border-radius: 14px;
+      }
+
+      .home-page .hero-content > h1 {
+        max-width: calc(100% - 94px) !important;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .home-page .hero-content > .hero-corner-logo {
+        transition: none;
+      }
+
+      .home-page .hero-content > .hero-corner-logo:hover {
+        transform: none;
+      }
+    }
+
     @media (min-width: 901px) {
       .home-page .hero-feature-layout {
         grid-template-columns: minmax(0, 1fr);
@@ -336,6 +389,7 @@
     <ul class="nav-links">
       <li><a href="#about-us">About</a></li>
       <li><a href="#journey">Journey</a></li>
+      <li><a href="#prayas-news">Prayas News</a></li>
       <li><a href="#schools">Schools</a></li>
       <li><a href="#initiatives">Initiatives</a></li>
       <li><a href="pages/school/school.html">School Portal</a></li>
@@ -357,6 +411,7 @@
       <div class="hero-feature-layout">
         <div class="hero-content">
           <p class="hero-kicker">Founded in 1996 in Bokakhat, Assam</p>
+          <img class="hero-corner-logo" src="assets/images/Prayas/logo.jpg" alt="Prayas Adhyayan Chakra logo">
           <h1>Prayas Adhyayan Chakra: Fostering Social Justice Through Education and Cultural Preservation</h1>
           <p class="expandable-copy" id="home-hero-description">
             Prayas Adhyayan Chakra (প্ৰয়াস অধ্যয়ন চক্ৰ, PACB henceforth) is a non-profit,
@@ -372,6 +427,32 @@
           </div>
         </div>
 
+      </div>
+    </section>
+
+    <section class="news-feed-section" id="prayas-news" aria-labelledby="prayas-news-title">
+      <header class="news-feed-heading">
+        <h2 id="prayas-news-title"><span class="news-feed-title-icon" aria-hidden="true">📰</span>News, Videos &amp; Schools</h2>
+        <p>Stories, videos, and school updates from Prayas Adhyayan Chakra.</p>
+      </header>
+      <div class="news-feed-layout">
+        <nav class="news-feed-sidebar plain-nav" aria-label="News feed sections">
+          <button class="news-feed-tab is-active" type="button" data-news-feed-view="news" aria-pressed="true">
+            <span class="news-feed-tab-icon" aria-hidden="true">N</span><span>News</span>
+          </button>
+          <button class="news-feed-tab" type="button" data-news-feed-view="videos" aria-pressed="false">
+            <span class="news-feed-tab-icon" aria-hidden="true">▶</span><span>Videos</span>
+          </button>
+          <button class="news-feed-tab" type="button" data-news-feed-view="schools" aria-pressed="false" aria-expanded="false">
+            <span class="news-feed-tab-icon" aria-hidden="true">S</span><span>Schools</span>
+          </button>
+          <div class="news-feed-school-list" id="news-feed-school-list" role="group" aria-label="Choose a school" hidden></div>
+        </nav>
+        <div class="news-feed-main">
+          <div class="news-feed-category-bar" id="news-feed-category-bar" role="group" aria-label="Filter news by category"></div>
+          <p id="news-feed-status" class="news-feed-status" role="status" aria-live="polite">Loading news updates...</p>
+          <div id="news-feed-items" class="news-feed-items" aria-live="polite"></div>
+        </div>
       </div>
     </section>
 
@@ -471,6 +552,67 @@
       </div>
     </section>
 
+
+    <section class="section" id="schools">
+      <div class="section-inner">
+        <h2 class="section-title">Our Schools</h2>
+        <p class="section-lead">
+          PACB's schools serve children across Bokakhat, Mohuramukh, Rongagora, and
+          Uportemera-Joraguri, with special focus on remote and riverine communities.
+        </p>
+
+        <div class="initiatives-grid">
+          <article class="school-card">
+            <span class="tilted-media"><img class="school-image" src="assets/images/SCHOOLS/s1l.png" alt="Bokakhat Jatiya Bidyalay"></span>
+            <div class="school-content">
+              <h3>Bokakhat Jatiya Bidyalay</h3>
+              <div class="school-meta">
+                <span>Est. 2004</span>
+                <span>Pre-primary to XII</span>
+              </div>
+              <p>
+                PACB's flagship school, offering academic streams, modern labs, residential
+                support, and a strong co-curricular program.
+              </p>
+              <button class="school-show-more" type="button" data-school="bokakhat">Show more</button>
+            </div>
+          </article>
+
+          <article class="school-card">
+            <span class="tilted-media"><img class="school-image" src="assets/images/SCHOOLS/s3l.jpg" alt="Mohuramukh Jatiya Bidyalay"></span>
+            <div class="school-content">
+              <h3>Mohuramukh Jatiya Bidyalay</h3>
+              <div class="school-meta">
+                <span>Est. 2015</span>
+                <span>Pre-primary to X</span>
+              </div>
+              <p>
+                Founded to address the educational requirements of the Mohuramukh region with
+                dedicated teaching and community-focused schooling.
+              </p>
+              <button class="school-show-more" type="button" data-school="mohuramukh">Show more</button>
+            </div>
+          </article>
+
+          <article class="school-card">
+            <span class="tilted-media"><img class="school-image" src="assets/images/SCHOOLS/s2l.jpg" alt="Brahmaputra Jatiya Bidyalay"></span>
+            <div class="school-content">
+              <h3>Brahmaputra Jatiya Bidyalay</h3>
+              <div class="school-meta">
+                <span>Est. 2006</span>
+                <span>Pre-primary to X</span>
+              </div>
+              <p>
+                Located along the banks of the Dhansiri River in Rongagora, the school delivers
+                comprehensive education to the local community.
+              </p>
+              <button class="school-show-more" type="button" data-school="brahmaputra">Show more</button>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </section>
 
     <section class="section alt" id="about-us">
       <div class="section-inner">
@@ -596,68 +738,6 @@
       </div>
     </section>
 
-    <section class="section" id="schools">
-      <div class="section-inner">
-        <h2 class="section-title">Our Schools</h2>
-        <p class="section-lead">
-          PACB's schools serve children across Bokakhat, Mohuramukh, Rongagora, and
-          Uportemera-Joraguri, with special focus on remote and riverine communities.
-        </p>
-
-        <div class="initiatives-grid">
-          <article class="school-card">
-            <span class="tilted-media"><img class="school-image" src="assets/images/SCHOOLS/s1l.png" alt="Bokakhat Jatiya Bidyalay"></span>
-            <div class="school-content">
-              <h3>Bokakhat Jatiya Bidyalay</h3>
-              <div class="school-meta">
-                <span>Est. 2004</span>
-                <span>Pre-primary to XII</span>
-              </div>
-              <p>
-                PACB's flagship school, offering academic streams, modern labs, residential
-                support, and a strong co-curricular program.
-              </p>
-              <button class="school-show-more" type="button" data-school="bokakhat">Show more</button>
-            </div>
-          </article>
-
-          <article class="school-card">
-            <span class="tilted-media"><img class="school-image" src="assets/images/SCHOOLS/s3l.jpg" alt="Mohuramukh Jatiya Bidyalay"></span>
-            <div class="school-content">
-              <h3>Mohuramukh Jatiya Bidyalay</h3>
-              <div class="school-meta">
-                <span>Est. 2015</span>
-                <span>Pre-primary to X</span>
-              </div>
-              <p>
-                Founded to address the educational requirements of the Mohuramukh region with
-                dedicated teaching and community-focused schooling.
-              </p>
-              <button class="school-show-more" type="button" data-school="mohuramukh">Show more</button>
-            </div>
-          </article>
-
-          <article class="school-card">
-            <span class="tilted-media"><img class="school-image" src="assets/images/SCHOOLS/s2l.jpg" alt="Brahmaputra Jatiya Bidyalay"></span>
-            <div class="school-content">
-              <h3>Brahmaputra Jatiya Bidyalay</h3>
-              <div class="school-meta">
-                <span>Est. 2006</span>
-                <span>Pre-primary to X</span>
-              </div>
-              <p>
-                Located along the banks of the Dhansiri River in Rongagora, the school delivers
-                comprehensive education to the local community.
-              </p>
-              <button class="school-show-more" type="button" data-school="brahmaputra">Show more</button>
-            </div>
-          </article>
-
-        </div>
-      </div>
-    </section>
-
-
     <section class="home-founder-section" aria-labelledby="home-founder-title">
       <aside class="hero-founder">
         <img src="assets/images/staf/Soneswar_Narah.jpg" alt="Soneswar Narah, founder of Prayas Adhyayan Chakra">
@@ -725,6 +805,7 @@
           <ul>
             <li><a href="#about-us">About</a></li>
             <li><a href="#journey">Journey</a></li>
+            <li><a href="#prayas-news">Prayas News</a></li>
             <li><a href="#schools">Schools</a></li>
             <li><a href="#initiatives">Initiatives</a></li>
           </ul>
@@ -776,11 +857,21 @@
       <div class="footer-bottom-container">
         <div class="footer-copyright">
           <p>&copy; 2026 PRAYAS ADHYAYAN CHAKRA. All rights reserved.</p>
-          <p class="footer-created-by">
+          <div class="footer-created-by">
             Created by
-            <a class="creator-link" href="https://www.ashishalamkabir.com/" target="_blank" rel="noopener noreferrer">ASHISH ALAM KABIR</a>
-            and <strong>Farhan Ahmed</strong>
-          </p>
+            <details class="creator-socials">
+              <summary class="creator-link">
+                <span class="creator-avatar" aria-hidden="true">AAK</span>
+                <span>ASHISH ALAM KABIR</span>
+              </summary>
+              <nav class="creator-social-panel" aria-label="Ashish Alam Kabir social links">
+                <a href="https://www.linkedin.com/in/ashishalamkabir/" target="_blank" rel="noopener noreferrer"><span class="creator-social-mark" aria-hidden="true">in</span>LinkedIn</a>
+                <a href="https://www.instagram.com/kabir_13__/" target="_blank" rel="noopener noreferrer"><span class="creator-social-mark" aria-hidden="true">IG</span>Instagram</a>
+                <a href="https://github.com/AshishAlamKabir" target="_blank" rel="noopener noreferrer"><span class="creator-social-mark" aria-hidden="true">GH</span>GitHub</a>
+                <a href="https://www.ashishalamkabir.com/" target="_blank" rel="noopener noreferrer"><span class="creator-social-mark" aria-hidden="true">↗</span>ashishalamkabir.com</a>
+              </nav>
+            </details>
+          </div>
         </div>
         <div class="footer-login-links">
           <a href="#userAuthoritySection" id="authorityLoginLink" class="authority-login-link">
@@ -818,7 +909,8 @@
   <script src="assets/js/responsive-site.js"></script>
   <script src="assets/js/authority-login.js"></script>
   <script src='assets/js/script.js'></script>
-  <script src="assets/js/native-forms-api.js?v=prayas-student-exemptions-v13"></script>
+  <script src="assets/js/native-forms-api.js?v=deployment-v14-school-news"></script>
+  <script src="assets/js/news-feed.js?v=15"></script>
   <script src="assets/js/main-nav.js?v=secure-session-1"></script>
   <script src="/assets/js/pwa-install.js" defer></script>
 </body>

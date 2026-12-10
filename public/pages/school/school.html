@@ -12,7 +12,8 @@
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="../../assets/images/Prayas/logo.jpg">
     <link rel="stylesheet" href="../../assets/css/advanced-theme.css">
-    <link rel="stylesheet" href="school.css?v=student-sections-1">
+    <link rel="stylesheet" href="school.css?v=20261210-prayas-news-v2">
+    <link rel="stylesheet" href="../../assets/css/prayas-news.css?v=19">
 </head>
 <body class="school-page portal-entry-required">
     <dialog id="portal-entry-gate" class="portal-entry-gate" aria-modal="true" aria-labelledby="portal-entry-title" aria-describedby="portal-entry-description">
@@ -70,6 +71,7 @@
                     <li><a href="#schools">Schools</a></li>
                     <li><a href="student-fees.html">Fee</a></li>
                     <li><a href="#rankers">Rankers</a></li>
+                    <li><a href="#news-feed">News</a></li>
                     <li><a href="#about-us">About Us</a></li>
                 </ul>
             </div>
@@ -127,6 +129,32 @@
                 <p class="notification-empty">Please select a school to view notifications.</p>
             </div>
         </div>
+
+        <section class="news-feed-section" id="news-feed" aria-labelledby="news-feed-title">
+            <header class="news-feed-heading">
+                <h2 id="news-feed-title"><span class="news-feed-title-icon" aria-hidden="true">📰</span>News, Videos &amp; Schools</h2>
+                <p>Stories, videos, and school updates from Prayas Adhyayan Chakra.</p>
+            </header>
+            <div class="news-feed-layout">
+                <nav class="news-feed-sidebar plain-nav" aria-label="News feed sections">
+                    <button class="news-feed-tab is-active" type="button" data-news-feed-view="news" aria-pressed="true">
+                        <span class="news-feed-tab-icon" aria-hidden="true">N</span><span>News</span>
+                    </button>
+                    <button class="news-feed-tab" type="button" data-news-feed-view="videos" aria-pressed="false">
+                        <span class="news-feed-tab-icon" aria-hidden="true">▶</span><span>Videos</span>
+                    </button>
+                    <button class="news-feed-tab" type="button" data-news-feed-view="schools" aria-pressed="false" aria-expanded="false">
+                        <span class="news-feed-tab-icon" aria-hidden="true">S</span><span>Schools</span>
+                    </button>
+                    <div class="news-feed-school-list" id="news-feed-school-list" role="group" aria-label="Choose a school" hidden></div>
+                </nav>
+                <div class="news-feed-main">
+                    <div class="news-feed-category-bar" id="news-feed-category-bar" role="group" aria-label="Filter news by category"></div>
+                    <p id="news-feed-status" class="news-feed-status" role="status" aria-live="polite">Loading news updates...</p>
+                    <div id="news-feed-items" class="news-feed-items" aria-live="polite"></div>
+                </div>
+            </div>
+        </section>
 
         <!-- Image Slideshow Section -->
         <div class="image-slideshow-section" id="gallery">
@@ -441,7 +469,8 @@
     </footer>
 
   <script src="../../assets/js/school-data.js"></script>
-  <script src="../../assets/js/native-forms-api.js?v=prayas-student-exemptions-v13"></script>
+  <script src="../../assets/js/native-forms-api.js?v=deployment-v14-school-news"></script>
+  <script src="../../assets/js/news-feed.js?v=15"></script>
   <script src="school.js?v=student-sections-1"></script>
   <script src="../../assets/js/responsive-site.js"></script>
   <script src="../../assets/js/main-nav.js"></script>

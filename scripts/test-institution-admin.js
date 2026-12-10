@@ -7,7 +7,8 @@ const backendPaths = [
   path.join(__dirname, '..', 'pages', 'school-fund-management', 'PAYMENT_STATEMENT_APPS_SCRIPT.js'),
   path.join(__dirname, '..', 'public', 'pages', 'school-fund-management', 'PAYMENT_STATEMENT_APPS_SCRIPT.js')
 ];
-const expectedEndpoint = 'https://script.google.com/macros/s/AKfycbz2eCdyRGE8mwZCb--H442EbU8xkNrtWIPBJ7OPcOAFtExwK7HA0NlS5TknvhkgZDzUiw/exec';
+const expectedApiEndpoint = 'https://script.google.com/macros/s/AKfycby6zOLcovw5LyWi9IKbVMVkGfCZm-J9EiOHNJGOVKQHf0Y7NjzO9IqOtkEJo-HyhmytVA/exec';
+const expectedVerifyEndpoint = 'https://script.google.com/macros/s/AKfycbz2eCdyRGE8mwZCb--H442EbU8xkNrtWIPBJ7OPcOAFtExwK7HA0NlS5TknvhkgZDzUiw/exec';
 
 for (const backendPath of backendPaths) {
   const source = fs.readFileSync(backendPath, 'utf8');
@@ -61,12 +62,21 @@ for (const backendPath of backendPaths) {
     }),
     /Choose a valid institution/
   );
+  assert.throws(
+    () => context.createSchoolAdmin_({
+      token: 'superadmin-session',
+      username: 'prototypeadmin',
+      password: 'temporary-password',
+      school: 'constructor'
+    }),
+    /Choose a valid institution/
+  );
 }
 
 for (const backendPath of backendPaths) {
   assert.match(
     fs.readFileSync(backendPath, 'utf8'),
-    /var SCRIPT_VERSION = 'statement-admissions-v10';/
+    /var SCRIPT_VERSION = 'statement-admissions-v14-school-news';/
   );
 }
 
@@ -75,8 +85,8 @@ for (const frontendPath of [
   path.join(__dirname, '..', 'public', 'assets', 'js', 'native-forms-api.js')
 ]) {
   const source = fs.readFileSync(frontendPath, 'utf8');
-  assert.match(source, /const REQUIRED_VERSION = "statement-admissions-v10";/);
-  assert.ok(source.includes(expectedEndpoint), `Expected deployment URL in ${frontendPath}`);
+  assert.match(source, /const REQUIRED_VERSION = "statement-admissions-v14-school-news";/);
+  assert.ok(source.includes(expectedApiEndpoint), `Expected deployment URL in ${frontendPath}`);
 }
 
 for (const verifyPath of [
@@ -84,7 +94,7 @@ for (const verifyPath of [
   path.join(__dirname, '..', 'public', 'pages', 'payment-verify.html')
 ]) {
   const source = fs.readFileSync(verifyPath, 'utf8');
-  assert.ok(source.includes(expectedEndpoint), `Expected deployment URL in ${verifyPath}`);
+  assert.ok(source.includes(expectedVerifyEndpoint), `Expected deployment URL in ${verifyPath}`);
 }
 
 console.log('Institution admin creation accepts Book Rally and rejects unknown institutions.');

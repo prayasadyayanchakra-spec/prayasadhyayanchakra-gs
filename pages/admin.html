@@ -6,7 +6,7 @@
   <title>PRAYAS Admin</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="../assets/css/advanced-theme.css?v=statement-upload-1">
-  <link rel="stylesheet" href="../assets/css/admissions-admin.css?v=3">
+  <link rel="stylesheet" href="../assets/css/admissions-admin.css?v=4">
 </head>
 <body class="admin-page">
   <nav class="navbar">
@@ -22,6 +22,7 @@
       <li><a href="#applied-students-section"><i class="fas fa-users"></i> Students</a></li>
       <li><a href="#admin-tms-section" data-admin-protected-target><i class="fas fa-chalkboard-user"></i> Teachers</a></li>
       <li><a href="#admin-timetable-section" data-admin-protected-target><i class="fas fa-calendar-week"></i> Timetable</a></li>
+      <li id="news-admin-nav" hidden><a href="#news-admin-section"><i class="fas fa-newspaper"></i> Prayas News</a></li>
       <li id="chitrakala-admin-nav" hidden><a href="#chitrakala-admin-section"><i class="fas fa-paintbrush"></i> Chitrakala</a></li>
       <li id="book-rally-admin-nav" hidden><a href="#book-rally-admin-section"><i class="fas fa-book"></i> Book Rally</a></li>
       <li id="computer-admin-nav" hidden><a href="#computer-admin-section"><i class="fas fa-computer"></i> Computer</a></li>
@@ -64,6 +65,42 @@
     </aside>
 
     <main class="admin-page-main">
+    <section id="news-admin-section" class="applied-students-section" hidden>
+      <div class="applied-students-header">
+        <div>
+          <div class="section-logo-container"><i class="fas fa-newspaper"></i></div>
+          <p class="eyebrow" id="news-admin-eyebrow">Super Admin</p>
+          <h2 id="news-admin-title">Publish Prayas News</h2>
+          <p id="news-admin-description">Create image, YouTube, or text news for the public homepage and School portal. Drafts stay hidden until published.</p>
+        </div>
+      </div>
+      <p id="news-admin-status" class="applied-status" role="status" aria-live="polite"></p>
+      <form id="news-admin-form" class="school-admin-form">
+        <label>Headline<input name="headline" maxlength="160" required></label>
+        <label>Description<textarea name="description" maxlength="10000" rows="5" required></textarea></label>
+        <label>Media type
+          <select name="mediaType" required>
+            <option value="IMAGE">Image</option>
+            <option value="YOUTUBE">YouTube video</option>
+            <option value="TEXT">Text only</option>
+          </select>
+        </label>
+        <label data-news-media-field="IMAGE">Image URL<input name="imageUrl" type="url" maxlength="2048" placeholder="https://..."></label>
+        <label data-news-media-field="YOUTUBE" hidden>YouTube URL<input name="youtubeUrl" type="url" maxlength="2048" placeholder="https://youtu.be/..." autocomplete="url"></label>
+        <label>Topic / category
+          <select name="category" required>
+            <option value="" selected disabled>Select a category</option>
+          </select>
+        </label>
+        <label>Publishing status
+          <select name="status" required>
+            <option value="PUBLISHED">Published</option>
+            <option value="DRAFT">Draft</option>
+          </select>
+        </label>
+        <button type="submit" class="applied-secondary">Save Prayas News</button>
+      </form>
+    </section>
     <section id="admin-analytics-section" class="admin-analytics-section" aria-hidden="true" hidden>
       <div class="admin-analytics-header">
         <div>
@@ -423,13 +460,13 @@
           <div class="section-logo-container"><i class="fas fa-music"></i></div>
           <p class="eyebrow">Sangeet Kala Academy</p>
           <h2>Classes, admissions and cash fees</h2>
-          <p>Only the dedicated Sangeet admin can approve cash and manage classes. Super Admin has read-only access.</p>
+          <p>Dedicated Sangeet admins review admissions and confirm cash. Only the Super Admin can manage classes and fees.</p>
         </div>
         <button id="sangeet-admin-reload" class="applied-secondary" type="button">Refresh</button>
       </div>
       <p id="sangeet-admin-status" class="applied-status" role="status" aria-live="polite"></p>
       <form id="sangeet-class-form" class="school-admin-form" hidden>
-        <h3>Add or update class and instrument fees</h3>
+        <h3>Super Admin: add or update class and instrument fees</h3>
         <label>Class<input name="className" maxlength="80" required></label>
         <label>Instrument<input name="instrument" maxlength="80" required></label>
         <label>Admission fee (₹)<input name="admissionFee" type="number" min="0" max="100000000" step="0.01" required></label>
@@ -451,13 +488,13 @@
           <div class="section-logo-container"><i class="fas fa-pen-fancy"></i></div>
           <p class="eyebrow">Prayas Kabya Kanan</p>
           <h2>Classes, admissions and cash fees</h2>
-          <p>No admission fee. Only the dedicated Kabya Kanan admin can review admissions, manage classes and confirm monthly cash. Super Admin has read-only access.</p>
+          <p>No admission fee. Dedicated Kabya Kanan admins review admissions and confirm cash. Only the Super Admin can manage classes and monthly fees.</p>
         </div>
         <button id="kabya-admin-reload" class="applied-secondary" type="button">Refresh</button>
       </div>
       <p id="kabya-admin-status" class="applied-status" role="status" aria-live="polite"></p>
       <form id="kabya-class-form" class="school-admin-form" hidden>
-        <h3>Add or update a class</h3>
+        <h3>Super Admin: add or update a class and its monthly fee</h3>
         <label>Class<input name="className" maxlength="80" required></label>
         <label>Monthly fee (₹)<input name="monthlyFee" type="number" min="0.01" max="100000000" step="0.01" required></label>
         <button type="submit" class="applied-secondary">Save class</button>
@@ -524,15 +561,16 @@
 
   <footer class="home-footer"><div class="footer-bottom-container"><p>© 2026 PRAYAS ADHYAYAN CHAKRA</p><a href="../index.html">Return to public website</a></div></footer>
 
-  <script src="../assets/js/native-forms-api.js?v=deployment-v10-endpoint-2"></script>
+  <script src="../assets/js/native-forms-api.js?v=deployment-v14-school-news"></script>
+  <script src="../assets/js/news-feed.js?v=15"></script>
   <script src="../assets/js/responsive-site.js"></script>
   <script src="../assets/js/main-nav.js?v=secure-session-1"></script>
   <script src="../assets/js/chitrakala-admin.js?v=1"></script>
   <script src="../assets/js/trading-institution-admin.js?v=publications-payment-v1"></script>
-  <script src="../assets/js/cash-institution-admin.js?v=2"></script>
+  <script src="../assets/js/cash-institution-admin.js?v=3"></script>
   <script src="../assets/js/admissions-admin.js?v=chitrakala-1"></script>
   <script src="../assets/js/admin-teacher-management.js?v=1"></script>
-  <script src="../assets/js/sangeet-admin.js?v=1"></script>
+  <script src="../assets/js/sangeet-admin.js?v=2"></script>
   <script src="../assets/js/admin-student-details.js"></script>
   <script src="../assets/js/admin-analytics.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>

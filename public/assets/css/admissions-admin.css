@@ -19,6 +19,12 @@ body.admin-page { overflow-x: clip; }
 .school-admin-form h3 { margin: 0; grid-column: 1 / -1; }
 .school-admin-form input, .school-admin-form select { min-height: 40px; padding: 8px; border: 1px solid #cfd5df; border-radius: 7px; }
 .school-admin-form button { align-self: end; }
+#news-admin-form { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 860px; }
+#news-admin-form label { display: grid; gap: 7px; color: #344054; font-weight: 650; }
+#news-admin-form label:nth-child(2) { grid-column: 1 / -1; }
+#news-admin-form input, #news-admin-form textarea { width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #cfd5df; border-radius: 7px; font: inherit; }
+#news-admin-form textarea { resize: vertical; }
+#news-admin-form button { justify-self: start; }
 .applied-auth-form h3, .applied-auth-form p { grid-column: 1 / -1; margin: 0; }
 .applied-auth-form label, .applied-filters label { display: grid; gap: 7px; color: #344054; font-weight: 650; }
 .applied-filters [data-school-filter][hidden] { display: none; }
@@ -90,6 +96,7 @@ body.admin-page { overflow-x: clip; }
   .student-register-heading { flex-direction: column; }
   .applied-auth-form, .applied-filters, .application-detail-list, .school-admin-form { grid-template-columns: 1fr; }
   .school-admin-form h3 { grid-column: auto; }
+  #news-admin-form label:nth-child(2) { grid-column: auto; }
   .applied-filter-actions { grid-column: auto; }
 }
 

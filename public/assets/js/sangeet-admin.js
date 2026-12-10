@@ -111,6 +111,11 @@
 
   classForm.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!session || !session.user || session.user.role !== 'superadmin') {
+      setStatus('Only the Super Admin can manage Sangeet class fees.', true);
+      return;
+    }
+    if (!classForm.reportValidity()) return;
     try {
       await window.PACNativeForms.request('sangeetSaveClass', { token: session.token, ...Object.fromEntries(new FormData(classForm).entries()) });
       classForm.reset();
@@ -124,7 +129,7 @@
     const allowed = session && ['superadmin', 'sangeet-admin'].includes(session.user.role);
     section.hidden = !allowed;
     nav.hidden = !allowed;
-    classForm.hidden = !session || session.user.role !== 'sangeet-admin';
+    classForm.hidden = !session || session.user.role !== 'superadmin';
     if (allowed) load();
   });
 })();

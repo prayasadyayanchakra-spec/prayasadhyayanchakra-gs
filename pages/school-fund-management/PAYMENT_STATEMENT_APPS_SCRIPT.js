@@ -13,7 +13,14 @@ var DESTINATION_SPREADSHEET_ID = '1yQbDh-M9JiAcyAa9edc4MlJqYg94QUx9y7JohAtRows';
 var DESTINATION_SHEET_NAME = 'Statement Credits';
 var DESTINATION_HEADERS = ['Account Holder Name', 'Reference / UTR', 'Date', 'Credit Amount'];
 var DESTINATION_KEY_NOTE_PREFIX = 'PRAYAS_STATEMENT_TRANSACTION_KEY:';
-var SCRIPT_VERSION = 'statement-admissions-v10';
+var SCRIPT_VERSION = 'statement-admissions-v14-school-news';
+var NEWS_SHEET_NAME = 'NEWS';
+var LEGACY_NEWS_SHEET_NAME = 'NEWS FEED';
+var NEWS_PREVIOUS_FEED_HEADERS = ['News_ID', 'Headline', 'Short_Description', 'Full_Description', 'Media_Type', 'Image_URL', 'YouTube_URL', 'Category', 'Topic', 'Author', 'Published_Date', 'External_Link', 'Status', 'Display_Order', 'Featured'];
+var NEWS_FEED_HEADERS = NEWS_PREVIOUS_FEED_HEADERS.concat(['School_ID', 'School_Name']);
+var LEGACY_NEWS_FEED_HEADERS = ['News ID', 'Published At', 'Title', 'Story', 'Image URL', 'Image File ID', 'Published By', 'YouTube Video ID'];
+var NEWS_IMAGE_FOLDER_PROPERTY = 'PRAYAS_NEWS_IMAGE_FOLDER_ID';
+var NEWS_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 var TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key', 'IFSC', 'Masked Account Number', 'UPI ID', 'Mode', 'Branch'];
 var LEGACY_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'Account Holder Name', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
 var PREVIOUS_TRANSACTION_HEADERS = ['Transaction Date', 'Value Date', 'Description', 'Reference / UTR', 'Debit', 'Credit', 'Balance', 'School', 'Source File', 'Uploaded At', 'Uploaded By', 'Transaction Key'];
@@ -890,6 +897,10 @@ function handleNativeAction_(payload) {
       return { ok: true, user: admissionAdminForToken_(payload.token) };
     case 'adminLogout':
       return logoutAdmissionAdmin_(payload);
+    case 'newsFeedList':
+      return newsFeedList_();
+    case 'newsFeedPublish':
+      return newsFeedPublish_(payload);
     case 'createSchoolAdmin':
       return createSchoolAdmin_(payload);
     case 'chitrakalaFees':
@@ -1217,6 +1228,420 @@ function getOrCreateConfiguredSheet_(name, headers, spreadsheet) {
     throw new Error('The ' + name + ' tab exists with unexpected columns. Rename it or correct its header row before submitting.');
   }
   return sheet;
+}
+
+function newsFeedSheet_() {
+  var spreadsheet = getAdmissionSpreadsheet_();
+  var sheet = spreadsheet.getSheetByName(NEWS_SHEET_NAME);
+  var legacySheet = spreadsheet.getSheetByName(LEGACY_NEWS_SHEET_NAME);
+  var isLegacySheet = false;
+  if (sheet && legacySheet) {
+    throw new Error('Both NEWS and NEWS FEED tabs exist. Merge the news rows into NEWS and remove the duplicate tab.');
+  }
+  if (!sheet && legacySheet) {
+    sheet = legacySheet;
+    isLegacySheet = true;
+  }
+  if (!sheet) sheet = spreadsheet.insertSheet(NEWS_SHEET_NAME);
+
+  var lastRow = sheet.getLastRow();
+  if (lastRow === 0) {
+    sheet.getRange(1, 1, 1, NEWS_FEED_HEADERS.length).setValues([NEWS_FEED_HEADERS]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, NEWS_FEED_HEADERS.length).setFontWeight('bold');
+    if (isLegacySheet) sheet.setName(NEWS_SHEET_NAME);
+    return sheet;
+  }
+
+  var lastColumn = sheet.getLastColumn();
+  if (lastColumn > NEWS_FEED_HEADERS.length) {
+    throw new Error('The NEWS tab has unexpected columns beyond the supported news schema.');
+  }
+  var headers = sheet.getRange(1, 1, 1, NEWS_FEED_HEADERS.length).getDisplayValues()[0].map(function (value) {
+    return String(value || '').trim();
+  });
+  if (NEWS_FEED_HEADERS.every(function (header, index) { return headers[index] === header; })) {
+    if (isLegacySheet) sheet.setName(NEWS_SHEET_NAME);
+    return sheet;
+  }
+
+  var previousNewsHeadersMatch = NEWS_PREVIOUS_FEED_HEADERS.every(function (header, index) {
+    return headers[index] === header;
+  });
+  var extensionHeadersMatch = lastColumn >= NEWS_PREVIOUS_FEED_HEADERS.length &&
+    lastColumn <= NEWS_FEED_HEADERS.length &&
+    NEWS_FEED_HEADERS.slice(NEWS_PREVIOUS_FEED_HEADERS.length, lastColumn).every(function (header, index) {
+      return headers[NEWS_PREVIOUS_FEED_HEADERS.length + index] === header;
+    });
+  if (previousNewsHeadersMatch && extensionHeadersMatch) {
+    if (lastColumn < NEWS_FEED_HEADERS.length) {
+      sheet.getRange(1, lastColumn + 1, 1, NEWS_FEED_HEADERS.length - lastColumn)
+        .setValues([NEWS_FEED_HEADERS.slice(lastColumn)]);
+    }
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 1, 1, NEWS_FEED_HEADERS.length).setFontWeight('bold');
+    if (isLegacySheet) sheet.setName(NEWS_SHEET_NAME);
+    return sheet;
+  }
+
+  var legacyHeadersMatch = LEGACY_NEWS_FEED_HEADERS.every(function (header, index) {
+    return headers[index] === header;
+  });
+  if (!legacyHeadersMatch || lastColumn > LEGACY_NEWS_FEED_HEADERS.length) {
+    throw new Error('The NEWS tab has unexpected columns. Correct its header row before using the news feed.');
+  }
+
+  var legacyRows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, LEGACY_NEWS_FEED_HEADERS.length).getDisplayValues();
+  var migratedRows = [NEWS_FEED_HEADERS];
+  legacyRows.forEach(function (row) {
+    var videoId = String(row[7] || '').trim();
+    var imageUrl = String(row[4] || '').trim();
+    var mediaType = videoId ? 'YOUTUBE' : imageUrl ? 'IMAGE' : 'TEXT';
+    migratedRows.push([
+      row[0],
+      row[2],
+      row[3],
+      row[3],
+      mediaType,
+      imageUrl,
+      videoId ? 'https://www.youtube.com/watch?v=' + videoId : '',
+      '',
+      '',
+      row[6],
+      row[1],
+      '',
+      'PUBLISHED',
+      '0',
+      'FALSE',
+      '',
+      ''
+    ]);
+  });
+  sheet.getRange(1, 1, migratedRows.length, NEWS_FEED_HEADERS.length).setValues(migratedRows);
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, NEWS_FEED_HEADERS.length).setFontWeight('bold');
+  if (isLegacySheet) sheet.setName(NEWS_SHEET_NAME);
+  return sheet;
+}
+
+function newsFeedList_() {
+  var sheet = newsFeedSheet_();
+  var lastRow = sheet.getLastRow();
+  var rows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, NEWS_FEED_HEADERS.length).getDisplayValues();
+  var news = rows.map(newsFeedRecord_).filter(function (item) {
+    return item.status === 'PUBLISHED';
+  });
+  news.sort(function (left, right) {
+    if (left.featured !== right.featured) return left.featured ? -1 : 1;
+    if (left.displayOrder !== right.displayOrder) return left.displayOrder - right.displayOrder;
+    return String(right.publishedDate).localeCompare(String(left.publishedDate));
+  });
+  return {
+    ok: true,
+    news: news.slice(0, 30),
+    schools: Object.keys(SCHOOL_FEE_SOURCES).map(function (schoolId) {
+      return { id: schoolId, name: SCHOOL_FEE_SOURCES[schoolId].name };
+    })
+  };
+}
+
+function newsFeedPublish_(payload) {
+  var admin = admissionAdminForToken_(payload.token);
+  if (admin.role !== 'superadmin' && admin.role !== 'school-admin') {
+    throw new Error('Only Super Admins and school admins can publish news.');
+  }
+  var schoolId = '';
+  var schoolName = '';
+  if (admin.role === 'school-admin') {
+    schoolId = String(admin.school || '').trim().toLowerCase();
+    var schoolSource = newsSchoolForId_(schoolId);
+    if (!schoolSource) throw new Error('Your school news access is not configured.');
+    schoolName = schoolSource.name;
+  }
+
+  var submissionId = requiredText_(payload.submissionId, 'Submission ID', 36);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId)) {
+    throw new Error('The news submission could not be identified. Please try again.');
+  }
+  var headline = requiredText_(payload.headline || payload.title, 'News headline', 160);
+  var fullDescription = requiredText_(payload.description || payload.fullDescription || payload.story, 'News description', 10000);
+  var shortDescription = newsOptionalText_(payload.shortDescription, 'Short description', 240) || newsShortDescription_(fullDescription);
+  var category = newsOptionalText_(payload.category || payload.topic, 'Topic or category', 120);
+  var status = String(payload.status || 'PUBLISHED').trim().toUpperCase();
+  if (status !== 'PUBLISHED' && status !== 'DRAFT') throw new Error('Choose PUBLISHED or DRAFT for the news status.');
+  var imageUrl = newsImageUrl_(payload.imageUrl);
+  var youtubeUrl = newsYoutubeUrl_(payload.youtubeUrl);
+  var imageBase64 = String(payload.imageBase64 || '').trim();
+  var imageType = String(payload.imageType || '').trim().toLowerCase();
+  var hasImageUpload = Boolean(imageBase64 || imageType);
+  var mediaType = String(payload.mediaType || '').trim().toUpperCase();
+  var hasExplicitMediaType = Boolean(mediaType);
+  if (mediaType && ['IMAGE', 'YOUTUBE', 'TEXT'].indexOf(mediaType) < 0) {
+    throw new Error('Choose IMAGE, YOUTUBE, or TEXT as the media type.');
+  }
+  if (hasImageUpload && imageUrl) throw new Error('Choose either an image URL or an uploaded image, not both.');
+  if (!mediaType) mediaType = youtubeUrl ? 'YOUTUBE' : (imageUrl || hasImageUpload) ? 'IMAGE' : 'TEXT';
+  if (mediaType === 'IMAGE' && !imageUrl && !hasImageUpload) throw new Error('An image URL is required for IMAGE news.');
+  if (mediaType === 'YOUTUBE' && !youtubeUrl) throw new Error('A YouTube URL is required for YOUTUBE news.');
+  if (mediaType === 'TEXT' && (imageUrl || youtubeUrl || hasImageUpload)) throw new Error('TEXT news cannot include an image or YouTube URL.');
+  if (hasExplicitMediaType &&
+      ((mediaType === 'IMAGE' && youtubeUrl) || (mediaType === 'YOUTUBE' && (imageUrl || hasImageUpload)))) {
+    throw new Error('The selected media type must match the media URL you provide.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = newsFeedSheet_();
+    var existingRow = findCellRow_(sheet, 1, submissionId);
+    if (existingRow) {
+      var existing = sheet.getRange(existingRow, 1, 1, NEWS_FEED_HEADERS.length).getDisplayValues()[0];
+      return {
+        ok: true,
+        duplicate: true,
+        news: newsFeedRecord_(existing)
+      };
+    }
+
+    if (hasImageUpload) {
+      var uploadedImage = saveNewsImage_(imageBase64, imageType);
+      imageUrl = newsImageUrl_(uploadedImage.url);
+    }
+    var publishedAt = getTimestamp();
+    var row = [
+      submissionId,
+      safeSheetText_(headline),
+      safeSheetText_(shortDescription),
+      safeSheetText_(fullDescription),
+      mediaType,
+      imageUrl,
+      youtubeUrl,
+      safeSheetText_(category),
+      safeSheetText_(category),
+      safeSheetText_(admin.username),
+      publishedAt,
+      newsExternalUrl_(payload.externalLink),
+      status,
+      '0',
+      'FALSE',
+      schoolId,
+      schoolName
+    ];
+    sheet.appendRow(row);
+    return {
+      ok: true,
+      news: newsFeedRecord_(row)
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function newsFeedRecord_(row) {
+  var mediaType = String(row[4] || 'TEXT').trim().toUpperCase();
+  var mediaError = '';
+  if (['IMAGE', 'YOUTUBE', 'TEXT'].indexOf(mediaType) < 0) {
+    mediaError = 'This news item has an unsupported media type.';
+    mediaType = 'TEXT';
+  }
+  var imageUrl = '';
+  if (mediaType === 'IMAGE' && row[5]) {
+    try {
+      imageUrl = newsImageUrl_(row[5]);
+    } catch (error) {
+      mediaError = 'The image URL is invalid or must use HTTPS.';
+    }
+  } else if (mediaType === 'IMAGE') {
+    mediaError = 'An image URL is missing from this news item.';
+  }
+  var youtubeUrl = '';
+  var youtubeVideoId = '';
+  if (mediaType === 'YOUTUBE' && row[6]) {
+    try {
+      youtubeVideoId = newsYoutubeVideoId_(row[6]);
+      youtubeUrl = 'https://www.youtube.com/watch?v=' + youtubeVideoId;
+    } catch (error) {
+      mediaError = 'The YouTube URL is invalid or unsupported.';
+    }
+  } else if (mediaType === 'YOUTUBE') {
+    mediaError = 'A YouTube URL is missing from this news item.';
+  }
+  var externalLink = '';
+  if (row[11]) {
+    try {
+      externalLink = newsExternalUrl_(row[11]);
+    } catch (error) {
+      mediaError = mediaError || 'The external link is invalid or must use HTTPS.';
+    }
+  }
+  var displayOrder = Number(row[13]);
+  var schoolId = String(row[15] || '').trim().toLowerCase();
+  var schoolSource = newsSchoolForId_(schoolId);
+  var schoolName = String(row[16] || '').trim() ||
+    (schoolSource ? schoolSource.name : '');
+  return {
+    id: String(row[0] || ''),
+    headline: String(row[1] || ''),
+    shortDescription: String(row[2] || ''),
+    fullDescription: String(row[3] || row[2] || ''),
+    mediaType: mediaType,
+    imageUrl: imageUrl,
+    youtubeUrl: youtubeUrl,
+    youtubeVideoId: youtubeVideoId,
+    category: String(row[7] || ''),
+    topic: String(row[8] || ''),
+    author: String(row[9] || ''),
+    publishedDate: String(row[10] || ''),
+    externalLink: externalLink,
+    status: String(row[12] || '').trim().toUpperCase(),
+    displayOrder: isFinite(displayOrder) ? displayOrder : 0,
+    featured: String(row[14] || '').trim().toUpperCase() === 'TRUE',
+    schoolId: schoolId,
+    schoolName: schoolName,
+    mediaError: mediaError
+  };
+}
+
+function newsSchoolForId_(schoolId) {
+  return Object.prototype.hasOwnProperty.call(SCHOOL_FEE_SOURCES, schoolId)
+    ? SCHOOL_FEE_SOURCES[schoolId]
+    : null;
+}
+
+function newsShortDescription_(description) {
+  var text = String(description || '').trim();
+  if (text.length <= 180) return text;
+  return text.slice(0, 177).replace(/\s+$/, '') + '...';
+}
+
+function newsOptionalText_(value, label, maxLength) {
+  return safeSheetText_(optionalText_(value, label, maxLength));
+}
+
+function newsImageUrl_(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return '';
+  if (raw.length > 2048) throw new Error('The image URL must be 2048 characters or fewer.');
+  var parts = raw.match(/^https:\/\/([^/?#]+)(\/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$/i);
+  if (!parts || /[\s@]/.test(parts[1])) throw new Error('Enter a valid HTTPS image URL.');
+  if (parts[1].toLowerCase() !== 'drive.google.com') return raw;
+
+  var path = parts[2] || '/';
+  var query = parts[3] || '';
+  var fileMatch = path.match(/^\/file\/d\/([A-Za-z0-9_-]{10,})/);
+  var fileId = fileMatch ? fileMatch[1] : '';
+  if (!fileId) {
+    var queryMatch = query.match(/(?:^|&)id=([^&]+)/);
+    if (queryMatch) {
+      try {
+        fileId = decodeURIComponent(queryMatch[1]);
+      } catch (error) {
+        throw new Error('The Google Drive image URL is invalid.');
+      }
+    }
+  }
+  if (!/^[A-Za-z0-9_-]{10,}$/.test(fileId)) throw new Error('Enter a valid Google Drive image link.');
+  return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(fileId) + '&sz=w1200';
+}
+
+function newsExternalUrl_(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return '';
+  var parts = raw.match(/^https:\/\/([^/?#]+)(?:\/[^?#]*)?(?:\?[^#]*)?(?:#.*)?$/i);
+  if (raw.length > 2048 || !parts || /[\s@]/.test(parts[1])) {
+    throw new Error('Enter a valid HTTPS external link.');
+  }
+  return raw;
+}
+
+function newsYoutubeVideoId_(value) {
+  var raw = String(value || '').trim();
+  if (!raw) return '';
+  if (raw.length > 2048) throw new Error('The YouTube link must be 2048 characters or fewer.');
+
+  var parts = raw.match(/^https:\/\/([^/?#]+)(\/[^?#]*)?(?:\?([^#]*))?(?:#.*)?$/i);
+  if (!parts) throw new Error('Enter a valid HTTPS YouTube video link.');
+
+  var host = parts[1].toLowerCase();
+  var path = parts[2] || '/';
+  var query = parts[3] || '';
+  var videoId = '';
+  if (host === 'youtu.be' || host === 'www.youtu.be') {
+    var shortLink = path.match(/^\/([A-Za-z0-9_-]{11})\/?$/);
+    if (shortLink) videoId = shortLink[1];
+  } else if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com' ||
+      host === 'youtube-nocookie.com' || host === 'www.youtube-nocookie.com') {
+    if (path === '/watch') {
+      var queryParts = query.split('&');
+      for (var index = 0; index < queryParts.length; index += 1) {
+        var pair = queryParts[index].split('=');
+        if (pair[0] === 'v') {
+          videoId = pair.slice(1).join('=');
+          break;
+        }
+      }
+    } else {
+      var embeddedLink = path.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})\/?$/);
+      if (embeddedLink) videoId = embeddedLink[1];
+    }
+  }
+
+  if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) {
+    throw new Error('Enter a valid YouTube video link from youtube.com or youtu.be.');
+  }
+  return videoId;
+}
+
+function newsYoutubeUrl_(value) {
+  var videoId = newsYoutubeVideoId_(value);
+  return videoId ? 'https://www.youtube.com/watch?v=' + videoId : '';
+}
+
+function saveNewsImage_(imageBase64, imageType) {
+  var extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+  if (!extensions[imageType]) throw new Error('Upload a JPEG, PNG, or WebP image.');
+  var maxEncodedLength = Math.ceil(NEWS_IMAGE_MAX_BYTES / 3) * 4;
+  if (!imageBase64 || imageBase64.length > maxEncodedLength || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64) || imageBase64.length % 4 !== 0) {
+    throw new Error('The image data is invalid or exceeds the 5 MB limit.');
+  }
+  var bytes = Utilities.base64Decode(imageBase64);
+  if (!bytes.length || bytes.length > NEWS_IMAGE_MAX_BYTES) throw new Error('The image must be smaller than 5 MB.');
+  if (!newsImageMatchesType_(bytes, imageType)) throw new Error('The image contents do not match the selected file type.');
+
+  var folder = newsImageFolder_();
+  var file = folder.createFile(Utilities.newBlob(bytes, imageType, 'news-' + Utilities.getUuid() + '.' + extensions[imageType]));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return {
+    url: 'https://drive.google.com/uc?export=view&id=' + encodeURIComponent(file.getId()),
+    fileId: file.getId()
+  };
+}
+
+function newsImageMatchesType_(bytes, imageType) {
+  function byteAt(index) { return bytes[index] & 255; }
+  if (imageType === 'image/jpeg') return bytes.length >= 3 && byteAt(0) === 0xff && byteAt(1) === 0xd8 && byteAt(2) === 0xff;
+  if (imageType === 'image/png') {
+    var pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    return bytes.length >= pngSignature.length && pngSignature.every(function (value, index) { return byteAt(index) === value; });
+  }
+  return imageType === 'image/webp' && bytes.length >= 12 &&
+    byteAt(0) === 0x52 && byteAt(1) === 0x49 && byteAt(2) === 0x46 && byteAt(3) === 0x46 &&
+    byteAt(8) === 0x57 && byteAt(9) === 0x45 && byteAt(10) === 0x42 && byteAt(11) === 0x50;
+}
+
+function newsImageFolder_() {
+  var properties = PropertiesService.getScriptProperties();
+  var folderId = properties.getProperty(NEWS_IMAGE_FOLDER_PROPERTY);
+  if (folderId) return DriveApp.getFolderById(folderId);
+
+  var folder = DriveApp.createFolder('Prayas News Feed Images');
+  properties.setProperty(NEWS_IMAGE_FOLDER_PROPERTY, folder.getId());
+  return folder;
+}
+
+function authorizeNewsImageStorage() {
+  var folder = newsImageFolder_();
+  return 'News image storage is ready: ' + folder.getName();
 }
 
 function getAdmissionSheet_() {
@@ -2661,7 +3086,14 @@ function admissionAdminState_() {
 
 function createAdmissionAdminSession_(user) {
   var token = Utilities.getUuid() + Utilities.getUuid();
-  var safeUser = { username: user.username, displayName: user.displayName || user.username, role: user.role, school: user.school || '' };
+  var schoolId = user.school || '';
+  var safeUser = {
+    username: user.username,
+    displayName: user.displayName || user.username,
+    role: user.role,
+    school: schoolId,
+    schoolName: newsSchoolForId_(schoolId) ? newsSchoolForId_(schoolId).name : ''
+  };
   CacheService.getScriptCache().put('admissions-session:' + token, JSON.stringify(safeUser), ADMISSIONS_SESSION_TTL_SECONDS);
   return { ok: true, token: token, user: safeUser };
 }
@@ -2728,7 +3160,7 @@ function createSchoolAdmin_(payload) {
   var school = String(payload.school || '').trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,64}$/.test(username)) throw new Error('Use 3–64 letters, numbers, dots, underscores, or hyphens for the username.');
   if (password.length < 12) throw new Error('Admin passwords must be at least 12 characters.');
-  if (!SCHOOL_FEE_SOURCES[school] && ['chitrakala', 'book-rally', 'computer', 'sangeet', 'publications', 'amar-pathar', 'kabya'].indexOf(school) < 0) throw new Error('Choose a valid institution for this admin.');
+  if (!Object.prototype.hasOwnProperty.call(SCHOOL_FEE_SOURCES, school) && ['chitrakala', 'book-rally', 'computer', 'sangeet', 'publications', 'amar-pathar', 'kabya'].indexOf(school) < 0) throw new Error('Choose a valid institution for this admin.');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -3538,7 +3970,9 @@ function sangeetReviewPayment_(payload) {
 }
 
 function cashSaveClass_(payload, config) {
-  cashAdmin_(payload.token, true, config);
+  if (admissionAdminForToken_(payload.token).role !== 'superadmin') {
+    throw new Error('Only the Super Admin can manage class fees.');
+  }
   var className = requiredText_(payload.className, 'Class', 80);
   var instrument = config.school === 'sangeet' ? requiredText_(payload.instrument, 'Instrument', 80) : '';
   if (/^[=+\-@]/.test(className) || /^[=+\-@]/.test(instrument)) throw new Error('Class and instrument names cannot begin with a formula character.');
