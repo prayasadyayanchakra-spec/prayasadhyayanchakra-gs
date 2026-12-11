@@ -1,5 +1,5 @@
 (function () {
-  const ENDPOINT = "https://script.google.com/macros/s/AKfycby6zOLcovw5LyWi9IKbVMVkGfCZm-J9EiOHNJGOVKQHf0Y7NjzO9IqOtkEJo-HyhmytVA/exec";
+  const ENDPOINT = "https://script.google.com/macros/s/AKfycbz_jZzRhbZriLZ_Pc92bepAtfODlGVFBzieWziugxMs6p0mzZuNwZYJUAcfggrcd8rO/exec";
   const REQUIRED_VERSION = "statement-admissions-v14-school-news";
   const ADMIN_SESSION_KEY = "prayasSecureAdminToken";
   let versionCheck = null;
@@ -26,8 +26,8 @@
       }
       return result;
     } catch (error) {
-      if (controller && controller.signal.aborted && payload.action === "bookRallyCatalogue") {
-        throw new Error("The Book Rally catalogue did not respond within 15 seconds. Please try again.");
+      if (controller && controller.signal.aborted && ["bookRallyCatalogue", "amarPatharCatalogue"].includes(payload.action)) {
+        throw new Error("The catalogue did not respond within 15 seconds. Please try again.");
       }
       if (controller && controller.signal.aborted && payload.action === "healthCheck") {
         throw new Error("The Apps Script backend did not respond within 10 seconds. Please try again.");
@@ -68,7 +68,7 @@
     },
     async request(action, payload) {
       if (action !== "bookRallyCatalogue") await ensureBackend();
-      const timeoutMs = action === "bookRallyCatalogue" ? 15000 :
+      const timeoutMs = ["bookRallyCatalogue", "amarPatharCatalogue"].includes(action) ? 15000 :
         ["submitAdmission", "submitWebsiteRequest", "submitPublicationPrintRequest", "bookRallyOrderQuote", "createBookRallyOrderPaymentIntent", "publicationsOrderQuote", "createPublicationsOrderPaymentIntent", "uploadBankStatement", "newsFeedPublish", "chitrakalaSubmitAdmission", "chitrakalaSubmitPayment", "chitrakalaReview", "computerSubmitAdmission", "computerReviewAdmission", "computerRecordPayment", "sangeetSubmitAdmission", "sangeetFindStudent", "sangeetReviewAdmission", "sangeetReviewPayment", "sangeetRecordPayment", "kabyaSubmitAdmission", "kabyaReviewAdmission", "kabyaRecordPayment"].includes(action) ? 60000 : null;
       return post({ ...payload, action }, timeoutMs);
     }

@@ -276,6 +276,10 @@
       background: #f8f5f2;
     }
 
+    .home-page .president-profile {
+      margin-top: 24px;
+    }
+
     @media (max-width: 640px) {
       .home-page .hero-actions .button,
       .home-page .hero-actions button,
@@ -400,9 +404,11 @@
             <path d="M10 17l5-5-5-5"></path>
             <path d="M15 12H3"></path>
           </svg>
-          Admin
+          Admin Login
         </a>
       </li>
+      <li><a class="nav-login-link" href="pages/teacher-management.html"><i class="fas fa-chalkboard-user" aria-hidden="true"></i> Teacher Login</a></li>
+      <li><a class="nav-login-link" href="pages/student-login.html"><i class="fas fa-user-graduate" aria-hidden="true"></i> Student Login</a></li>
     </ul>
   </nav>
 
@@ -755,6 +761,14 @@
           </div>
         </div>
       </aside>
+      <aside class="hero-founder president-profile">
+        <img src="assets/images/staf/Nijora_Borthakur.jpeg" alt="Nijora Borthakur, President of Prayas Adhyayan Chakra">
+        <div class="hero-founder-copy">
+          <p class="hero-founder-label">President of Prayas Adhyayan Chakra</p>
+          <h2 id="home-president-title">Nijora Borthakur</h2>
+          <p class="hero-founder-bio">Nijora Borthakur serves as the President of Prayas Adhyayan Chakra, supporting the organization’s work in education, culture, and community development.</p>
+        </div>
+      </aside>
     </section>
 
     <section id="userAuthoritySection" class="authority-section" aria-live="polite">
@@ -910,7 +924,7 @@
   <script src="assets/js/authority-login.js"></script>
   <script src='assets/js/script.js'></script>
   <script src="assets/js/native-forms-api.js?v=deployment-v14-school-news"></script>
-  <script src="assets/js/news-feed.js?v=15"></script>
+  <script src="assets/js/news-feed.js?v=16"></script>
   <script src="assets/js/main-nav.js?v=secure-session-1"></script>
   <script src="/assets/js/pwa-install.js" defer></script>
 </body>

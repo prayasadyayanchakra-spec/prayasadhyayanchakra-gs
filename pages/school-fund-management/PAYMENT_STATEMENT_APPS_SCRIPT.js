@@ -336,7 +336,12 @@ function readExistingKeys(sheet) {
 }
 
 function appendRows(sheet, rows) {
-  if (rows.length) sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, TRANSACTION_HEADERS.length).setValues(rows);
+  if (!rows.length) return;
+  var columnCount = rows[0].length;
+  if (!columnCount || rows.some(function (row) { return !row || row.length !== columnCount; })) {
+    throw new Error('Rows must all contain the same number of columns.');
+  }
+  sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, columnCount).setValues(rows);
 }
 
 function normalizeTransaction(row, columns, payload, uploadedAt) {
@@ -1009,10 +1014,16 @@ function handleNativeAction_(payload) {
       return tmsSubmitTeacher_(payload);
     case 'tmsTeacherRequests':
       return tmsTeacherRequests_(payload);
+    case 'tmsCreateStudentAccount':
+      return tmsCreateStudentAccount_(payload);
     case 'tmsReviewTeacher':
       return tmsReviewTeacher_(payload);
     case 'tmsAssignTeacher':
       return tmsAssignTeacher_(payload);
+    case 'tmsClassSubjects':
+      return tmsClassSubjects_(payload);
+    case 'tmsSaveClassSubjects':
+      return tmsSaveClassSubjects_(payload);
     case 'tmsRemoveTeacherAssignment':
       return tmsRemoveTeacherAssignment_(payload);
     case 'tmsSchoolAttendanceReport':
@@ -1027,6 +1038,10 @@ function handleNativeAction_(payload) {
       return tmsSaveAttendance_(payload);
     case 'tmsAttendanceHistory':
       return tmsAttendanceHistory_(payload);
+    case 'tmsLoginStudent':
+      return tmsLoginStudent_(payload);
+    case 'tmsStudentContext':
+      return tmsStudentContext_(payload);
     default:
       throw new Error('Unsupported request.');
   }
@@ -1034,7 +1049,9 @@ function handleNativeAction_(payload) {
 
 var TMS_TEACHER_HEADERS = ['Teacher ID', 'School ID', 'Name', 'Phone', 'Email', 'Qualifications', 'Subjects', 'Temp Password Hash', 'Password Salt', 'Status', 'Submitted At', 'Reviewed At', 'Reviewed By'];
 var TMS_ASSIGNMENT_HEADERS = ['Assignment ID', 'Teacher ID', 'School ID', 'Subject', 'Class', 'Section', 'Weekly Periods', 'Updated At', 'Updated By', 'Weekday', 'Period ID', 'Period Time', 'Class ID', 'Section ID', 'Subject ID'];
+var TMS_CLASS_SUBJECT_HEADERS = ['School ID', 'Class', 'Subject', 'Updated At', 'Updated By'];
 var TMS_ATTENDANCE_HEADERS = ['Submission ID', 'Teacher ID', 'School ID', 'Class', 'Section', 'Subject', 'Attendance Date', 'Student ID', 'Student Name', 'Roll Number', 'Status', 'Submitted At'];
+var TMS_STUDENT_HEADERS = ['User ID', 'Student ID', 'School ID', 'Name', 'Class', 'Section', 'Password Hash', 'Password Salt', 'Status', 'Created At', 'Created By'];
 
 function listStudents_(payload) {
   var admin = admissionAdminForToken_(payload.token);
@@ -1125,6 +1142,52 @@ function tmsTeacherRequests_(payload) {
   return { ok: true, teachers: teachers };
 }
 
+function tmsCreateStudentAccount_(payload) {
+  var actor = tmsAdmin_(payload, ['school-admin']);
+  var userId = tmsValue_(payload.userId, 'Student User ID', 80).toUpperCase();
+  var studentId = tmsValue_(payload.studentId, 'Student ID', 80);
+  var name = tmsValue_(payload.name, 'Student name', 160);
+  var className = tmsValue_(payload.className, 'Class', 80);
+  var section = tmsValue_(payload.section, 'Section', 40);
+  var password = tmsValue_(payload.password, 'Password', 128);
+  if (password.length < 8) throw new Error('Student password must be at least 8 characters.');
+  var sheet = tmsSheet_('STUDENT ACCOUNTS', TMS_STUDENT_HEADERS), rows = tmsRows_(sheet);
+  if (rows.some(function (row) { return String(row[0]).toUpperCase() === userId; })) throw new Error('This Student User ID already exists.');
+  var salt = Utilities.getUuid();
+  sheet.appendRow([userId, studentId, actor.school, name, className, section, admissionPasswordHash_(password, salt), salt, 'ACTIVE', getTimestamp(), actor.username]);
+  return { ok: true, userId: userId, studentId: studentId };
+}
+
+function tmsClassSubjects_(payload) {
+  var actor = tmsAdmin_(payload, ['superadmin', 'school-admin']);
+  var school = actor.role === 'superadmin' ? String(payload.school || '').trim() : String(actor.school);
+  if (!school) throw new Error('Choose an authorised school.');
+  var rows = tmsRows_(tmsSheet_('CLASS SUBJECTS', TMS_CLASS_SUBJECT_HEADERS)).filter(function (row) { return String(row[0]) === school; });
+  var grouped = {};
+  rows.forEach(function (row) {
+    var className = String(row[1] || '').trim(), subject = String(row[2] || '').trim();
+    if (!className || !subject) return;
+    if (!grouped[className]) grouped[className] = [];
+    if (grouped[className].indexOf(subject) < 0) grouped[className].push(subject);
+  });
+  return { ok: true, school: school, classes: Object.keys(grouped).sort().map(function (className) { return { className: className, subjects: grouped[className] }; }) };
+}
+
+function tmsSaveClassSubjects_(payload) {
+  var actor = tmsAdmin_(payload, ['school-admin']);
+  var className = tmsValue_(payload.className, 'Class', 80);
+  var rawSubjects = Array.isArray(payload.subjects) ? payload.subjects.join('\n') : String(payload.subjects || '');
+  var subjects = rawSubjects.split(/[\n,;]+/).map(function (subject) { return subject.trim(); }).filter(Boolean).filter(function (subject, index, list) { return list.indexOf(subject) === index; });
+  if (!subjects.length) throw new Error('Add at least one subject for this class.');
+  if (subjects.length > 40) throw new Error('A class can have at most 40 subjects.');
+  var sheet = tmsSheet_('CLASS SUBJECTS', TMS_CLASS_SUBJECT_HEADERS), rows = tmsRows_(sheet);
+  for (var index = rows.length - 1; index >= 0; index -= 1) {
+    if (String(rows[index][0]) === String(actor.school) && String(rows[index][1]).trim().toLowerCase() === className.toLowerCase()) sheet.deleteRow(index + 2);
+  }
+  appendRows(sheet, subjects.map(function (subject) { return [actor.school, className, tmsValue_(subject, 'Subject', 100), getTimestamp(), actor.username]; }));
+  return { ok: true, school: actor.school, className: className, subjects: subjects };
+}
+
 function tmsReviewTeacher_(payload) {
   var actor = tmsAdmin_(payload, ['superadmin']);
   var decision = String(payload.decision || '').toUpperCase(); if (['APPROVED', 'REJECTED'].indexOf(decision) < 0) throw new Error('Choose approve or reject.');
@@ -1203,6 +1266,19 @@ function tmsSaveAttendance_(payload) {
 }
 
 function tmsAttendanceHistory_(payload) { var teacher = tmsTeacherFromToken_(payload.teacherToken); return { ok: true, records: tmsRows_(tmsSheet_('ATTENDANCE', TMS_ATTENDANCE_HEADERS)).filter(function(r) { return String(r[1]) === String(teacher.teacherId) && String(r[2]) === String(teacher.schoolId); }).map(function(r) { return tmsRecord_(TMS_ATTENDANCE_HEADERS, r); }) }; }
+function tmsLoginStudent_(payload) {
+  var userId = tmsValue_(payload.userId, 'Student User ID', 80).toUpperCase(), password = tmsValue_(payload.password, 'Password', 128);
+  var rows = tmsRows_(tmsSheet_('STUDENT ACCOUNTS', TMS_STUDENT_HEADERS)), row = rows.find(function (item) { return String(item[0]).toUpperCase() === userId; });
+  if (!row || String(row[8]).toUpperCase() !== 'ACTIVE' || !secureStringEquals_(admissionPasswordHash_(password, row[7]), row[6])) throw new Error('Invalid student credentials or account is inactive.');
+  var safe = { userId: row[0], studentId: row[1], schoolId: row[2], name: row[3], className: row[4], section: row[5] }, token = Utilities.getUuid() + Utilities.getUuid();
+  CacheService.getScriptCache().put('tms-student-session:' + token, JSON.stringify(safe), ADMISSIONS_SESSION_TTL_SECONDS);
+  return { ok: true, token: token, student: safe };
+}
+function tmsStudentContext_(payload) {
+  var raw = CacheService.getScriptCache().get('tms-student-session:' + payload.studentToken); if (!raw) throw new Error('Student session expired. Sign in again.');
+  var student = JSON.parse(raw), records = tmsRows_(tmsSheet_('ATTENDANCE', TMS_ATTENDANCE_HEADERS)).filter(function (row) { return String(row[2]) === String(student.schoolId) && String(row[7]) === String(student.studentId); });
+  return { ok: true, student: student, attendance: { total: records.length, present: records.filter(function (row) { return String(row[10]).toUpperCase() === 'PRESENT'; }).length, absent: records.filter(function (row) { return String(row[10]).toUpperCase() === 'ABSENT'; }).length } };
+}
 function tmsSchoolAttendanceReport_(payload) { var actor = tmsAdmin_(payload, ['superadmin', 'school-admin']), rows = tmsRows_(tmsSheet_('ATTENDANCE', TMS_ATTENDANCE_HEADERS)); if (actor.role !== 'superadmin') rows = rows.filter(function(r) { return String(r[2]) === String(actor.school); }); return { ok: true, records: rows.map(function(r) { return tmsRecord_(TMS_ATTENDANCE_HEADERS, r); }) }; }
 
 function getAdmissionSpreadsheet_() {
@@ -1445,23 +1521,23 @@ function newsFeedRecord_(row) {
     mediaType = 'TEXT';
   }
   var imageUrl = '';
-  if (mediaType === 'IMAGE' && row[5]) {
+  if (row[5]) {
     try {
       imageUrl = newsImageUrl_(row[5]);
     } catch (error) {
-      mediaError = 'The image URL is invalid or must use HTTPS.';
+      if (mediaType === 'IMAGE') mediaError = 'The image URL is invalid or must use HTTPS.';
     }
   } else if (mediaType === 'IMAGE') {
     mediaError = 'An image URL is missing from this news item.';
   }
   var youtubeUrl = '';
   var youtubeVideoId = '';
-  if (mediaType === 'YOUTUBE' && row[6]) {
+  if (row[6]) {
     try {
       youtubeVideoId = newsYoutubeVideoId_(row[6]);
       youtubeUrl = 'https://www.youtube.com/watch?v=' + youtubeVideoId;
     } catch (error) {
-      mediaError = 'The YouTube URL is invalid or unsupported.';
+      if (mediaType === 'YOUTUBE') mediaError = 'The YouTube URL is invalid or unsupported.';
     }
   } else if (mediaType === 'YOUTUBE') {
     mediaError = 'A YouTube URL is missing from this news item.';
@@ -3415,7 +3491,16 @@ function amarPatharCatalogue_() {
     seen[key] = true;
     if (!/^\d+$/.test(String(row[5]).trim()) || Number(row[5]) > 1000000) throw new Error('The Amar Pathar catalogue contains an invalid quantity.');
     bookRallyAmount_(row[4], true);
-    return { 'ITEM ID': row[0], 'ITEM NAME': row[1], 'QTY': row[5], 'RATE': row[4], 'ITEM IMAGE': row[6] };
+    return {
+      'ITEM ID': row[0],
+      'ITEM NAME': row[1],
+      CATEGORY: row[2],
+      DESCRIPTION: row[3],
+      QTY: row[5],
+      RATE: row[4],
+      'ITEM IMAGE': row[6],
+      'DETAIL LINK': row[7]
+    };
   }) };
 }
 

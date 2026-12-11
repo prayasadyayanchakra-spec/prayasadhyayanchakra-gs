@@ -519,6 +519,8 @@
       <div id="admin-tms-school-brand" class="admin-tms-school-brand" hidden><img id="admin-tms-school-logo" alt=""><div><p class="eyebrow">School administration</p><h3 id="admin-tms-school-name"></h3><p id="admin-tms-school-subtitle">Teacher Management System</p></div></div>
       <div class="applied-students-header"><div><div class="section-logo-container"><i class="fas fa-chalkboard-teacher"></i></div><p class="eyebrow">Teacher Management System</p><h2>Teachers and attendance</h2><p id="admin-tms-scope">Manage teachers for your school.</p></div><button id="admin-tms-refresh" class="applied-secondary" type="button">Refresh</button></div>
       <form id="admin-tms-teacher-form" class="school-admin-form"><h3>Add teacher account</h3><label>Name<input name="name" required></label><label>Phone<input name="phone" required></label><label>Email<input name="email" type="email" required></label><label>Qualifications<input name="qualifications" required></label><label>Subjects<input name="subjects" placeholder="English, Science" required></label><label>Temporary password<input name="password" type="password" minlength="8" required></label><button class="applied-primary" type="submit">Submit for Super Admin approval</button></form>
+      <form id="admin-tms-student-form" class="school-admin-form"><h3>Create student account</h3><label>User ID<input name="userId" placeholder="STU-001" required></label><label>Student ID<input name="studentId" required></label><label>Name<input name="name" required></label><label>Class<input name="className" required></label><label>Section<input name="section" required></label><label>Password<input name="password" type="password" minlength="8" required></label><button class="applied-primary" type="submit">Create student login</button></form>
+      <form id="admin-class-subject-form" class="school-admin-form" hidden><h3>Classwise subjects</h3><p>Add the subjects that school teachers can use for each class in the timetable.</p><label>Class<select name="className" id="admin-class-subject-class" required><option value="">Select class</option></select></label><label>Subjects<textarea name="subjects" id="admin-class-subjects" rows="3" placeholder="English, Mathematics, Science" required></textarea><small>Separate subjects with commas or one subject per line.</small></label><button class="applied-primary" type="submit">Save class subjects</button></form><p id="admin-class-subject-status" class="applied-status" role="status" aria-live="polite"></p>
       <form id="admin-tms-assignment-form" class="school-admin-form"><h3>Assign approved teacher</h3><label>Teacher<select name="teacherId" id="admin-tms-teacher-select" required></select></label><label>Subject<input name="subject" required></label><label>Class<input name="className" required></label><label>Section<input name="section" required></label><label>Weekly periods<input name="weeklyPeriods" type="number" min="1" max="50" required></label><button class="applied-primary" type="submit">Save assignment</button></form>
       <p id="admin-tms-status" class="applied-status" role="status"></p><div class="applied-table-wrap"><table class="applied-table"><thead><tr><th>Teacher</th><th data-tms-school-column>School</th><th>Email</th><th>Status</th><th>Assignments</th><th>Action</th></tr></thead><tbody id="admin-tms-results"><tr><td colspan="6">Sign in to manage teachers.</td></tr></tbody></table></div>
     </section>
@@ -562,14 +564,14 @@
   <footer class="home-footer"><div class="footer-bottom-container"><p>© 2026 PRAYAS ADHYAYAN CHAKRA</p><a href="../index.html">Return to public website</a></div></footer>
 
   <script src="../assets/js/native-forms-api.js?v=deployment-v14-school-news"></script>
-  <script src="../assets/js/news-feed.js?v=15"></script>
+  <script src="../assets/js/news-feed.js?v=16"></script>
   <script src="../assets/js/responsive-site.js"></script>
   <script src="../assets/js/main-nav.js?v=secure-session-1"></script>
   <script src="../assets/js/chitrakala-admin.js?v=1"></script>
   <script src="../assets/js/trading-institution-admin.js?v=publications-payment-v1"></script>
   <script src="../assets/js/cash-institution-admin.js?v=3"></script>
   <script src="../assets/js/admissions-admin.js?v=chitrakala-1"></script>
-  <script src="../assets/js/admin-teacher-management.js?v=1"></script>
+  <script src="../assets/js/admin-teacher-management.js?v=5"></script>
   <script src="../assets/js/sangeet-admin.js?v=2"></script>
   <script src="../assets/js/admin-student-details.js"></script>
   <script src="../assets/js/admin-analytics.js"></script>

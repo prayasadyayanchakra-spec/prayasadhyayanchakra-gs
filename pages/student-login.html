@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Login | PRAYAS</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="../assets/css/advanced-theme.css">
+  <link rel="stylesheet" href="../assets/css/teacher-management.css">
+</head>
+<body class="teacher-management-page">
+  <header class="tms-topbar">
+    <a class="tms-brand" href="../index.html"><span class="tms-mark">P</span><span><b>PRAYAS</b><small>Student Portal</small></span></a>
+    <a class="tms-admin-link" href="../index.html">Home</a>
+  </header>
+  <main class="tms-shell">
+    <section id="student-login" class="tms-card tms-login-card">
+      <div class="tms-hero-icon"><i class="fas fa-user-graduate" aria-hidden="true"></i></div>
+      <p class="tms-kicker">Secure workspace</p>
+      <h1>Student Login</h1>
+      <p class="tms-muted">Use the User ID and password provided by your school administrator.</p>
+      <form id="student-login-form" class="tms-form">
+        <label>User ID<input name="userId" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="tms-primary" type="submit">Sign in</button>
+      </form>
+      <p id="student-login-status" class="tms-status" role="status"></p>
+    </section>
+    <section id="student-dashboard" hidden>
+      <div class="tms-dashboard-head"><div><p class="tms-kicker">Student workspace</p><h1 id="student-welcome">Welcome</h1><p class="tms-muted">Your profile and attendance summary.</p></div><button id="student-logout" class="tms-ghost" type="button">Sign out</button></div>
+      <div class="tms-stat-grid"><article class="tms-stat"><span>Class / section</span><strong id="student-class">—</strong></article><article class="tms-stat"><span>Attendance total</span><strong id="student-attendance-total">0</strong></article><article class="tms-stat"><span>Present</span><strong id="student-attendance-present">0</strong></article><article class="tms-stat"><span>Absent</span><strong id="student-attendance-absent">0</strong></article></div>
+      <section class="tms-card"><div class="tms-card-heading"><div><p class="tms-kicker">Profile</p><h2>Student details</h2></div></div><p id="student-profile" class="tms-muted"></p></section>
+    </section>
+  </main>
+  <script src="../assets/js/native-forms-api.js?v=deployment-v43"></script>
+  <script src="../assets/js/student-login.js"></script>
+</body>
+</html>

@@ -44,6 +44,21 @@
     return isMobile ? carousel.clientWidth : Math.max(220, carousel.clientWidth * 0.8);
   }
 
+  function getYoutubeVideoId(item) {
+    if (typeof item.youtubeVideoId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(item.youtubeVideoId)) return item.youtubeVideoId;
+    const url = String(item.youtubeUrl || '').trim();
+    const match = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?v=|shorts\/|embed\/))([A-Za-z0-9_-]{11})/i);
+    return match ? match[1] : '';
+  }
+
+  function formatNewsTimestamp(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return 'Recently published';
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return raw;
+    return new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
   function createNewsArticle(item) {
     const article = document.createElement('article');
     article.className = item.featured ? 'news-feed-card is-featured' : 'news-feed-card';
@@ -51,12 +66,14 @@
     content.className = 'news-feed-content';
     const date = document.createElement('time');
     date.className = 'news-feed-date';
-    date.textContent = item.publishedDate;
+    date.dateTime = item.publishedDate || '';
+    date.textContent = formatNewsTimestamp(item.publishedDate);
+    date.title = item.publishedDate || '';
     const title = document.createElement('h3');
     title.textContent = item.headline;
     content.append(date, title);
 
-    if (item.mediaType === 'IMAGE') {
+    if (item.mediaType === 'IMAGE' || (item.mediaType === 'YOUTUBE' && !getYoutubeVideoId(item) && item.imageUrl)) {
       if (item.imageUrl) {
         const frame = document.createElement('div');
         frame.className = 'news-feed-image-frame';
@@ -85,9 +102,7 @@
         article.appendChild(fallback);
       }
     } else if (item.mediaType === 'YOUTUBE') {
-      const videoId = typeof item.youtubeVideoId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(item.youtubeVideoId)
-        ? item.youtubeVideoId
-        : '';
+      const videoId = getYoutubeVideoId(item);
       if (videoId) {
         const frame = document.createElement('div');
         frame.className = 'news-feed-video-frame';
@@ -110,8 +125,8 @@
         const frameFallback = createVideoFallback('news-feed-video-error-fallback');
         const video = document.createElement('iframe');
         video.className = 'news-feed-video';
-        video.src = `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0`;
-        video.title = `YouTube video: ${item.headline}`;
+        video.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&mute=1&playsinline=1&rel=0&loop=1&playlist=${videoId}`;
+        video.title = `Autoplaying video: ${item.headline}`;
         video.loading = 'lazy';
         video.referrerPolicy = 'strict-origin-when-cross-origin';
         video.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
